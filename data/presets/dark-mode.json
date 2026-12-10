@@ -1,0 +1,407 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "dark-mode",
+  "title": "Dark Mode",
+  "presets": [
+    {
+      "name": "Night Tile",
+      "description": "Near-black tile with a soft moon.",
+      "tags": [
+        "dark",
+        "moon"
+      ],
+      "layers": [
+        {
+          "name": "Night Tile",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#0F172A"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#E2E8F0",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "☾"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Obsidian Square",
+      "description": "Black square with a violet sparkle.",
+      "tags": [
+        "dark",
+        "ai"
+      ],
+      "layers": [
+        {
+          "name": "Obsidian Square",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "square",
+            "fill": {
+              "color": "#09090B"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#A78BFA",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "sparkle"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Graphite Circle",
+      "description": "Graphite disc with a cyan dot.",
+      "tags": [
+        "dark",
+        "status"
+      ],
+      "layers": [
+        {
+          "name": "Graphite Circle",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#1F2937"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#22D3EE",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Carbon Squircle",
+      "description": "Carbon squircle, plain.",
+      "tags": [
+        "dark",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Carbon Squircle",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#111827"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dusk Gradient",
+      "description": "Dark violet to navy tile.",
+      "tags": [
+        "dark",
+        "gradient"
+      ],
+      "layers": [
+        {
+          "name": "Dusk Gradient",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#312E81",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#312E81"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0F172A"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ink Hex",
+      "description": "Dark hexagon with white text.",
+      "tags": [
+        "dark",
+        "letter"
+      ],
+      "layers": [
+        {
+          "name": "Ink Hex",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#18181B"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.3,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "Ink",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shadow Star",
+      "description": "Dark star.",
+      "tags": [
+        "dark",
+        "favorite"
+      ],
+      "layers": [
+        {
+          "name": "Shadow Star",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "star",
+            "fill": {
+              "color": "#1E293B"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Terminal Tile",
+      "description": "Black tile with a green prompt.",
+      "tags": [
+        "dark",
+        "developer"
+      ],
+      "layers": [
+        {
+          "name": "Terminal Tile",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#0A0A0A"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#22C55E",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": ">_",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

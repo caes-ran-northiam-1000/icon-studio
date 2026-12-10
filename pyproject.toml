@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "icon-studio"
+version = "1.0.0"
+description = "Design, preview and export custom app icons."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Icon Studio contributors" }]
+keywords = ["icon", "svg", "png", "design", "pyside6"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "PySide6>=6.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-qt>=4.4",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "pyinstaller>=6.0",
+]
+
+[project.scripts]
+icon-studio = "icon_studio.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+icon_studio = ["py.typed"]
+
+# Runtime resources live outside the Python package in the source tree. Install
+# them under sys.prefix/data and sys.prefix/assets so config.py can find them
+# in regular wheels as well as editable and PyInstaller installations.
+[tool.setuptools.data-files]
+"data/presets" = ["data/presets/*.json"]
+"data/glyphs" = ["data/glyphs/*.json"]
+"data/symbols/shapes" = ["data/symbols/shapes/*.svg"]
+"data/symbols/arrows" = ["data/symbols/arrows/*.svg"]
+"data/symbols/status" = ["data/symbols/status/*.svg"]
+"data/symbols/objects" = ["data/symbols/objects/*.svg"]
+"data/symbols/media" = ["data/symbols/media/*.svg"]
+"data/symbols/nature" = ["data/symbols/nature/*.svg"]
+"data/symbols/tech" = ["data/symbols/tech/*.svg"]
+"data/symbols/social" = ["data/symbols/social/*.svg"]
+"data/symbols/finance" = ["data/symbols/finance/*.svg"]
+"data/symbols" = ["data/symbols/README.md"]
+"data/fonts" = ["data/fonts/README.md"]
+"data/icons" = ["data/icons/*.icstudio", "data/icons/README.md"]
+"assets/iconify" = ["assets/iconify/README.md"]
+"assets/user" = ["assets/user/README.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+qt_api = "pyside6"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src/icon_studio"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = false

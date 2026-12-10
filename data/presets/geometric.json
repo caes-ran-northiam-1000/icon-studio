@@ -1,0 +1,375 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "geometric",
+  "title": "Geometric",
+  "presets": [
+    {
+      "name": "Soft Gradient",
+      "description": "Rounded square with a blue to indigo gradient and a soft shadow.",
+      "tags": [
+        "gradient",
+        "app",
+        "default"
+      ],
+      "layers": [
+        {
+          "name": "Base",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#5B8DEF",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#5B8DEF"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#4338CA"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Flat Circle",
+      "description": "A single flat sky-blue circle with no effects.",
+      "tags": [
+        "flat",
+        "circle",
+        "minimal"
+      ],
+      "layers": [
+        {
+          "name": "Base",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#0EA5E9"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Squircle Mint",
+      "description": "Squircle with a mint to deep teal gradient.",
+      "tags": [
+        "squircle",
+        "gradient"
+      ],
+      "layers": [
+        {
+          "name": "Base",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#34D399",
+              "gradient": {
+                "angle": 60,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#34D399"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0F766E"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.25
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Diamond Rose",
+      "description": "Rose gradient diamond with extra padding.",
+      "tags": [
+        "diamond",
+        "gradient",
+        "pink"
+      ],
+      "layers": [
+        {
+          "name": "Base",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "diamond",
+            "fill": {
+              "color": "#F472B6",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#F472B6"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#DB2777"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.14
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hexagon Slate",
+      "description": "Muted slate hexagon, good for tools and utilities.",
+      "tags": [
+        "hexagon",
+        "flat",
+        "utility"
+      ],
+      "layers": [
+        {
+          "name": "Base",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#475569"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.1
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stacked Duo",
+      "description": "Two layers: a violet base with an amber circle on top.",
+      "tags": [
+        "layers",
+        "multi"
+      ],
+      "layers": [
+        {
+          "name": "Back",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#6366F1",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#6366F1"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#312E81"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        },
+        {
+          "name": "Front",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#F59E0B"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.3
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.03,
+              "color": "#000000",
+              "opacity": 0.25
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

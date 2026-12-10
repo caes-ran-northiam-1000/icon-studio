@@ -1,0 +1,352 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "minimal",
+  "title": "Minimal",
+  "presets": [
+    {
+      "name": "Paper Square",
+      "description": "Off-white square, no effects.",
+      "tags": [
+        "light",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Paper Square",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "square",
+            "fill": {
+              "color": "#FAFAF9"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ink Dot",
+      "description": "Black solid circle.",
+      "tags": [
+        "dark",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Ink Dot",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#111111"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stone Tile",
+      "description": "Warm grey rounded tile.",
+      "tags": [
+        "neutral",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Stone Tile",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#78716C"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sky Circle",
+      "description": "Light blue circle.",
+      "tags": [
+        "light",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Sky Circle",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#BAE6FD"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mint Squircle",
+      "description": "Pale mint squircle.",
+      "tags": [
+        "light",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Mint Squircle",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#CCFBF1"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sand Hex",
+      "description": "Sand hexagon.",
+      "tags": [
+        "neutral",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Sand Hex",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#E7E5E4"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Charcoal Badge",
+      "description": "Charcoal scalloped badge.",
+      "tags": [
+        "dark",
+        "flat"
+      ],
+      "layers": [
+        {
+          "name": "Charcoal Badge",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "badge",
+            "fill": {
+              "color": "#27272A"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blank Tile",
+      "description": "Plain white tile for a custom overlay.",
+      "tags": [
+        "base",
+        "blank"
+      ],
+      "layers": [
+        {
+          "name": "Blank Tile",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#FFFFFF"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,517 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "education",
+  "title": "Education",
+  "presets": [
+    {
+      "name": "Textbook",
+      "description": "Navy tile with a pencil.",
+      "tags": [
+        "study",
+        "book"
+      ],
+      "layers": [
+        {
+          "name": "Textbook",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#1E3A8A"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FDE68A",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "✏"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Graduate",
+      "description": "Gold badge with a star.",
+      "tags": [
+        "degree",
+        "award"
+      ],
+      "layers": [
+        {
+          "name": "Graduate",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "badge",
+            "fill": {
+              "color": "#FACC15",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#FACC15"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#CA8A04"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#422006",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "★"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lesson",
+      "description": "Green square with a check.",
+      "tags": [
+        "lesson",
+        "done"
+      ],
+      "layers": [
+        {
+          "name": "Lesson",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "square",
+            "fill": {
+              "color": "#86EFAC",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#86EFAC"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#22C55E"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#14532D",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "check"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Quiz",
+      "description": "Purple circle with a question mark.",
+      "tags": [
+        "quiz",
+        "test"
+      ],
+      "layers": [
+        {
+          "name": "Quiz",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#C084FC",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#C084FC"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#7E22CE"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "?",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Flashcard",
+      "description": "White tile with a plus.",
+      "tags": [
+        "cards",
+        "memory"
+      ],
+      "layers": [
+        {
+          "name": "Flashcard",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#FFFFFF"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#4F46E5",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "plus"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Atom",
+      "description": "Teal circle with a sparkle.",
+      "tags": [
+        "science",
+        "physics"
+      ],
+      "layers": [
+        {
+          "name": "Atom",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#5EEAD4",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#5EEAD4"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0F766E"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "sparkle"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Globe",
+      "description": "Blue circle with a dot.",
+      "tags": [
+        "geography",
+        "world"
+      ],
+      "layers": [
+        {
+          "name": "Globe",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#60A5FA",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#60A5FA"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#1D4ED8"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lab Flask",
+      "description": "Cyan hexagon with a dot.",
+      "tags": [
+        "chemistry",
+        "lab"
+      ],
+      "layers": [
+        {
+          "name": "Lab Flask",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#67E8F9",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#67E8F9"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0E7490"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

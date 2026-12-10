@@ -1,0 +1,498 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "health",
+  "title": "Health & Fitness",
+  "presets": [
+    {
+      "name": "Heartbeat",
+      "description": "Red tile with a heart.",
+      "tags": [
+        "heart",
+        "care"
+      ],
+      "layers": [
+        {
+          "name": "Heartbeat",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#F87171",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#F87171"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#DC2626"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FFFFFF",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "♥"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Water Goal",
+      "description": "Cyan circle with a dot.",
+      "tags": [
+        "water",
+        "hydration"
+      ],
+      "layers": [
+        {
+          "name": "Water Goal",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#22D3EE",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#22D3EE"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0284C7"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Steps",
+      "description": "Green squircle with a plus.",
+      "tags": [
+        "fitness",
+        "steps"
+      ],
+      "layers": [
+        {
+          "name": "Steps",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#4ADE80",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#4ADE80"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#16A34A"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "plus"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sleep",
+      "description": "Indigo circle with a moon.",
+      "tags": [
+        "sleep",
+        "night"
+      ],
+      "layers": [
+        {
+          "name": "Sleep",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#818CF8",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#818CF8"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#3730A3"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FFFFFF",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "☾"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Focus",
+      "description": "Lavender hexagon with a check.",
+      "tags": [
+        "focus",
+        "calm"
+      ],
+      "layers": [
+        {
+          "name": "Focus",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#C4B5FD",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#C4B5FD"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#7C3AED"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "check"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Medical Cross",
+      "description": "White tile with a red plus.",
+      "tags": [
+        "medical",
+        "care"
+      ],
+      "layers": [
+        {
+          "name": "Medical Cross",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#FFFFFF"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#DC2626",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "plus"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pulse",
+      "description": "Dark tile with a green dot.",
+      "tags": [
+        "vitals",
+        "monitor"
+      ],
+      "layers": [
+        {
+          "name": "Pulse",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#0F172A"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#34D399",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Balance",
+      "description": "Sage circle with a minus.",
+      "tags": [
+        "balance",
+        "calm"
+      ],
+      "layers": [
+        {
+          "name": "Balance",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#A7F3D0"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#065F46",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "minus"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

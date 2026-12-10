@@ -1,0 +1,545 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "nature",
+  "title": "Nature & Weather",
+  "presets": [
+    {
+      "name": "Leaf",
+      "description": "Green squircle with a sparkle.",
+      "tags": [
+        "plant",
+        "eco"
+      ],
+      "layers": [
+        {
+          "name": "Leaf",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#4ADE80",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#4ADE80"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#15803D"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "sparkle"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sunrise",
+      "description": "Gold circle with a sun.",
+      "tags": [
+        "weather",
+        "day"
+      ],
+      "layers": [
+        {
+          "name": "Sunrise",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#FDE047",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#FDE047"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#F97316"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FFFFFF",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "☀"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Moonlight",
+      "description": "Deep blue circle with a moon.",
+      "tags": [
+        "weather",
+        "night"
+      ],
+      "layers": [
+        {
+          "name": "Moonlight",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#1E3A8A",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#1E3A8A"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#312E81"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FDE68A",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "☾"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rain",
+      "description": "Slate tile with an umbrella.",
+      "tags": [
+        "weather",
+        "rain"
+      ],
+      "layers": [
+        {
+          "name": "Rain",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#64748B",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#64748B"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#334155"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FFFFFF",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "☂"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Snow",
+      "description": "Ice squircle with a snowflake.",
+      "tags": [
+        "weather",
+        "winter"
+      ],
+      "layers": [
+        {
+          "name": "Snow",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#BAE6FD",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#BAE6FD"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0EA5E9"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FFFFFF",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "❄"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Storm",
+      "description": "Dark badge with a bolt.",
+      "tags": [
+        "weather",
+        "storm"
+      ],
+      "layers": [
+        {
+          "name": "Storm",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "badge",
+            "fill": {
+              "color": "#1E293B",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#1E293B"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#4C1D95"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#FDE047",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "⚡"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Water",
+      "description": "Aqua circle with a dot.",
+      "tags": [
+        "water",
+        "eco"
+      ],
+      "layers": [
+        {
+          "name": "Water",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#67E8F9",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#67E8F9"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0891B2"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mountain",
+      "description": "Slate diamond for outdoor apps.",
+      "tags": [
+        "outdoor",
+        "peak"
+      ],
+      "layers": [
+        {
+          "name": "Mountain",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "diamond",
+            "fill": {
+              "color": "#94A3B8",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#94A3B8"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#475569"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,448 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "developer",
+  "title": "Developer",
+  "presets": [
+    {
+      "name": "Terminal",
+      "description": "Black tile with a prompt.",
+      "tags": [
+        "cli",
+        "shell"
+      ],
+      "layers": [
+        {
+          "name": "Terminal",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#111827"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#34D399",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": ">_",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Code Brackets",
+      "description": "Slate squircle with angle brackets.",
+      "tags": [
+        "code",
+        "editor"
+      ],
+      "layers": [
+        {
+          "name": "Code Brackets",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "squircle",
+            "fill": {
+              "color": "#1E293B"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#E2E8F0",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "</>",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Git Branch",
+      "description": "Orange square with a dot.",
+      "tags": [
+        "git",
+        "branch"
+      ],
+      "layers": [
+        {
+          "name": "Git Branch",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "square",
+            "fill": {
+              "color": "#F97316"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "dot"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bug Report",
+      "description": "Amber diamond with a flag.",
+      "tags": [
+        "bug",
+        "issue"
+      ],
+      "layers": [
+        {
+          "name": "Bug Report",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "diamond",
+            "fill": {
+              "color": "#FBBF24"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "glyph",
+            "color": "#7C2D12",
+            "scale": 0.6,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "glyph": "⚑"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Build Pass",
+      "description": "Green circle with a check.",
+      "tags": [
+        "build",
+        "ci"
+      ],
+      "layers": [
+        {
+          "name": "Build Pass",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#16A34A"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "check"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Build Fail",
+      "description": "Dark red circle with a cross.",
+      "tags": [
+        "build",
+        "ci"
+      ],
+      "layers": [
+        {
+          "name": "Build Fail",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#B91C1C"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "cross"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "API",
+      "description": "Blue hexagon with API.",
+      "tags": [
+        "api",
+        "endpoint"
+      ],
+      "layers": [
+        {
+          "name": "API",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#60A5FA",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#60A5FA"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#1D4ED8"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "API",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Database",
+      "description": "Teal tile with DB.",
+      "tags": [
+        "data",
+        "storage"
+      ],
+      "layers": [
+        {
+          "name": "Database",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#2DD4BF",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#2DD4BF"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0F766E"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "DB",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

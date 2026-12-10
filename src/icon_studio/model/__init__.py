@@ -1,0 +1,82 @@
+"""Pure data model for Icon Studio. No Qt imports, so it's easy to test."""
+
+from .document import MAX_LAYERS, Change, DocumentState, IconDocument
+from .export import (
+    ConflictPolicy,
+    ExportFormat,
+    ExportJob,
+    ExportTarget,
+    safe_stem,
+    size_is_valid,
+    supported_sizes,
+)
+from .layer import BaseShape, Effects, Layer, new_id
+from .overlay import MAX_TEXT_LENGTH, Overlay, OverlayKind, Symbol
+from .serialize import (
+    DocumentLoadError,
+    document_from_dict,
+    document_to_dict,
+    layer_from_dict,
+    layer_to_dict,
+    load_document,
+    save_document,
+)
+from .style import (
+    Border,
+    ColorError,
+    Fill,
+    Gradient,
+    GradientStop,
+    Padding,
+    Shadow,
+    Shape,
+    Transform,
+    is_valid_color,
+    normalize_color,
+)
+from .validate import FORMAT_ID, FORMAT_VERSION, Issue, has_errors, validate_document
+
+__all__ = [
+    "BaseShape",
+    "Border",
+    "Change",
+    "ColorError",
+    "ConflictPolicy",
+    "DocumentLoadError",
+    "DocumentState",
+    "Effects",
+    "ExportFormat",
+    "ExportJob",
+    "ExportTarget",
+    "FORMAT_ID",
+    "FORMAT_VERSION",
+    "Fill",
+    "Gradient",
+    "GradientStop",
+    "IconDocument",
+    "Issue",
+    "Layer",
+    "MAX_LAYERS",
+    "MAX_TEXT_LENGTH",
+    "Overlay",
+    "OverlayKind",
+    "Padding",
+    "Shadow",
+    "Shape",
+    "Symbol",
+    "Transform",
+    "document_from_dict",
+    "document_to_dict",
+    "has_errors",
+    "is_valid_color",
+    "layer_from_dict",
+    "layer_to_dict",
+    "load_document",
+    "new_id",
+    "normalize_color",
+    "safe_stem",
+    "save_document",
+    "size_is_valid",
+    "supported_sizes",
+    "validate_document",
+]

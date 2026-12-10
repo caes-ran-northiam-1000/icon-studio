@@ -1,0 +1,260 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "monogram",
+  "title": "Monogram",
+  "presets": [
+    {
+      "name": "Round Initial",
+      "description": "Violet gradient disc with a single white letter.",
+      "tags": [
+        "letter",
+        "circle",
+        "gradient"
+      ],
+      "layers": [
+        {
+          "name": "Disc",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#A78BFA",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#A78BFA"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#6D28D9"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.55,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "A",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.3
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Square Initial",
+      "description": "Near-black rounded square with a white letter.",
+      "tags": [
+        "letter",
+        "flat",
+        "dark"
+      ],
+      "layers": [
+        {
+          "name": "Tile",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#111827"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.55,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "M",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hex Initial",
+      "description": "Orange hexagon with a white letter.",
+      "tags": [
+        "letter",
+        "hexagon",
+        "gradient"
+      ],
+      "layers": [
+        {
+          "name": "Hex",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "hexagon",
+            "fill": {
+              "color": "#FB923C",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#FB923C"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#EA580C"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.1
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.5,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "K",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Double Letter",
+      "description": "Teal tile with two letters, for a company or product pair.",
+      "tags": [
+        "letters",
+        "two",
+        "teal"
+      ],
+      "layers": [
+        {
+          "name": "Tile",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#14B8A6",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#14B8A6"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#0F766E"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.45,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "AB",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "badges",
+  "title": "Badges",
+  "presets": [
+    {
+      "name": "Verified Seal",
+      "description": "Scalloped seal with a green gradient and a white check mark.",
+      "tags": [
+        "seal",
+        "verified",
+        "gradient"
+      ],
+      "layers": [
+        {
+          "name": "Seal",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "badge",
+            "fill": {
+              "color": "#34D399",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#34D399"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#059669"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.06
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": true,
+              "offset_x": 0.0,
+              "offset_y": 0.03,
+              "blur": 0.05,
+              "color": "#000000",
+              "opacity": 0.2
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        },
+        {
+          "name": "Check",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "none",
+            "fill": {
+              "color": "#5B8DEF"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.08
+            }
+          },
+          "overlay": {
+            "kind": "symbol",
+            "color": "#FFFFFF",
+            "scale": 0.4,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "symbol": "check"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gold Star",
+      "description": "Gold star with a warm gradient.",
+      "tags": [
+        "star",
+        "gold",
+        "rating"
+      ],
+      "layers": [
+        {
+          "name": "Star",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "star",
+            "fill": {
+              "color": "#FDE68A",
+              "gradient": {
+                "angle": 45.0,
+                "stops": [
+                  {
+                    "position": 0.0,
+                    "color": "#FDE68A"
+                  },
+                  {
+                    "position": 1.0,
+                    "color": "#F59E0B"
+                  }
+                ]
+              }
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.04
+            }
+          },
+          "overlay": {
+            "kind": "none"
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Outlined Disc",
+      "description": "White disc with a slate outline and an OK label.",
+      "tags": [
+        "circle",
+        "outline",
+        "label"
+      ],
+      "layers": [
+        {
+          "name": "Disc",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#FFFFFF"
+            },
+            "border": {
+              "width": 0.05,
+              "color": "#334155"
+            },
+            "padding": {
+              "amount": 0.1
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#334155",
+            "scale": 0.42,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "OK",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "New Ribbon",
+      "description": "Red rounded tag with a bold NEW label.",
+      "tags": [
+        "ribbon",
+        "label",
+        "red"
+      ],
+      "layers": [
+        {
+          "name": "Tag",
+          "visible": true,
+          "locked": false,
+          "opacity": 1.0,
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#DC2626"
+            },
+            "border": {
+              "width": 0.0,
+              "color": "#FFFFFF"
+            },
+            "padding": {
+              "amount": 0.12
+            }
+          },
+          "overlay": {
+            "kind": "text",
+            "color": "#FFFFFF",
+            "scale": 0.42,
+            "bold": true,
+            "opacity": 1.0,
+            "offset_x": 0.0,
+            "offset_y": 0.0,
+            "text": "NEW",
+            "font_family": ""
+          },
+          "effects": {
+            "shadow": {
+              "enabled": false
+            },
+            "transform": {
+              "rotation": 0.0,
+              "scale": 1.0,
+              "offset_x": 0.0,
+              "offset_y": 0.0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

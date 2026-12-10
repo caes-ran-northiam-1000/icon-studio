@@ -1,0 +1,103 @@
+{
+  "format": "icon-studio-presets",
+  "version": 1,
+  "pack": "tech-ui",
+  "title": "Tech / UI",
+  "presets": [
+    {
+      "name": "AI Sparkle",
+      "description": "Blue gradient tile with a gold sparkle, for AI features.",
+      "tags": ["ai", "sparkle", "gradient", "app"],
+      "layers": [
+        {
+          "name": "Tile",
+          "base": {
+            "shape": "rounded",
+            "fill": {
+              "color": "#5B8DEF",
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {"position": 0.0, "color": "#5B8DEF"},
+                  {"position": 1.0, "color": "#4338CA"}
+                ]
+              }
+            }
+          },
+          "overlay": {"kind": "symbol", "symbol": "sparkle", "color": "#FBBF24", "scale": 0.5},
+          "effects": {
+            "shadow": {"enabled": true, "offset_y": 0.03, "blur": 0.05, "color": "#000000", "opacity": 0.3}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add Action",
+      "description": "Green disc with a white plus, for create actions.",
+      "tags": ["add", "action", "green"],
+      "layers": [
+        {
+          "name": "Disc",
+          "base": {"shape": "circle", "fill": {"color": "#22C55E"}},
+          "overlay": {"kind": "symbol", "symbol": "plus", "color": "#FFFFFF", "scale": 0.5}
+        }
+      ]
+    },
+    {
+      "name": "Done Check",
+      "description": "Emerald disc with a white check, for completed states.",
+      "tags": ["done", "check", "status"],
+      "layers": [
+        {
+          "name": "Disc",
+          "base": {
+            "shape": "circle",
+            "fill": {
+              "color": "#10B981",
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {"position": 0.0, "color": "#10B981"},
+                  {"position": 1.0, "color": "#047857"}
+                ]
+              }
+            }
+          },
+          "overlay": {"kind": "symbol", "symbol": "check", "color": "#FFFFFF", "scale": 0.5}
+        }
+      ]
+    },
+    {
+      "name": "Status Dot",
+      "description": "Dark tile with a grey border and a red live dot.",
+      "tags": ["status", "dot", "dark"],
+      "layers": [
+        {
+          "name": "Tile",
+          "base": {
+            "shape": "rounded",
+            "fill": {"color": "#1F2937"},
+            "border": {"width": 0.03, "color": "#9CA3AF"}
+          },
+          "overlay": {"kind": "symbol", "symbol": "dot", "color": "#F87171", "scale": 0.4}
+        }
+      ]
+    },
+    {
+      "name": "Note Glyph",
+      "description": "White note tile with an indigo pencil glyph.",
+      "tags": ["notes", "glyph", "light"],
+      "layers": [
+        {
+          "name": "Note",
+          "base": {
+            "shape": "rounded",
+            "fill": {"color": "#FFFFFF"},
+            "border": {"width": 0.03, "color": "#CBD5E1"}
+          },
+          "overlay": {"kind": "glyph", "glyph": "✎", "color": "#4F46E5", "scale": 0.6}
+        }
+      ]
+    }
+  ]
+}

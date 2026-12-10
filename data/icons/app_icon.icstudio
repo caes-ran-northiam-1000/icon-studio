@@ -1,0 +1,78 @@
+{
+  "format": "icon-studio",
+  "version": 1,
+  "document": {
+    "name": "Icon Studio",
+    "author": "Icon Studio contributors",
+    "created_at": "2026-12-06T03:21:12+00:00",
+    "modified_at": "2026-12-06T03:21:12+00:00",
+    "canvas_size": 512,
+    "background": null
+  },
+  "selected": 0,
+  "layers": [
+    {
+      "id": "2a1e29d866f84a29b3df519dab8ce873",
+      "name": "Base",
+      "visible": true,
+      "locked": false,
+      "opacity": 1.0,
+      "base": {
+        "shape": "rounded",
+        "fill": {
+          "color": "#5B8DEF",
+          "gradient": {
+            "angle": 45.0,
+            "stops": [
+              {
+                "position": 0.0,
+                "color": "#5B8DEF"
+              },
+              {
+                "position": 1.0,
+                "color": "#4338CA"
+              }
+            ]
+          }
+        },
+        "border": {
+          "width": 0.0,
+          "color": "#FFFFFF"
+        },
+        "padding": {
+          "amount": 0.08
+        }
+      },
+      "overlay": {
+        "kind": "none",
+        "text": "",
+        "glyph": "★",
+        "symbol": "sparkle",
+        "file_path": "",
+        "color": "#FFFFFF",
+        "font_family": "",
+        "bold": true,
+        "scale": 0.5,
+        "offset_x": 0.0,
+        "offset_y": 0.0,
+        "opacity": 1.0
+      },
+      "effects": {
+        "shadow": {
+          "enabled": true,
+          "offset_x": 0.0,
+          "offset_y": 0.03,
+          "blur": 0.05,
+          "color": "#000000",
+          "opacity": 0.3
+        },
+        "transform": {
+          "rotation": 0.0,
+          "scale": 1.0,
+          "offset_x": 0.0,
+          "offset_y": 0.0
+        }
+      }
+    }
+  ]
+}
