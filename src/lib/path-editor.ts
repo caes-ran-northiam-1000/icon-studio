@@ -6,7 +6,7 @@ const TOKEN_PATTERN = /[MLZ]|[+-]?(?:\d*\.?)\d+(?:[eE][+-]?\d+)?/g;
 export function parsePolygonPath(source: string): EditablePolygonPath | null {
   if (!source || source.length > 8192) return null;
   const tokens = source.match(TOKEN_PATTERN) ?? [];
-  if (source.replace(TOKEN_PATTERN, "").replace(/[\\s,]/g, "").length !== 0) return null;
+  if (source.replace(TOKEN_PATTERN, "").replace(/[\s,]/g, "").length !== 0) return null;
   if (tokens.length < 5 || tokens[0] !== "M") return null;
   let index = 1;
   const readPoint = (): PathNode | null => {
