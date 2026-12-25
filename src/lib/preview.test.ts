@@ -62,6 +62,23 @@ describe("localPreview", () => {
     expect(svg).not.toContain("<script>");
   });
 
+  it("renders configured shadow color, opacity and offset", () => {
+    const document = starterDocument();
+    const shadow = document.layers[0].effects.shadow;
+    shadow.enabled = true;
+    shadow.color = "#FF0000";
+    shadow.opacity = 0.75;
+    shadow.offset_x = 0.1;
+    shadow.offset_y = -0.05;
+    shadow.blur = 0.2;
+    const svg = localPreview(document);
+    expect(svg).toContain('flood-color="#FF0000"');
+    expect(svg).toContain('flood-opacity="0.75"');
+    expect(svg).toContain('dx="51.2"');
+    expect(svg).toContain('dy="-25.6"');
+    expect(svg).toContain('filter="url(#shadow-0)"');
+  });
+
   it("renders grouped layers under a single group transform", () => {
     const document = starterDocument();
     const second = createLayer("Foreground", "circle");

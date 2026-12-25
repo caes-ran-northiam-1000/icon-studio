@@ -175,7 +175,7 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
                 layer.base.border.width*size, layer.base.border.line_cap, layer.base.border.line_join
             )
         } else { String::new() };
-        let filter = if layer.effects.shadow.enabled { " filter=\"url(#soft-shadow)\"".to_owned() } else { String::new() };
+        let filter = if layer.effects.shadow.enabled { format!(" filter=\"url(#shadow-{index})\"") } else { String::new() };
         body.push_str(&format!("<path d=\"{path}\" fill=\"{paint}\" fill-opacity=\"{opacity:.4}\"{border}{filter}/>"));
     }
     let overlay = &layer.overlay;
@@ -243,9 +243,21 @@ fn group_start(group: &Group, size: f32) -> String {
 
 pub fn render_svg(document:&IconDocument,asset_root:Option<&Path>,resource_root:Option<&Path>)->String{
     let size=document.document.canvas_size as f32;
-    let mut defs=String::from("<filter id=\"soft-shadow\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\"><feGaussianBlur stdDeviation=\"8\" result=\"blur\"/><feOffset dx=\"0\" dy=\"4\"/><feComponentTransfer><feFuncA type=\"linear\" slope=\"0.35\"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>");
+    let mut defs=String::new();
     if let Some(bg)=&document.document.background{defs.push_str(&fill_def(bg,"background-gradient"));}
-    for(i,layer)in document.layers.iter().enumerate(){if layer.base.fill.gradient.is_some(){defs.push_str(&fill_def(&layer.base.fill,&format!("gradient-{i}")));}}
+    for(i,layer)in document.layers.iter().enumerate(){
+        if layer.base.fill.gradient.is_some(){defs.push_str(&fill_def(&layer.base.fill,&format!("gradient-{i}")));}
+        if layer.effects.shadow.enabled {
+            let (shadow_color,shadow_alpha)=alpha(&layer.effects.shadow.color);
+            let shadow_opacity=layer.effects.shadow.opacity.clamp(0.0,1.0)*shadow_alpha;
+            let sigma=(layer.effects.shadow.blur*size*0.15).max(0.1);
+            let dx=layer.effects.shadow.offset_x*size;
+            let dy=layer.effects.shadow.offset_y*size;
+            defs.push_str(&format!(
+                "<filter id=\"shadow-{i}\" x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\"><feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"{sigma}\" result=\"blur\"/><feOffset in=\"blur\" dx=\"{dx}\" dy=\"{dy}\" result=\"offset-blur\"/><feFlood flood-color=\"{shadow_color}\" flood-opacity=\"{shadow_opacity:.4}\" result=\"shadow-color\"/><feComposite in=\"shadow-color\" in2=\"offset-blur\" operator=\"in\" result=\"shadow\"/><feMerge><feMergeNode in=\"shadow\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>"
+            ));
+        }
+    }
     let mut content=String::new();
     if let Some(bg)=&document.document.background{
         let(paint,opacity)=fill_paint(bg,"background-gradient");
@@ -331,6 +343,18 @@ mod tests{
         doc.layers[0].base.shape="path".into();
         doc.layers[0].base.custom_path="M 10 20 L 400 20 L 256 400 Z".into();
         assert!(render_svg(&doc,None,None).contains("M 10 20 L 400 20 L 256 400 Z"));
+    }
+    #[test]fn shadow_filter_uses_configured_color_opacity_and_offset(){
+        let mut doc=IconDocument::starter();
+        let shadow=&mut doc.layers[0].effects.shadow;
+        shadow.enabled=true;shadow.color="#FF0000".into();shadow.opacity=0.75;
+        shadow.offset_x=0.1;shadow.offset_y=-0.05;shadow.blur=0.2;
+        let svg=render_svg(&doc,None,None);
+        assert!(svg.contains("flood-color=\"#FF0000\""));
+        assert!(svg.contains("flood-opacity=\"0.7500\""));
+        assert!(svg.contains("dx=\"51.2\""));
+        assert!(svg.contains("dy=\"-25.6\""));
+        assert!(svg.contains("url(#shadow-0)"));
     }
     #[test]fn group_opacity_wraps_child_layers(){
         let mut doc=IconDocument::starter();

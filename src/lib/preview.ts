@@ -41,11 +41,18 @@ function shape(shapeName: string, customPath: string, x: number, y: number, widt
 function gradientDefs(document: IconDocument) {
   return document.layers.map((layer,index) => {
     const gradient=layer.base.fill.gradient;
-    if(!gradient)return "";
-    const stops=gradient.stops.map(stop=>{const c=colorWithAlpha(stop.color);return `<stop offset="${stop.position*100}%" stop-color="${c.color}" stop-opacity="${c.opacity}"/>`;}).join("");
-    return gradient.kind==="radial"
+    const stops=gradient?.stops.map(stop=>{const c=colorWithAlpha(stop.color);return `<stop offset="${stop.position*100}%" stop-color="${c.color}" stop-opacity="${c.opacity}"/>`;}).join("") ?? "";
+    const gradientMarkup=!gradient?"":gradient.kind==="radial"
       ? `<radialGradient id="g-${index}" cx="${gradient.center_x*100}%" cy="${gradient.center_y*100}%" r="${gradient.radius*100}%">${stops}</radialGradient>`
       : `<linearGradient id="g-${index}" gradientTransform="rotate(${gradient.angle})">${stops}</linearGradient>`;
+    const shadow=layer.effects.shadow;
+    if(!shadow.enabled)return gradientMarkup;
+    const shadowColor=colorWithAlpha(shadow.color);
+    const stdDeviation=Math.max(.1,shadow.blur*document.document.canvas_size*.15);
+    const dx=shadow.offset_x*document.document.canvas_size;
+    const dy=shadow.offset_y*document.document.canvas_size;
+    const filter=`<filter id="shadow-${index}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur in="SourceAlpha" stdDeviation="${stdDeviation}" result="blur"/><feOffset in="blur" dx="${dx}" dy="${dy}" result="offset-blur"/><feFlood flood-color="${shadowColor.color}" flood-opacity="${shadow.opacity*shadowColor.opacity}" result="shadow-color"/><feComposite in="shadow-color" in2="offset-blur" operator="in" result="shadow"/><feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    return gradientMarkup+filter;
   }).join("");
 }
 
@@ -57,6 +64,7 @@ function layerMarkup(layer: Layer,index: number,size: number) {
   const base=shape(layer.base.shape,safeCustomPath(layer.base.custom_path),x,y,w,h);
   const strokeColor=colorWithAlpha(layer.base.border.color);
   const dash=layer.base.border.dash_array.trim()? `stroke-dasharray="${esc(layer.base.border.dash_array)}"`:"";
+  const shadowFilter=layer.effects.shadow.enabled?`filter="url(#shadow-${index})"`:"";
   const stroke=layer.base.border.width>0
     ? `stroke="${strokeColor.color}" stroke-opacity="${strokeColor.opacity}" stroke-width="${layer.base.border.width*size}" stroke-linecap="${layer.base.border.line_cap}" stroke-linejoin="${layer.base.border.line_join}" ${dash}`
     : "";
@@ -79,7 +87,7 @@ function layerMarkup(layer: Layer,index: number,size: number) {
     else top=`<path d="M ${cx-r} ${cy} H ${cx+r}" stroke="${overlayColor.color}" stroke-width="${Math.max(2,r*.25)}" stroke-linecap="round"/>`;
   }
   const t=layer.effects.transform;
-  return `<g opacity="${layer.opacity}" transform="translate(${size/2+t.offset_x*size} ${size/2+t.offset_y*size}) rotate(${t.rotation}) scale(${t.scale}) translate(${-size/2} ${-size/2})"><g fill="${fill}" fill-opacity="${fillAlpha}" ${stroke}>${base}</g>${top}</g>`;
+  return `<g opacity="${layer.opacity}" transform="translate(${size/2+t.offset_x*size} ${size/2+t.offset_y*size}) rotate(${t.rotation}) scale(${t.scale}) translate(${-size/2} ${-size/2})"><g fill="${fill}" fill-opacity="${fillAlpha}" ${stroke} ${shadowFilter}>${base}</g>${top}</g>`;
 }
 
 export function localPreview(document: IconDocument) {
