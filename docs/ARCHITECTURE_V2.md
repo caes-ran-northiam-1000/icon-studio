@@ -37,7 +37,7 @@ Before production distribution, SVG sanitization should move to a standards-awar
 - Settings: JSON in the platform app-data directory.
 - Recent projects: JSON path list in app data.
 - User presets: versioned JSON preset pack in app data.
-- Recovery: periodic `recovery.icstudio` snapshot under app data; autosave writes are serialized and skipped when the document is clean.
+- Recovery: periodic `recovery.icstudio` snapshot under app data; autosave writes are serialized and skipped when the document is clean. Closing with unsaved edits offers to preserve a final recovery snapshot before exit.
 - Export bundles: generated raster/vector outputs plus EXPORT_MANIFEST.json; Iconify notices are included only for referenced imported assets.
 - Imported user assets: managed app-data asset folder.
 

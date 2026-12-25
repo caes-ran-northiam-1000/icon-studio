@@ -72,7 +72,7 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 - Direct canvas move and scale gestures, center snapping and live alignment guides.
 - Built-in and user preset loading/saving.
 - Local asset import, searchable asset library and safe deletion of user-imported assets.
-- Project open/save, native recent-project menu, persistent preferences, configurable autosave and recovery snapshots.
+- Project open/save, native recent-project menu, persistent preferences, configurable autosave and recovery snapshots, plus a close-time unsaved-work safeguard that preserves a final recovery snapshot.
 - Rust SVG and PNG rendering, plus PNG, SVG, ICO and ICNS export.
 - Integrated multi-format and multi-size export profiles for complete, iOS, Android, macOS, Windows and web/PWA targets, including optional all-artboard export and conflict policies.
 - Export manifests, collision-safe artboard filenames, explicit invalid-size reporting and attribution notices scoped to assets actually used in the exported documents.

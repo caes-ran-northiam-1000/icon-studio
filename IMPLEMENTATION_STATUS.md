@@ -33,7 +33,7 @@
 - Local asset import, safe deletion of user assets and browsing of packaged glyph/symbol catalogs.
 - Iconify search/import with local SVG storage and collection author/license attribution.
 - Reusable component save, insert and delete.
-- Undo/redo, configurable periodic autosave/recovery and persistent preferences.
+- Undo/redo, configurable periodic autosave/recovery, persistent preferences and close-time recovery protection for unsaved edits.
 - Global keyboard shortcuts for document actions, editing, grouping, deletion, layer ordering and canvas zoom.
 - Optional center snapping with live horizontal/vertical alignment guides; Option temporarily bypasses snapping.
 - Radial gradient center/radius and linear gradient direction can be adjusted with direct artboard handles.
