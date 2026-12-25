@@ -274,8 +274,17 @@ function App() {
       const snapshot = clone(documentRef.current);
       const written = await api.saveProject(path, snapshot);
       setFilePath(written); setRecent(await api.rememberProject(written)); await api.clearAutosave();
-      if (editVersion.current === versionAtSave) setIsDirty(false);
-      setStatus(editVersion.current === versionAtSave ? "Project saved" : "Saved · newer edits remain unsaved"); setError(null);
+      if (editVersion.current === versionAtSave) {
+        setIsDirty(false);
+        setStatus("Project saved");
+      } else {
+        const latest = await api.updateDocument(documentRef.current);
+        documentRef.current = latest; setDocument(latest);
+        await refreshPreview(latest);
+        setIsDirty(true);
+        setStatus("Saved · newer edits remain unsaved");
+      }
+      setError(null);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
   const exportProject = async () => {
