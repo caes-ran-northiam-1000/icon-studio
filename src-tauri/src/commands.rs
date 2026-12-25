@@ -36,6 +36,17 @@ fn safe_svg(source:&str)->Result<String,String>{
         .map_err(|message|CommandError::Asset(message).to_string())
 }
 
+fn validate_raster_asset(extension:&str,bytes:&[u8])->Result<(),String>{
+    let valid=match extension{
+        "png"=>bytes.starts_with(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "jpg"|"jpeg"=>bytes.starts_with(&[0xff,0xd8,0xff]),
+        "bmp"=>bytes.starts_with(b"BM"),
+        "ico"=>bytes.starts_with(&[0x00,0x00,0x01,0x00]),
+        _=>false,
+    };
+    if valid{Ok(())}else{Err(format!("The selected file is not a valid {extension.to_uppercase()} image."))}
+}
+
 #[derive(Debug,Clone,Serialize)]
 pub struct AssetEntry{pub name:String,pub path:String,pub kind:String,pub size_bytes:u64}
 #[derive(Debug,Clone,Serialize)]
@@ -160,11 +171,15 @@ pub fn import_asset(source:String,app:AppHandle)->Result<AssetEntry,String>{
         .chars().map(|c|if c.is_ascii_alphanumeric()||c=='-'||c=='_'{c}else{'-'}).collect::<String>();
     let file_name=format!("{}-{}.{}",stem.trim_matches('-'),&uuid::Uuid::new_v4().simple().to_string()[..8],extension);
     let target=root.join(file_name);
+    let bytes=fs::read(&source).map_err(|e|CommandError::Io(e).to_string())?;
     if extension=="svg"{
-        let svg=fs::read_to_string(&source).map_err(|e|CommandError::Io(e).to_string())?;
+        let svg=String::from_utf8(bytes).map_err(|_|CommandError::Asset("SVG files must be valid UTF-8 text".into()).to_string())?;
         let clean=safe_svg(&svg)?;
         fs::write(&target,clean).map_err(|e|CommandError::Io(e).to_string())?;
-    }else{fs::copy(&source,&target).map_err(|e|CommandError::Io(e).to_string())?;}
+    }else{
+        validate_raster_asset(&extension,&bytes).map_err(|message|CommandError::Asset(message).to_string())?;
+        fs::write(&target,&bytes).map_err(|e|CommandError::Io(e).to_string())?;
+    }
     Ok(AssetEntry{
         name:target.file_stem().and_then(|s|s.to_str()).unwrap_or("Asset").to_owned(),
         path:format!("user/{}",target.file_name().and_then(|s|s.to_str()).unwrap_or("asset")),
@@ -200,6 +215,16 @@ mod tests{
     #[test]
     fn app_info_reports_the_current_project_format() {
         assert_eq!(app_info().project_format,2);
+    }
+
+    #[test]
+    fn raster_asset_signatures_must_match_the_file_extension(){
+        assert!(validate_raster_asset("png",b"\\x89PNG\\r\\n\\x1a\\nrest").is_ok());
+        assert!(validate_raster_asset("jpeg",&[0xff,0xd8,0xff,0x00]).is_ok());
+        assert!(validate_raster_asset("bmp",b"BMrest").is_ok());
+        assert!(validate_raster_asset("ico",&[0x00,0x00,0x01,0x00,0x00]).is_ok());
+        assert!(validate_raster_asset("png",b"BMnot-a-png").is_err());
+        assert!(validate_raster_asset("jpg",b"").is_err());
     }
 
     #[test]
