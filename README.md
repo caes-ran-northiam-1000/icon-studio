@@ -67,8 +67,8 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 
 - Native Tauri 2 desktop shell with typed command IPC.
 - React editor workspace with layer panel, inspector, canvas preview, zoom and grid.
-- Layer creation, duplication, copy/cut/paste, deletion, visibility and ordering.
-- Shape, color, stroke, opacity, padding, transform, overlay and shadow editing.
+- Layer creation, duplication, copy/cut/paste (including intact groups), deletion, visibility and ordering.
+- Shape, color, stroke, opacity, padding, transform, overlay and shadow editing, with system font discovery and native text rendering.
 - Direct canvas move and scale gestures, center snapping and live alignment guides.
 - Built-in and user preset loading/saving.
 - Local asset import, searchable asset library and safe deletion of user-imported assets.
@@ -79,7 +79,7 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 
 ## Advanced editor foundations
 
-The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, includes platform mask previews and selectable export profiles, and provides direct node dragging for simple absolute move/line polygon paths. Precision coordinate editing and node insertion/removal are also available. Radial gradients expose draggable center and radius handles directly on the artboard.
+The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, includes platform mask previews and selectable export profiles, and provides direct node dragging for simple absolute move/line polygon paths. Precision coordinate editing and node insertion/removal are also available. Radial gradients expose draggable center and radius handles directly on the artboard. The Rust renderer caches the host system font database and the text inspector offers a searchable native font-family list.
 
 Iconify search/import is wired to its public API. Imported SVG files are XML-validated, checked for active content and external references, then stored locally. Collection author and license metadata are retained in an attribution ledger and copied into batch bundles as `ICONIFY_ATTRIBUTIONS.json` and `THIRD_PARTY_NOTICES.md`. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
 

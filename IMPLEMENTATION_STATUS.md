@@ -29,7 +29,7 @@
 - Layer add, duplicate, copy/cut/paste (including intact groups), delete, lock, visibility, ordering and group operations.
 - Group duplication and movement preserve group membership and remap IDs.
 - Artboard create, switch, rename and delete.
-- Custom path text editor with draggable polygon nodes, precision coordinate controls, node insertion/removal and open/close path controls; gradient editor, richer stroke and typography controls.
+- Custom path text editor with draggable polygon nodes, precision coordinate controls, node insertion/removal and open/close path controls; radial gradient center/radius handles; richer stroke and typography controls.
 - Local asset import, safe deletion of user assets and browsing of packaged glyph/symbol catalogs.
 - Iconify search/import with local SVG storage and collection author/license attribution.
 - Reusable component save, insert and delete.
@@ -60,7 +60,7 @@ Do not treat the application as release-ready until the latest CI completes succ
 
 - Bézier control-handle editing and complete curve/compound-path manipulation.
 - Masks, clipping paths, richer blend modes and composable effects.
-- Font discovery, shaping and embedding.
+- Portable font embedding and font-package management; native system font discovery and rendering are implemented.
 - Group-aware snapping, precise selection bounds, multi-object marquee selection and linear-gradient endpoint handles.
 - Portable project packages with embedded linked assets.
 - Iconify licensing edge-case handling and broader catalog/collection browsing.
