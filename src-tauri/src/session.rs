@@ -4,7 +4,10 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, fs, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager, State};
 
-const MAX_SETTINGS_BYTES: usize = 256 * 1024;\nconst MAX_RECENT_PROJECTS: usize = 20;\n\nfn validate_settings(settings: &Value) -> Result<(), String> {
+const MAX_SETTINGS_BYTES: usize = 256 * 1024;
+const MAX_RECENT_PROJECTS: usize = 20;
+
+fn validate_settings(settings: &Value) -> Result<(), String> {
     if !settings.is_object() { return Err("Settings must be a JSON object".into()); }
     let bytes = serde_json::to_vec(settings).map_err(|error| error.to_string())?;
     if bytes.len() > MAX_SETTINGS_BYTES {
