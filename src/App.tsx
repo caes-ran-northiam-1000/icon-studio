@@ -11,12 +11,13 @@ import { localPreview } from "./lib/preview";
 import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-editor";
 import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
-import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
+import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
 
 type Panel = "layers" | "presets" | "assets" | "iconify";
 type ExportFormat = "png" | "svg" | "ico" | "icns";
 type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; mode: "move" | "resize"; before: IconDocument; groupId: string | null };
 type PathDragState = { pointerId: number; index: number; points: PathNode[]; closed: boolean; before: IconDocument; moved: boolean };
+type GradientDragState = { pointerId: number; handle: "center" | "radius"; start: Gradient; before: IconDocument; moved: boolean };
 const SHAPES: Shape[] = ["rounded", "squircle", "square", "circle", "diamond", "hexagon", "star", "badge", "path", "none"];
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -84,6 +85,7 @@ function App() {
   const revision = useRef(0);
   const dragRef = useRef<DragState | null>(null);
   const pathDragRef = useRef<PathDragState | null>(null);
+  const gradientDragRef = useRef<GradientDragState | null>(null);
   documentRef.current = document;
   const selectedLayer = document.selected === null ? null : document.layers[document.selected] ?? null;
   const editablePolygonPath = selectedLayer?.base.shape === "path" ? parsePolygonPath(selectedLayer.base.custom_path) : null;
@@ -664,6 +666,51 @@ function App() {
     commit(clone(documentRef.current),"Moved vector node",false,drag.before);
   };
 
+  const startGradientHandleDrag = (event: ReactPointerEvent<SVGCircleElement>, handle: "center" | "radius") => {
+    if (!selectedLayer?.base.fill.gradient || selectedLayer.base.fill.gradient.kind!=="radial" || event.button!==0) return;
+    event.preventDefault();event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    gradientDragRef.current={
+      pointerId:event.pointerId,handle,start:clone(selectedLayer.base.fill.gradient),
+      before:clone(documentRef.current),moved:false,
+    };
+  };
+  const moveGradientHandleDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const drag=gradientDragRef.current;
+    if(!drag || drag.pointerId!==event.pointerId) return;
+    const rect=event.currentTarget.getBoundingClientRect();
+    if(!rect.width || !rect.height) return;
+    const next=clone(documentRef.current);
+    if(next.selected===null || !next.layers[next.selected]) return;
+    const layer=next.layers[next.selected];
+    const gradient=layer.base.fill.gradient;
+    if(!gradient || gradient.kind!=="radial") return;
+    const size=next.document.canvas_size;
+    const padding=layer.base.padding.amount;
+    const objectSize=size*(1-padding*2);
+    const x=(event.clientX-rect.left)/rect.width*size;
+    const y=(event.clientY-rect.top)/rect.height*size;
+    if(drag.handle==="center"){
+      gradient.center_x=Math.max(0,Math.min(1,(x-padding*size)/objectSize));
+      gradient.center_y=Math.max(0,Math.min(1,(y-padding*size)/objectSize));
+    }else{
+      const centerX=padding*size+drag.start.center_x*objectSize;
+      gradient.radius=Math.max(.01,Math.min(1,Math.abs(x-centerX)/objectSize));
+    }
+    drag.moved=true;
+    documentRef.current=next;setDocument(next);setPreview(localPreview(next));
+  };
+  const finishGradientHandleDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const drag=gradientDragRef.current;
+    if(!drag || drag.pointerId!==event.pointerId) return;
+    gradientDragRef.current=null;
+    if(!drag.moved) return;
+    undoStack.current.push(drag.before);
+    if(undoStack.current.length>150)undoStack.current.shift();
+    redoStack.current=[];
+    commit(clone(documentRef.current),drag.handle==="center"?"Moved radial gradient center":"Changed radial gradient radius",false,drag.before);
+  };
+
   const handleCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = documentRef.current;
     if (current.selected === null || !current.layers[current.selected] || event.button !== 0) return;
@@ -765,6 +812,15 @@ function App() {
     : exportFormat === "icns"
       ? [16,32,64,128,256,512,1024]
       : [16,32,48,64,128,256,512,1024];
+  const radialGradient = selectedLayer?.base.fill.gradient?.kind==="radial" ? selectedLayer.base.fill.gradient : null;
+  const radialGradientGeometry = radialGradient && selectedLayer ? (() => {
+    const size=document.document.canvas_size;
+    const padding=selectedLayer.base.padding.amount;
+    const objectSize=size*(1-padding*2);
+    const cx=padding*size+radialGradient.center_x*objectSize;
+    const cy=padding*size+radialGradient.center_y*objectSize;
+    return {cx,cy,rx:cx+radialGradient.radius*objectSize};
+  })() : null;
 
   return (
     <div className="app-shell">
@@ -889,6 +945,18 @@ function App() {
                 {showGrid && <div className="pixel-grid"/>}
                 {snapGuides.x && <div className="snap-guide snap-guide-vertical"/>}
                 {snapGuides.y && <div className="snap-guide snap-guide-horizontal"/>}
+                {radialGradientGeometry && <svg
+                  className="gradient-handle-overlay"
+                  viewBox={`0 0 ${document.document.canvas_size} ${document.document.canvas_size}`}
+                  onPointerMove={moveGradientHandleDrag}
+                  onPointerUp={finishGradientHandleDrag}
+                  onPointerCancel={finishGradientHandleDrag}
+                  aria-label="Radial gradient handles"
+                >
+                  <line x1={radialGradientGeometry.cx} y1={radialGradientGeometry.cy} x2={radialGradientGeometry.rx} y2={radialGradientGeometry.cy} className="gradient-handle-line"/>
+                  <circle cx={radialGradientGeometry.cx} cy={radialGradientGeometry.cy} r={Math.max(7,document.document.canvas_size/55)} className="gradient-handle-center" onPointerDown={event=>startGradientHandleDrag(event,"center")}/>
+                  <circle cx={radialGradientGeometry.rx} cy={radialGradientGeometry.cy} r={Math.max(6,document.document.canvas_size/65)} className="gradient-handle-radius" onPointerDown={event=>startGradientHandleDrag(event,"radius")}/>
+                </svg>}
                 {editablePolygonPath && selectedLayer?.base.shape==="path" && <svg
                   className="path-node-overlay"
                   viewBox={`0 0 ${document.document.canvas_size} ${document.document.canvas_size}`}
