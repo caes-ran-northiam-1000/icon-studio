@@ -300,7 +300,12 @@ pub fn write_export(document:&IconDocument,path:&Path,format:&str,size:u32,asset
     let bytes=match format.to_ascii_lowercase().as_str(){
         "svg"=>render_svg(document,asset_root,resource_root).into_bytes(),
         "png"=>render_png(document,size,asset_root,resource_root)?,
-        "ico"=>build_ico(render_png(document,size.min(256),asset_root,resource_root)?,size.min(256))?,
+        "ico"=>{
+            if !(16..=256).contains(&size) {
+                return Err(RenderError::Format("ICO size must be between 16 and 256 pixels".into()));
+            }
+            build_ico(render_png(document,size,asset_root,resource_root)?,size)?
+        },
         "icns"=>build_icns(render_png(document,size,asset_root,resource_root)?,size)?,
         other=>return Err(RenderError::Format(other.to_owned()))
     };
@@ -371,6 +376,11 @@ mod tests{
     #[test]fn ico_and_icns_headers_are_correct(){
         let ico=build_ico(vec![1,2,3],256).unwrap();assert_eq!(&ico[0..6],&[0,0,1,0,1,0]);assert_eq!(&ico[6..8],&[0,0]);
         let icns=build_icns(vec![1,2,3],512).unwrap();assert_eq!(&icns[0..4],b"icns");assert_eq!(&icns[8..12],b"ic09");
+    }
+    #[test]fn ico_writer_rejects_dimensions_above_256(){
+        let doc=IconDocument::starter();
+        let result=write_export(&doc,std::path::Path::new("unused.ico"),"ico",512,None,None);
+        assert!(matches!(result,Err(RenderError::Format(_))));
     }
     #[test]fn starter_document_rasterizes_to_a_valid_png(){
         let png=render_png(&IconDocument::starter(),128,None,None).unwrap();
