@@ -136,8 +136,8 @@ fn resolve_asset(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Pa
     if let Some(relative) = raw.strip_prefix("@bundled/") {
         return safe_relative(&resource_root?.join("assets"), relative);
     }
-    let path = Path::new(raw);
-    if path.is_absolute() { return path.is_file().then(|| path.to_path_buf()); }
+    // Project files may be untrusted. Never read arbitrary absolute paths from
+    // a document; all user assets must resolve beneath the app-managed asset root.
     safe_relative(asset_root?, raw)
 }
 
@@ -336,6 +336,20 @@ fn build_icns(png:Vec<u8>,size:u32)->Result<Vec<u8>,RenderError>{
 #[cfg(test)]
 mod tests{
     use super::*;use crate::model::{Gradient,GradientStop,IconDocument,Group,Transform,Layer};
+
+    #[test]
+    fn asset_resolution_is_confined_to_managed_roots() {
+        let temp=tempfile::tempdir().unwrap();
+        let assets=temp.path().join("assets");
+        fs::create_dir_all(assets.join("user")).unwrap();
+        fs::write(assets.join("user/icon.png"),[1,2,3]).unwrap();
+        let valid=resolve_asset("user/icon.png",Some(&assets),None);
+        assert!(valid.is_some());
+        assert!(resolve_asset("../outside.png",Some(&assets),None).is_none());
+        let absolute=assets.join("user/icon.png").to_string_lossy().to_string();
+        assert!(resolve_asset(&absolute,Some(&assets),None).is_none());
+    }
+
     #[test]fn svg_render_preserves_document_metadata(){let svg=render_svg(&IconDocument::starter(),None,None);assert!(svg.starts_with("<?xml"));assert!(svg.contains("<linearGradient"));assert!(svg.contains("<path"));assert!(svg.contains("New Icon"));}
     #[test]fn radial_gradient_renders_as_radial_gradient(){
         let mut doc=IconDocument::starter();
