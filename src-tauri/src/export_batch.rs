@@ -1,6 +1,7 @@
 use crate::{model::IconDocument,render};
 use serde::Serialize;
-use std::{fs,path::{Path,PathBuf}};
+use std::{fs,io::Write,path::{Path,PathBuf}};
+use serde_json::Value;
 use tauri::{AppHandle,Manager};
 
 #[derive(Debug,Serialize)]
@@ -30,6 +31,61 @@ fn export_documents(document:&IconDocument,include_all_artboards:bool)->Vec<(Opt
     documents
 }
 
+fn write_atomic(path:&Path,bytes:&[u8])->Result<(),std::io::Error>{
+    let parent=path.parent().unwrap_or_else(||Path::new("."));
+    fs::create_dir_all(parent)?;
+    let mut temporary=tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(bytes)?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(path).map_err(|error|error.error)?;
+    Ok(())
+}
+
+fn export_iconify_credits(
+    data_root:&Path,
+    output_dir:&Path,
+    conflict:&str,
+    report:&mut BatchExportReport
+)->Result<(),String>{
+    let source=data_root.join("iconify-attributions.json");
+    if !source.is_file(){return Ok(());}
+    let bytes=fs::read(&source).map_err(|error|error.to_string())?;
+    let records:Vec<Value>=serde_json::from_slice(&bytes).map_err(|error|format!("Iconify attribution ledger is invalid: {error}"))?;
+    if records.is_empty(){return Ok(());}
+    let json_path=output_dir.join("ICONIFY_ATTRIBUTIONS.json");
+    match available_path(&json_path,conflict){
+        Some(path)=>{
+            let output=serde_json::to_vec_pretty(&records).map_err(|error|error.to_string())?;
+            write_atomic(&path,&output).map_err(|error|error.to_string())?;
+            report.written.push(path.to_string_lossy().to_string());
+        },
+        None=>report.skipped.push(json_path.to_string_lossy().to_string())
+    }
+    let mut notice=String::from("# Third-party icon attributions\n\nThis bundle includes icons imported from Iconify. Each icon remains subject to the license of its source collection.\n\n");
+    for record in &records{
+        let icon=record.get("icon_id").and_then(Value::as_str).unwrap_or("Unknown icon");
+        let collection=record.get("collection_name").and_then(Value::as_str).unwrap_or("Unknown collection");
+        let author=record.get("author_name").and_then(Value::as_str).unwrap_or("Unknown author");
+        let title=record.get("license_title").and_then(Value::as_str).unwrap_or("License not identified");
+        let spdx=record.get("license_spdx").and_then(Value::as_str).unwrap_or("NOASSERTION");
+        let license_url=record.get("license_url").and_then(Value::as_str).unwrap_or("");
+        let source_url=record.get("source_url").and_then(Value::as_str).unwrap_or("");
+        notice.push_str(&format!("## {icon}\n\n- Collection: {collection}\n- Author: {author}\n- License: {title} ({spdx})\n"));
+        if !license_url.is_empty(){notice.push_str(&format!("- License URL: {license_url}\n"));}
+        if !source_url.is_empty(){notice.push_str(&format!("- Source: {source_url}\n"));}
+        notice.push('\n');
+    }
+    let notice_path=output_dir.join("THIRD_PARTY_NOTICES.md");
+    match available_path(&notice_path,conflict){
+        Some(path)=>{
+            write_atomic(&path,notice.as_bytes()).map_err(|error|error.to_string())?;
+            report.written.push(path.to_string_lossy().to_string());
+        },
+        None=>report.skipped.push(notice_path.to_string_lossy().to_string())
+    }
+    Ok(())
+}
+
 fn available_path(path:&Path,policy:&str)->Option<PathBuf>{
     if !path.exists(){return Some(path.to_path_buf());}
     match policy{
@@ -55,7 +111,8 @@ pub async fn export_batch(
     document.validate().map_err(|e|e.to_string())?;
     if formats.is_empty(){return Err("Choose at least one export format".into());}
     if !["rename","overwrite","skip"].contains(&conflict.as_str()){return Err("Unsupported conflict policy".into());}
-    let assets=app.path().app_data_dir().map_err(|e|e.to_string())?.join("assets");
+    let data_root=app.path().app_data_dir().map_err(|e|e.to_string())?;
+    let assets=data_root.join("assets");
     let resources=app.path().resource_dir().unwrap_or(std::env::current_dir().map_err(|e|e.to_string())?);
     let dir=PathBuf::from(directory);
     let name=safe_name(&base_name);
@@ -104,6 +161,9 @@ pub async fn export_batch(
                     }
                 }
             }
+        }
+        if let Err(error)=export_iconify_credits(&data_root,&dir,&conflict,&mut report){
+            report.failed.push(format!("Iconify attribution export: {error}"));
         }
         Ok::<BatchExportReport,std::io::Error>(report)
     }).await.map_err(|e|e.to_string())?

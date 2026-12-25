@@ -39,6 +39,8 @@
 - Multi-format, multi-size batch export with rename/overwrite/skip conflict handling.
 - Export profiles for complete bundles, iOS, Android, macOS, Windows and web/PWA.
 - Batch export can include every saved artboard.
+- Export bundles copy the Iconify attribution ledger and generate third-party notices when applicable.
+- XML-aware SVG validation is used at import time and again before renderer embedding.
 - Tauri icon generation step and platform bundle configuration.
 
 ## Verification status
