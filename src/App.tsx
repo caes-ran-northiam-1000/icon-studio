@@ -549,6 +549,27 @@ function App() {
     setLayerClipboard({layers:clone(layers),group:group?clone(group):null});
     setStatus(group ? `Copied group: ${group.name}` : `Copied layer: ${selected.name}`);
   };
+  const cutSelectedLayers = () => {
+    const current=documentRef.current;
+    if(current.selected===null) return;
+    const selected=current.layers[current.selected];
+    if(!selected || selected.locked) return;
+    const group=selected.group_id ? current.groups.find(item=>item.id===selected.group_id) ?? null : null;
+    if(group?.locked) return;
+    const members=group
+      ? group.layer_ids.map(id=>current.layers.find(layer=>layer.id===id)).filter((layer):layer is Layer=>Boolean(layer))
+      : [selected];
+    if(members.some(layer=>layer.locked)) return;
+    copySelectedLayers();
+    const next=clone(current);
+    const removeIds=new Set(members.map(layer=>layer.id));
+    const first=next.layers.findIndex(layer=>removeIds.has(layer.id));
+    next.layers=next.layers.filter(layer=>!removeIds.has(layer.id));
+    if(group) next.groups=next.groups.filter(item=>item.id!==group.id);
+    next.selected=next.layers.length ? Math.min(Math.max(first,0),next.layers.length-1) : null;
+    commit(next,group?"Cut group":"Cut layer");
+  };
+
   const pasteCopiedLayers = () => {
     if(!layerClipboard) return;
     const next=clone(documentRef.current);
@@ -843,7 +864,7 @@ function App() {
       if (modifier && key === "s") { event.preventDefault(); void saveProject(); }
       if (modifier && key === "c") { event.preventDefault(); copySelectedLayers(); }
       if (modifier && key === "v") { event.preventDefault(); pasteCopiedLayers(); }
-      if (modifier && key === "x") { event.preventDefault(); copySelectedLayers(); removeLayer(); }
+      if (modifier && key === "x") { event.preventDefault(); cutSelectedLayers(); }
       if (modifier && key === "o") { event.preventDefault(); void openProject(); }
       if (modifier && key === "n") { event.preventDefault(); newProject(); }
       if (modifier && key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
