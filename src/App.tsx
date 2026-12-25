@@ -67,6 +67,8 @@ function App() {
   const [exportSize, setExportSize] = useState(512);
   const [zoom, setZoom] = useState(1);
   const [showGrid, setShowGrid] = useState(false);
+  const [snapToCenter, setSnapToCenter] = useState(true);
+  const [snapGuides, setSnapGuides] = useState({x:false,y:false});
   const [autosaveIntervalMinutes, setAutosaveIntervalMinutes] = useState(2);
   const [confirmBeforeNew, setConfirmBeforeNew] = useState(true);
   const [askBeforeRecovery, setAskBeforeRecovery] = useState(true);
@@ -124,6 +126,7 @@ function App() {
         setGlyphs(glyphList); setSymbols(symbolList); setIconifyAttributions(attributionList); setComponents(componentList);
         setAppInfo(info); setRecent(recentProjects);
         if (typeof storedSettings.showGrid === "boolean") setShowGrid(storedSettings.showGrid);
+        if (typeof storedSettings.snapToCenter === "boolean") setSnapToCenter(storedSettings.snapToCenter);
         if (typeof storedSettings.autosaveIntervalMinutes === "number") setAutosaveIntervalMinutes(Math.min(30,Math.max(1,storedSettings.autosaveIntervalMinutes)));
         if (typeof storedSettings.confirmBeforeNew === "boolean") setConfirmBeforeNew(storedSettings.confirmBeforeNew);
         if (typeof storedSettings.askBeforeRecovery === "boolean") setAskBeforeRecovery(storedSettings.askBeforeRecovery);
@@ -149,9 +152,9 @@ function App() {
   }, [desktop, settingsReady, autosaveIntervalMinutes]);
   useEffect(() => {
     if (desktop && settingsReady) void api.setSettings({
-      showGrid, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery,
+      showGrid, snapToCenter, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery,
     }).catch(() => undefined);
-  }, [showGrid, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, desktop, settingsReady]);
+  }, [showGrid, snapToCenter, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, desktop, settingsReady]);
 
   const commit = useCallback((next: IconDocument, label = "Updated document", history = true, previous?: IconDocument) => {
     if (history) {
@@ -689,9 +692,15 @@ function App() {
     const dx = (event.clientX - drag.startX) / rect.width;
     const dy = (event.clientY - drag.startY) / rect.height;
     if (drag.mode === "move") {
-      transform.offset_x = Math.max(-.5, Math.min(.5, drag.offsetX + dx));
-      transform.offset_y = Math.max(-.5, Math.min(.5, drag.offsetY + dy));
+      const rawX = Math.max(-.5, Math.min(.5, drag.offsetX + dx));
+      const rawY = Math.max(-.5, Math.min(.5, drag.offsetY + dy));
+      const snapX = snapToCenter && !event.altKey && Math.abs(rawX) < 0.025;
+      const snapY = snapToCenter && !event.altKey && Math.abs(rawY) < 0.025;
+      transform.offset_x = snapX ? 0 : rawX;
+      transform.offset_y = snapY ? 0 : rawY;
+      setSnapGuides({x:snapX,y:snapY});
     } else {
+      setSnapGuides({x:false,y:false});
       transform.scale = Math.max(.1, Math.min(2, drag.scale + dx + dy));
     }
     documentRef.current = next; setDocument(next); setPreview(localPreview(next));
@@ -699,7 +708,7 @@ function App() {
   const finishCanvasPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    dragRef.current = null;
+    dragRef.current = null; setSnapGuides({x:false,y:false});
     commit(clone(documentRef.current), "Moved canvas object", true, drag.before);
   };
 
@@ -878,6 +887,8 @@ function App() {
                 onPointerUp={finishCanvasPointer} onPointerCancel={finishCanvasPointer}>
                 {preview ? <div className="artboard-svg" dangerouslySetInnerHTML={{ __html: preview }}/> : <div className="loading-canvas"><Activity size={20}/> Rendering…</div>}
                 {showGrid && <div className="pixel-grid"/>}
+                {snapGuides.x && <div className="snap-guide snap-guide-vertical"/>}
+                {snapGuides.y && <div className="snap-guide snap-guide-horizontal"/>}
                 {editablePolygonPath && selectedLayer?.base.shape==="path" && <svg
                   className="path-node-overlay"
                   viewBox={`0 0 ${document.document.canvas_size} ${document.document.canvas_size}`}
@@ -1048,6 +1059,7 @@ function App() {
             <section className="preferences-section">
               <div className="inspector-section-title">Canvas <span className="preferences-value">DISPLAY</span></div>
               <label className="preference-row"><span><b>Show canvas grid</b><small>Display an alignment grid over the artboard.</small></span><input type="checkbox" checked={showGrid} onChange={event=>setShowGrid(event.target.checked)}/></label>
+              <label className="preference-row"><span><b>Snap to canvas center</b><small>Align dragged objects to the horizontal and vertical center guides. Hold Option to bypass snapping.</small></span><input type="checkbox" checked={snapToCenter} onChange={event=>setSnapToCenter(event.target.checked)}/></label>
             </section>
             <section className="preferences-section">
               <div className="inspector-section-title">Recovery <span className="preferences-value">LOCAL</span></div>

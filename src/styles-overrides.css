@@ -105,3 +105,7 @@
 .path-node-handle{fill:#f4f6ff;stroke:#617ff3;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:all;cursor:grab;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 .path-node-handle:hover{fill:#a9b9ff;stroke:#fff;stroke-width:3.5}
 .path-node-handle:active{cursor:grabbing;fill:#fff}
+
+.snap-guide{position:absolute;z-index:7;pointer-events:none;opacity:.95}
+.snap-guide-vertical{top:0;bottom:0;left:50%;border-left:1px dashed #ffca70;filter:drop-shadow(0 0 2px rgba(255,190,90,.65))}
+.snap-guide-horizontal{left:0;right:0;top:50%;border-top:1px dashed #ffca70;filter:drop-shadow(0 0 2px rgba(255,190,90,.65))}
