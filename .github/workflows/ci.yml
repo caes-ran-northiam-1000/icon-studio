@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Keep the newest branch revision under test instead of spending runners on
+# superseded commits after a rapid sequence of editor changes.
+concurrency:
+  group: icon-studio-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: Verify (${{ matrix.os }})
@@ -23,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
