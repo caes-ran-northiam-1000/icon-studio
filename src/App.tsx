@@ -55,6 +55,7 @@ function App() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [panel, setPanel] = useState<Panel>("layers");
   const [search, setSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [filePath, setFilePath] = useState<string | null>(null);
   const [status, setStatus] = useState("Ready");
   const [error, setError] = useState<string | null>(null);
@@ -613,11 +614,31 @@ function App() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const modifier = event.metaKey || event.ctrlKey;
-      if (event.key === "Escape") setShowRecent(false);
-      if (modifier && event.key.toLowerCase() === "s") { event.preventDefault(); void saveProject(); }
-      if (modifier && event.key.toLowerCase() === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
-      if (modifier && (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey))) { event.preventDefault(); redo(); }
-      if ((event.key === "Backspace" || event.key === "Delete") && !["INPUT","TEXTAREA","SELECT"].includes((event.target as HTMLElement).tagName)) { event.preventDefault(); removeLayer(); }
+      const target = event.target as HTMLElement | null;
+      const editing = Boolean(target && (
+        ["INPUT","TEXTAREA","SELECT"].includes(target.tagName) || target.isContentEditable
+      ));
+      const key = event.key.toLowerCase();
+
+      if (event.key === "Escape") {
+        setShowRecent(false);
+        setShowPreferences(false);
+      }
+      if (modifier && key === "k") {
+        event.preventDefault();
+        setShowRecent(false);
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+      if (editing) return;
+
+      if (modifier && key === "s") { event.preventDefault(); void saveProject(); }
+      if (modifier && key === "o") { event.preventDefault(); void openProject(); }
+      if (modifier && key === "n") { event.preventDefault(); newProject(); }
+      if (modifier && key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
+      if (modifier && (key === "y" || (key === "z" && event.shiftKey))) { event.preventDefault(); redo(); }
+      if (event.key === "Backspace" || event.key === "Delete") { event.preventDefault(); removeLayer(); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -681,7 +702,7 @@ function App() {
               panel === "presets" ? <IconButton icon={Save} label="Save current preset" onClick={savePreset}/> :
               <IconButton icon={CloudDownload} label="Search Iconify" onClick={searchIconify} disabled={iconifyBusy}/>}
           </div>
-          <div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : "Find a layer…"}/><kbd>⌘ K</kbd></div>
+          <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : "Find a layer…"}/><kbd>⌘ K</kbd></div>
           {panel === "layers" && <div className="panel-content layer-list">
             <div className="section-caption">OBJECTS <span>{document.layers.length}</span></div>
             {reversedLayers.map(({layer,index}) => <button key={layer.id} className={`layer-row ${document.selected === index ? "selected" : ""}`} onClick={() => selectLayer(index)}>
