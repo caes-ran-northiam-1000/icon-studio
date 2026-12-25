@@ -24,7 +24,7 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_document, update_document, render_preview, open_project, save_project,
-            list_presets, list_assets, import_asset, export_file, app_info,
+            list_presets, list_assets, import_asset, delete_asset, export_file, app_info,
             export_batch::export_batch, catalog::list_glyphs, catalog::list_symbols,
             iconify::search_iconify_icons, iconify::import_iconify_icon, iconify::list_iconify_attributions,
             session::get_settings, session::set_settings,

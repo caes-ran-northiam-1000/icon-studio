@@ -144,9 +144,13 @@ pub async fn import_iconify_icon(icon_id: String, app: AppHandle) -> Result<Icon
     let license_url = license.get("url").and_then(Value::as_str).unwrap_or("").to_owned();
 
     let source_url = format!("https://api.iconify.design/{prefix}/{name}.svg");
-    let svg = client.get(&source_url).send().await.map_err(|error| error.to_string())?
-        .error_for_status().map_err(|error| error.to_string())?
-        .text().await.map_err(|error| error.to_string())?;
+    let response = client.get(&source_url).send().await.map_err(|error| error.to_string())?
+        .error_for_status().map_err(|error| error.to_string())?;
+    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    if bytes.len() > 1024 * 1024 {
+        return Err("Iconify SVG exceeds the 1 MB import limit".into());
+    }
+    let svg = String::from_utf8(bytes.to_vec()).map_err(|error| format!("Iconify returned invalid UTF-8: {error}"))?;
     safe_svg(&svg)?;
 
     let data_root = app.path().app_data_dir().map_err(|error| IconifyError::AppPath(error.to_string()).to_string())?;

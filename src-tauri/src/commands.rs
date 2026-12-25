@@ -198,3 +198,46 @@ mod tests{
         assert!(safe_svg(r#"<svg><image href="https://evil.test/a.png"/></svg>"#).is_err());
     }
 }
+
+fn user_asset_relative(path:&str)->Result<PathBuf,String>{
+    let relative=Path::new(path);
+    if relative.is_absolute() || relative.components().any(|part| matches!(part,std::path::Component::ParentDir)) {
+        return Err("Asset path must stay inside the user asset library".into());
+    }
+    let mut components=relative.components();
+    if components.next()!=Some(std::path::Component::Normal(std::ffi::OsStr::new("user"))) {
+        return Err("Only imported user assets can be deleted".into());
+    }
+    let remainder=components.collect::<PathBuf>();
+    if remainder.as_os_str().is_empty() {
+        return Err("Choose an individual asset file".into());
+    }
+    Ok(remainder)
+}
+
+#[tauri::command]
+pub fn delete_asset(path:String,app:AppHandle)->Result<bool,String>{
+    let relative=user_asset_relative(&path)?;
+    let root=asset_root(&app)?.join("user");
+    let canonical_root=root.canonicalize().map_err(|error|error.to_string())?;
+    let candidate=root.join(relative).canonicalize().map_err(|error|error.to_string())?;
+    if !candidate.starts_with(&canonical_root) || !candidate.is_file() {
+        return Err("Asset path is outside the user library or is not a file".into());
+    }
+    fs::remove_file(candidate).map_err(|error|error.to_string())?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod user_asset_path_tests {
+    use super::*;
+
+    #[test]
+    fn delete_asset_path_is_limited_to_user_library() {
+        assert!(user_asset_relative("user/logo.svg").is_ok());
+        assert!(user_asset_relative("data/symbols/home.svg").is_err());
+        assert!(user_asset_relative("../outside.svg").is_err());
+        assert!(user_asset_relative("user/../../outside.svg").is_err());
+        assert!(user_asset_relative("user").is_err());
+    }
+}

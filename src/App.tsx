@@ -289,6 +289,21 @@ function App() {
       await api.importAsset(path); setAssets(await api.listAssets()); setStatus("Asset imported");
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
+  const deleteAsset = async (asset: AssetEntry) => {
+    const current = documentRef.current;
+    const used = [current.layers,...current.artboards.map(board=>board.layers)]
+      .some(layers=>layers.some(layer=>layer.overlay.kind==="file" && layer.overlay.file_path===asset.path));
+    const warning = used
+      ? `“${asset.name}” is used by at least one artboard. Deleting it will leave a missing asset reference. Continue?`
+      : `Delete “${asset.name}” from your local asset library?`;
+    if (!window.confirm(warning)) return;
+    try {
+      await api.deleteAsset(asset.path);
+      setAssets(await api.listAssets());
+      setStatus(`Deleted asset: ${asset.name}`);
+    } catch(reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
   const applyAsset = (asset: AssetEntry) => {
     if (!selectedLayer) { setStatus("Select a layer before applying an asset."); return; }
     changeLayer(layer => { layer.overlay.kind = "file"; layer.overlay.file_path = asset.path; }, `Applied ${asset.name}`);
@@ -822,7 +837,7 @@ function App() {
           {panel === "assets" && <div className="panel-content asset-list">
             <div className="section-caption">YOUR LIBRARY <span>{filteredAssets.length}</span></div>
             <button className="import-card" onClick={importAsset}><Upload size={17}/><span><b>Import asset</b><small>SVG, PNG, JPEG, BMP or ICO</small></span><Plus size={15}/></button>
-            {filteredAssets.map(asset => <button className="asset-row asset-row-button" key={asset.path} onClick={() => applyAsset(asset)}><FileImage size={17}/><span><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · {Math.ceil(asset.size_bytes/1024)} KB</small></span></button>)}
+            {filteredAssets.map(asset => <div className="asset-row asset-row-managed" key={asset.path}><button className="asset-row-button" onClick={() => applyAsset(asset)}><FileImage size={17}/><span><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · {Math.ceil(asset.size_bytes/1024)} KB</small></span></button><IconButton icon={Trash2} label={`Delete ${asset.name}`} onClick={()=>void deleteAsset(asset)}/></div>)}
             <div className="section-caption asset-section-caption">BUNDLED SYMBOLS <span>{filteredSymbols.length}</span></div>
             {filteredSymbols.map(symbol => <button className="asset-row asset-row-button" key={symbol.path} onClick={() => applySymbol(symbol)}><Shapes size={17}/><span><b>{symbol.name}</b><small>SVG · {symbol.category}</small></span></button>)}
             <div className="section-caption asset-section-caption">GLYPH CATALOG <span>{filteredGlyphs.length}</span></div>

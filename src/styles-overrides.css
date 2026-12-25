@@ -93,3 +93,10 @@
 .shortcuts-group:last-child{border-bottom:0}
 .shortcut-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;color:#c5ccd7;font-size:10px}
 .shortcut-row kbd{min-width:48px;text-align:center;padding:4px 7px;border:1px solid #566071;border-radius:5px;background:#303743;color:#e5e9f0;font:600 9px ui-monospace,SFMono-Regular,monospace;box-shadow:0 1px 0 #151a22}
+
+.asset-row-managed{display:flex;align-items:center;gap:4px;padding:0 5px 0 0;border-radius:8px}
+.asset-row-managed .asset-row-button{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 8px;text-align:left;background:transparent;border:0;color:inherit}
+.asset-row-managed .asset-row-button>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.asset-row-managed .asset-row-button b,.asset-row-managed .asset-row-button small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-row-managed .icon-button{opacity:.55;flex:0 0 auto}
+.asset-row-managed:hover .icon-button,.asset-row-managed .icon-button:focus-visible{opacity:1}
