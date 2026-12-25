@@ -79,3 +79,11 @@
 .preference-row input[type=checkbox]{flex:0 0 auto;accent-color:#a9b9ff;width:14px;height:14px}
 .preferences-footer{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-top:1px solid var(--line);background:#20252d}
 .preferences-footer>span{display:flex;align-items:center;gap:8px;color:#8993a2;font-size:9px}
+
+.path-node-editor{margin:10px 0 3px;padding:9px;border:1px solid var(--line-strong);border-radius:7px;background:#1b2028}
+.path-node-row{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 25px;align-items:center;gap:5px;margin:5px 0}
+.path-node-row>b{font-size:9px;color:#8791a2;text-align:center}
+.path-node-row label{display:flex;align-items:center;gap:4px;color:#7f8998;font-size:8px}
+.path-node-row input{width:100%;min-width:0;height:25px;padding:0 5px;border:1px solid #3a424f;border-radius:5px;background:#151a21;color:#d9e0ea;font-size:9px;font-variant-numeric:tabular-nums}
+.path-node-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.path-node-actions .quiet-button{height:25px;padding:0 7px;font-size:9px}

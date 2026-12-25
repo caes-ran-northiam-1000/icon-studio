@@ -8,6 +8,7 @@ import {
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
+import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
 import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
 
@@ -77,6 +78,7 @@ function App() {
   const dragRef = useRef<DragState | null>(null);
   documentRef.current = document;
   const selectedLayer = document.selected === null ? null : document.layers[document.selected] ?? null;
+  const editablePolygonPath = selectedLayer?.base.shape === "path" ? parsePolygonPath(selectedLayer.base.custom_path) : null;
 
   const refreshPreview = useCallback(async (value: IconDocument) => {
     if (isDesktop()) {
@@ -177,6 +179,33 @@ function App() {
     if (group?.locked) return;
     mutate(layer); commit(next, label);
   }, [commit]);
+
+  const updatePathNode = (index: number, axis: "x" | "y", value: number) => {
+    if (!Number.isFinite(value) || !editablePolygonPath) return;
+    const points = editablePolygonPath.points.map(point => ({ ...point }));
+    if (!points[index]) return;
+    points[index][axis] = Math.max(-document.document.canvas_size, Math.min(document.document.canvas_size * 2, value));
+    changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Moved vector node");
+  };
+  const addPathNode = () => {
+    if (!editablePolygonPath) return;
+    const points = insertPathNode(editablePolygonPath.points);
+    if (points.length === editablePolygonPath.points.length) return;
+    changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Added vector node");
+  };
+  const removePathNode = (index: number) => {
+    if (!editablePolygonPath) return;
+    const minimum = editablePolygonPath.closed ? 3 : 2;
+    if (editablePolygonPath.points.length <= minimum) return;
+    const points = editablePolygonPath.points.filter((_, pointIndex) => pointIndex !== index);
+    changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Removed vector node");
+  };
+  const togglePathClosure = () => {
+    if (!editablePolygonPath) return;
+    changeLayer(layer => {
+      layer.base.custom_path = formatPolygonPath(editablePolygonPath.points, !editablePolygonPath.closed);
+    }, editablePolygonPath.closed ? "Opened vector path" : "Closed vector path");
+  };
 
   const selectLayer = (index: number | null) => {
     const next = clone(documentRef.current); next.selected = index;
@@ -802,7 +831,22 @@ function App() {
                 <div className="inspector-section-title">Appearance <ChevronDown size={14}/></div>
                 <label className="field-label">Layer name<input value={selectedLayer.name} onChange={e => changeLayer(l => l.name=e.target.value,"Renamed layer")}/></label>
                 <label className="field-label">Shape<select value={selectedLayer.base.shape} onChange={e => changeLayer(l => {l.base.shape=e.target.value as Shape;if(l.base.shape==="path"&&!l.base.custom_path)l.base.custom_path="M 72 72 L 440 72 L 256 440 Z";},"Changed shape")}>{SHAPES.map(s=><option key={s} value={s}>{s[0].toUpperCase()+s.slice(1)}</option>)}</select></label>
-                {selectedLayer.base.shape === "path" && <label className="field-label path-field">SVG path data<textarea rows={4} value={selectedLayer.base.custom_path} onChange={e=>changeLayer(l=>l.base.custom_path=e.target.value,"Edited vector path")} placeholder="M 72 72 L 440 72 L 256 440 Z"/></label>}
+                {selectedLayer.base.shape === "path" && <>
+                  <label className="field-label path-field">SVG path data<textarea rows={4} value={selectedLayer.base.custom_path} onChange={e=>changeLayer(l=>l.base.custom_path=e.target.value,"Edited vector path")} placeholder="M 72 72 L 440 72 L 256 440 Z"/></label>
+                  {editablePolygonPath ? <div className="path-node-editor">
+                    <div className="section-caption">PATH NODES <span>{editablePolygonPath.points.length}/32</span></div>
+                    {editablePolygonPath.points.map((point,index)=><div className="path-node-row" key={index}>
+                      <b>{index+1}</b>
+                      <label>X<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(point.x.toFixed(2))} onChange={event=>updatePathNode(index,"x",Number(event.target.value))}/></label>
+                      <label>Y<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(point.y.toFixed(2))} onChange={event=>updatePathNode(index,"y",Number(event.target.value))}/></label>
+                      <IconButton icon={Trash2} label={`Remove node ${index+1}`} onClick={()=>removePathNode(index)} disabled={editablePolygonPath.points.length<=(editablePolygonPath.closed?3:2)}/>
+                    </div>)}
+                    <div className="path-node-actions">
+                      <button className="quiet-button" onClick={addPathNode} disabled={editablePolygonPath.points.length>=32}><Plus size={13}/> Add node</button>
+                      <button className="quiet-button" onClick={togglePathClosure}>{editablePolygonPath.closed?"Open path":"Close path"}</button>
+                    </div>
+                  </div> : <div className="field-help">This path uses curves or compound commands. Edit its SVG path data directly; node editing currently supports simple absolute M/L polygon paths.</div>}
+                </>}
                 <label className="field-label color-field">Solid fill <span className="color-control"><input type="color" value={selectedLayer.base.fill.color.slice(0,7)} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/><input value={selectedLayer.base.fill.color} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/></span></label>
                 <label className="field-label">Fill type<select value={selectedLayer.base.fill.gradient?.kind ?? "solid"} onChange={e=>setGradientKind(e.target.value as "solid"|"linear"|"radial")}><option value="solid">Solid</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option></select></label>
                 {selectedLayer.base.fill.gradient && <>
