@@ -14,12 +14,15 @@ export default function BatchExportWidget() {
   const [includeAllArtboards,setIncludeAllArtboards]=useState(true);
 
   const run=async()=>{
-    if(!isDesktop()){setMessageKind("error");setMessageDetails("");setMessage("Desktop app required");return;}
+    if(busy)return;
+    setBusy(true);
+    setMessageDetails("");
+    if(!isDesktop()){setMessageKind("error");setMessage("Desktop app required");setBusy(false);return;}
     try{
       const directory=await open({directory:true,multiple:false,title:"Choose bundle destination"});
       if(typeof directory!=="string")return;
-      setBusy(true);
       const profile=getExportProfile(profileId);
+      setMessageKind("success");
       setMessage(`Preparing ${profile.name.toLowerCase()}…`);
       const document=await api.getDocument();
       const result=await api.exportBatch(document,directory,document.document.name,
@@ -28,7 +31,7 @@ export default function BatchExportWidget() {
       if(result.skipped.length)parts.push(`skipped ${result.skipped.length}`);
       if(result.failed.length)parts.push(`${result.failed.length} failed`);
       setMessageKind(result.failed.length || !result.written.length ? "warning" : "success");
-      setMessageDetails(result.failed.join("\\n"));
+      setMessageDetails(result.failed.join("\n"));
       setMessage(parts.join(", "));
     }catch(error){setMessageKind("error");setMessageDetails("");setMessage(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
@@ -57,9 +60,10 @@ export default function BatchExportWidget() {
       {busy?<LoaderCircle size={14} className="spin"/>:<Archive size={14}/>}
       <span>Export bundle</span>
     </button>
-    {message&&<div className={`batch-export-message ${messageKind}`} title={messageDetails || undefined}>
+    {message&&<div className={`batch-export-message ${messageKind}`} role={messageKind==="error"?"alert":"status"} aria-live="polite">
       {messageKind==="success"?<CheckCircle2 size={13}/>:messageKind==="warning"?<AlertTriangle size={13}/>:<XCircle size={13}/>}
       <span>{message}</span>
+      {messageDetails&&<details><summary>View failed items</summary><pre>{messageDetails}</pre></details>}
     </div>}
   </div>;
 }
