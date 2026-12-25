@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Archive, CheckCircle2, LoaderCircle } from "lucide-react";
+import { AlertTriangle, Archive, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
 import { api, isDesktop } from "../../lib/bridge";
 import { EXPORT_PROFILES, getExportProfile } from "./profiles";
 
 export default function BatchExportWidget() {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+  const [messageKind,setMessageKind]=useState<"success"|"warning"|"error">("success");
+  const [messageDetails,setMessageDetails]=useState("");
   const [profileId,setProfileId]=useState("complete");
   const [conflict,setConflict]=useState<"rename"|"overwrite"|"skip">("rename");
   const [includeAllArtboards,setIncludeAllArtboards]=useState(true);
 
   const run=async()=>{
-    if(!isDesktop()){setMessage("Desktop app required");return;}
+    if(!isDesktop()){setMessageKind("error");setMessageDetails("");setMessage("Desktop app required");return;}
     try{
       const directory=await open({directory:true,multiple:false,title:"Choose bundle destination"});
       if(typeof directory!=="string")return;
@@ -25,8 +27,10 @@ export default function BatchExportWidget() {
       const parts=[`Created ${result.written.length} files`];
       if(result.skipped.length)parts.push(`skipped ${result.skipped.length}`);
       if(result.failed.length)parts.push(`${result.failed.length} failed`);
+      setMessageKind(result.failed.length || !result.written.length ? "warning" : "success");
+      setMessageDetails(result.failed.join("\\n"));
       setMessage(parts.join(", "));
-    }catch(error){setMessage(error instanceof Error?error.message:String(error));}
+    }catch(error){setMessageKind("error");setMessageDetails("");setMessage(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   };
 
@@ -53,6 +57,9 @@ export default function BatchExportWidget() {
       {busy?<LoaderCircle size={14} className="spin"/>:<Archive size={14}/>}
       <span>Export bundle</span>
     </button>
-    {message&&<div className="batch-export-message"><CheckCircle2 size={13}/><span>{message}</span></div>}
+    {message&&<div className={`batch-export-message ${messageKind}`} title={messageDetails || undefined}>
+      {messageKind==="success"?<CheckCircle2 size={13}/>:messageKind==="warning"?<AlertTriangle size={13}/>:<XCircle size={13}/>}
+      <span>{message}</span>
+    </div>}
   </div>;
 }
