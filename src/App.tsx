@@ -244,6 +244,7 @@ function App() {
   };
   const openProject = async () => {
     if (!isDesktop()) { setStatus("Open project is available in the desktop application."); return; }
+    if (isDirty && !window.confirm("Discard unsaved changes and open another project?")) return;
     try {
       const path = await open({ multiple: false, filters: [{ name: "Icon Studio project", extensions: ["icstudio", "json"] }] });
       if (typeof path !== "string") return;
@@ -255,6 +256,7 @@ function App() {
   };
   const openRecentProject = async (path: string) => {
     if (!isDesktop()) return;
+    if (isDirty && !window.confirm("Discard unsaved changes and open this recent project?")) return;
     try {
       const doc = await api.openProject(path);
       documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0;
