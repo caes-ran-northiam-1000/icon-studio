@@ -920,8 +920,6 @@ function App() {
   const linearGradientGeometry = linearGradient && selectedLayer ? (() => {
     const size=document.document.canvas_size;
     const padding=selectedLayer.base.padding.amount;
-    const objectSize=size*(1-padding*2);
-    const cx=padding*size+objectSize/2, cy=padding*size+objectSize/2;
     const endpoints=linearGradientEndpoints(linearGradient,size,padding);
     return {x1:endpoints.start.x,y1:endpoints.start.y,x2:endpoints.end.x,y2:endpoints.end.y};
   })() : null;
