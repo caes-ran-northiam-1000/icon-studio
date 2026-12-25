@@ -201,7 +201,7 @@ function App() {
   };
   const addPathNode = () => {
     if (!editablePolygonPath) return;
-    const points = insertPathNode(editablePolygonPath.points);
+    const points = insertPathNode(editablePolygonPath.points, editablePolygonPath.closed);
     if (points.length === editablePolygonPath.points.length) return;
     changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Added vector node");
   };

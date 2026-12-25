@@ -39,10 +39,14 @@ export function formatPolygonPath(points: PathNode[], closed = true): string {
   return `M ${pair(points[0])}${points.slice(1).map(point => ` L ${pair(point)}`).join("")}${closed ? " Z" : ""}`;
 }
 
-export function insertPathNode(points: PathNode[]): PathNode[] {
+export function insertPathNode(points: PathNode[], closed = true): PathNode[] {
   if (points.length < 2 || points.length >= 32) return points;
   const next = points.map(point => ({ ...point }));
-  const last = next[next.length - 1], first = next[0];
-  next.push({ x: (last.x + first.x) / 2, y: (last.y + first.y) / 2 });
+  const endIndex = next.length - 1;
+  const start = closed ? next[endIndex] : next[endIndex - 1];
+  const end = closed ? next[0] : next[endIndex];
+  const midpoint = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  if (closed) next.push(midpoint);
+  else next.splice(endIndex, 0, midpoint);
   return next;
 }

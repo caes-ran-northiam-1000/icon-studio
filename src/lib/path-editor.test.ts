@@ -18,6 +18,14 @@ describe("polygon path node editor", () => {
     expect(formatPolygonPath([{x:1,y:2},{x:3,y:4},{x:5,y:6}], false)).toBe("M 1 2 L 3 4 L 5 6");
   });
 
+
+  it("inserts a midpoint into the final segment of an open path", () => {
+    const points=[{x:0,y:0},{x:10,y:0},{x:10,y:10}];
+    expect(insertPathNode(points,false)).toEqual([
+      {x:0,y:0},{x:10,y:0},{x:10,y:5},{x:10,y:10},
+    ]);
+  });
+
   it("inserts a midpoint node and caps the node count", () => {
     const points=[{x:0,y:0},{x:10,y:0},{x:10,y:10}];
     expect(insertPathNode(points)).toHaveLength(4);
