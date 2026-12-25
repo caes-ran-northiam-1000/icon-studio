@@ -10,8 +10,14 @@ pub struct BatchExportReport{pub written:Vec<String>,pub skipped:Vec<String>,pub
 fn safe_name(raw:&str)->String{
     let normalized=raw.trim().chars().map(|c|if c.is_alphanumeric()||c=='-'||c=='_'||c==' '{c}else{'_'})
         .collect::<String>();
-    let name=normalized.trim_matches(|c:char|c==' '||c=='_'||c=='.').to_owned();
-    if name.is_empty(){"icon".into()}else{name.chars().take(120).collect()}
+    let mut name=normalized.trim_matches(|c:char|c==' '||c=='_'||c=='.')
+        .split('_').filter(|part|!part.is_empty()).collect::<Vec<_>>().join("_");
+    if name.is_empty(){return "icon".into();}
+    let lower=name.to_ascii_lowercase();
+    let reserved=matches!(lower.as_str(),"con"|"prn"|"aux"|"nul")
+        || (1..=9).any(|n|lower==format!("com{n}")||lower==format!("lpt{n}"));
+    if reserved{name.push_str("_icon");}
+    name.chars().take(120).collect()
 }
 fn export_documents(document:&IconDocument,include_all_artboards:bool)->Vec<(Option<String>,IconDocument)> {
     let mut documents=vec![(None,document.clone())];
@@ -190,5 +196,45 @@ mod tests {
         assert_eq!(all[1].0.as_deref(),Some("Store"));
         assert_eq!(all[1].1.document.canvas_size,1024);
         assert_eq!(all[1].1.layers.len(),1);
+    }
+}
+
+
+#[cfg(test)]
+mod naming_and_attribution_tests {
+    use super::*;
+
+    #[test]
+    fn export_names_are_safe_for_windows_paths() {
+        assert_eq!(safe_name("CON"), "CON_icon");
+        assert_eq!(safe_name("lpt3"), "lpt3_icon");
+        assert_eq!(safe_name(""), "icon");
+        assert_eq!(safe_name("My: icon / final"), "My_ icon _ final");
+    }
+
+    #[test]
+    fn bundle_contains_structured_iconify_attribution_and_notices() {
+        let data=tempfile::tempdir().unwrap();
+        let output=tempfile::tempdir().unwrap();
+        let records=serde_json::json!([{
+            "icon_id":"mdi:home",
+            "author_name":"Material Design Icons",
+            "collection_name":"Material Design Icons",
+            "license_title":"Apache License 2.0",
+            "license_spdx":"Apache-2.0",
+            "license_url":"https://www.apache.org/licenses/LICENSE-2.0",
+            "source_url":"https://api.iconify.design/mdi/home.svg",
+            "asset_path":"user/iconify-mdi-home.svg",
+            "imported_at":"2026-12-25T00:00:00Z"
+        }]);
+        fs::write(data.path().join("iconify-attributions.json"),serde_json::to_vec(&records).unwrap()).unwrap();
+        let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new()};
+        export_iconify_credits(data.path(),output.path(),"rename",&mut report).unwrap();
+        let json=fs::read_to_string(output.path().join("ICONIFY_ATTRIBUTIONS.json")).unwrap();
+        let notice=fs::read_to_string(output.path().join("THIRD_PARTY_NOTICES.md")).unwrap();
+        assert!(json.contains("mdi:home"));
+        assert!(notice.contains("Apache-2.0"));
+        assert!(notice.contains("Material Design Icons"));
+        assert_eq!(report.written.len(),2);
     }
 }

@@ -12,10 +12,11 @@ Requirements:
 - Rust stable toolchain
 - Tauri 2 system prerequisites for your operating system
 
-Install dependencies and start the desktop application:
+Install dependencies, generate the native icon set, and start the desktop application:
 
 ```bash
 npm install
+npm run icons
 npm run tauri -- dev
 ```
 
@@ -60,7 +61,7 @@ On Linux, install the Tauri 2 prerequisites including GTK, WebKitGTK 4.1, librsv
 
 ## Existing project compatibility
 
-The Rust loader reads the original JSON-based `.icstudio` version 1 project format. Existing project fields, layer defaults, gradients, overlays, transforms and metadata are mapped into the Rust model. Duplicate legacy layer IDs are repaired during loading. The current writer continues to emit the version 1 JSON structure so existing user projects are not silently migrated to an undocumented format.
+The Rust loader reads the original JSON-based `.icstudio` version 1 project format. Existing project fields, layer defaults, gradients, overlays, transforms and metadata are mapped into the version 2 Rust model. Duplicate legacy layer IDs are repaired during loading. Saving a project upgrades it to the documented v2 structure, adding defaults for artboards, groups, richer gradients, stroke styles and expanded typography. Opening a project alone does not rewrite its source file.
 
 ## Current capabilities in the Tauri branch
 
@@ -71,16 +72,16 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 - Direct canvas move and scale gestures.
 - Built-in and user preset loading/saving.
 - Local asset import and asset library.
-- Project open/save, settings, recent-project tracking and recovery snapshots.
+- Project open/save, native recent-project menu, settings and recovery snapshots.
 - Rust SVG and PNG rendering, plus PNG, SVG, ICO and ICNS export.
-- Multi-format and multi-size export bundle command.
+- Multi-format and multi-size export bundle command, including optional all-artboard export and conflict policies.
 - Cross-platform GitHub Actions verification workflow.
 
 ## Advanced editor foundations
 
 The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, and includes platform mask previews and selectable export profiles.
 
-Iconify search/import is wired to its public API. Imported SVG files are stored locally, while collection author and license metadata are retained in an attribution ledger. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
+Iconify search/import is wired to its public API. Imported SVG files are XML-validated, checked for active content and external references, then stored locally. Collection author and license metadata are retained in an attribution ledger and copied into batch bundles as `ICONIFY_ATTRIBUTIONS.json` and `THIRD_PARTY_NOTICES.md`. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
 
 Still outstanding before a professional release: interactive Bézier node editing, robust font discovery/shaping/embedding, group-aware snapping and selection bounds, radial-gradient editor handles, layer masks/clipping, richer blend modes, exhaustive v1 preset visual comparison, and signed platform installers. See [the migration plan](docs/TAURI_MIGRATION.md).
 
