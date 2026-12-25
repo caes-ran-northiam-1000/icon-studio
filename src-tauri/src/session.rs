@@ -1,4 +1,5 @@
-use crate::{model::IconDocument, storage, AppState};
+use crate::{model::{Group, IconDocument, Layer}, storage, AppState};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{fs, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager, State};
@@ -136,4 +137,77 @@ pub fn list_user_presets(app: AppHandle) -> Result<Vec<Value>, String> {
             "background": p.get("background").cloned()
         })
     }).collect())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserComponent {
+    pub id: String,
+    pub name: String,
+    pub layers: Vec<Layer>,
+    pub group: Option<Group>,
+    pub created_at: String,
+    pub modified_at: String,
+}
+
+fn components_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(data_root(app)?.join("components.json"))
+}
+
+#[tauri::command]
+pub fn list_components(app: AppHandle) -> Result<Vec<UserComponent>, String> {
+    let path = components_path(&app)?;
+    if !path.is_file() { return Ok(Vec::new()); }
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn save_component(
+    name: String,
+    mut layers: Vec<Layer>,
+    group: Option<Group>,
+    app: AppHandle,
+) -> Result<UserComponent, String> {
+    let clean = name.trim();
+    if clean.is_empty() || clean.chars().count() > 80 {
+        return Err("Component names must contain 1–80 characters".into());
+    }
+    if layers.is_empty() || layers.len() > 50 {
+        return Err("A reusable component must contain 1–50 layers".into());
+    }
+    let mut validation = IconDocument::starter();
+    validation.layers = layers.clone();
+    validation.selected = Some(0);
+    validation.groups = group.clone().into_iter().collect();
+    validation.validate().map_err(|error| error.to_string())?;
+
+    let path = components_path(&app)?;
+    let mut components = list_components(app)?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let existing = components.iter().position(|item| item.name.eq_ignore_ascii_case(clean));
+    let id = existing.map(|index| components[index].id.clone()).unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+    let created_at = existing.map(|index| components[index].created_at.clone()).unwrap_or_else(|| now.clone());
+    let component = UserComponent {
+        id, name: clean.to_owned(), layers: std::mem::take(&mut layers), group,
+        created_at, modified_at: now,
+    };
+    if let Some(index) = existing { components[index] = component.clone(); }
+    else { components.push(component.clone()); }
+    components.sort_by(|a,b|a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    let value = serde_json::to_value(&components).map_err(|error| error.to_string())?;
+    write_json(&path, &value)?;
+    Ok(component)
+}
+
+#[tauri::command]
+pub fn delete_component(id: String, app: AppHandle) -> Result<bool, String> {
+    let path = components_path(&app)?;
+    if !path.is_file() { return Ok(false); }
+    let mut components = list_components(app)?;
+    let before = components.len();
+    components.retain(|item| item.id != id);
+    if components.len() == before { return Ok(false); }
+    let value = serde_json::to_value(&components).map_err(|error| error.to_string())?;
+    write_json(&path, &value)?;
+    Ok(true)
 }

@@ -16,6 +16,7 @@ pub fn load_project(path: &Path) -> Result<IconDocument, StorageError> {
     let bytes = fs::read(path)?;
     let mut document: IconDocument = serde_json::from_slice(&bytes)?;
     document.repair_duplicate_ids();
+    document.version = 2;
     document.validate()?;
     Ok(document)
 }

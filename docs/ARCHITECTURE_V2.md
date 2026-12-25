@@ -13,7 +13,7 @@ React + TypeScript + Vite
              ▼
 Rust application
   ├── commands/        Explicit UI-facing operations
-  ├── model/           Serializable v1-compatible document types and validation
+  ├── model/           Serializable v2 document types, v1 migration and validation
   ├── render/          SVG scene construction and resvg/tiny-skia rasterization
   ├── storage/         Project load/save and migration checks
   └── session/         Settings, recents, user presets and recovery snapshots

@@ -1,27 +1,58 @@
 # Implementation status — Tauri 2 migration branch
 
-## Branch and baseline
+## Branch
 
-- Branch: `complete_migration_to_tauri_2`
-- Base: the audited `main` tip at migration start.
-- Original Python/PySide6 source is retained as the v1 reference implementation.
+- Branch: complete_migration_to_tauri_2
+- Original Python/PySide6 implementation remains preserved as the v1 reference.
+- The Tauri desktop application uses React, TypeScript and Rust; Python is not a runtime dependency.
 
-## Implemented in this migration pass
+## Current implementation
 
-- Tauri 2 + React + TypeScript + Vite desktop foundation.
-- Rust document model, validation, v1 JSON project load/save and duplicate-ID repair.
-- Rust SVG scene renderer and resvg/tiny-skia PNG rasterization.
-- SVG, PNG, ICO and ICNS output paths.
-- Native settings, recent-projects, recovery snapshots and user preset services.
-- Built-in JSON preset discovery and asset import/list operations.
-- Redesigned React editor shell, layer panel, inspector, preview, direct transform gestures, preset/asset views and export controls.
-- Batch multi-format/multi-size export command and UI entry point.
-- Frontend preview tests and cross-platform GitHub Actions workflow.
+### Native foundation
+- Tauri 2 application shell, Rust crate and restricted main-window capability.
+- React/TypeScript/Vite application and typed invoke bridge.
+- CI workflow targets Ubuntu, macOS and Windows.
+- Packaged resources mapped into stable runtime folders for presets, glyphs, symbols and bundled assets.
+
+### Document and rendering engine
+- Version 2 Rust document model with tolerant v1 JSON deserialization and v1-to-v2 migration on load.
+- Metadata, layer validation, duplicate-ID recovery and atomic project saving.
+- Artboards with independent dimensions, background, layers, groups and selection.
+- Adjacent layer grouping, group transform, visibility, lock and opacity.
+- Custom SVG path data, solid/linear/radial fills, gradient stops, stroke cap/join/dashes and expanded typography.
+- Shared SVG scene construction and resvg/tiny-skia PNG rasterization.
+- PNG, SVG, ICO and ICNS output.
+
+### Editor and content
+- Redesigned workspace with canvas preview, layer list, inspector, zoom, grid and native project actions.
+- Layer add, duplicate, delete, lock, visibility, ordering and group operations.
+- Group duplication and movement preserve group membership and remap IDs.
+- Artboard create, switch, rename and delete.
+- Custom path text editor, gradient editor, richer stroke and typography controls.
+- Local asset import and browsing of packaged glyph/symbol catalogs.
+- Iconify search/import with local SVG storage and collection author/license attribution.
+- Reusable component save, insert and delete.
+- Undo/redo and periodic autosave/recovery.
+
+### Export and packaging
+- Single-target SVG, PNG, ICO and ICNS exports.
+- Multi-format, multi-size batch export with rename/overwrite/skip conflict handling.
+- Export profiles for complete bundles, iOS, Android, macOS, Windows and web/PWA.
+- Batch export can include every saved artboard.
+- Tauri icon generation step and platform bundle configuration.
 
 ## Verification status
 
-The source and repository structure were audited and the migration files were prepared on this branch. A successful local Rust compile, TypeScript production build, test run, or native platform bundle is **not claimed** here. The GitHub Actions workflow is the required first verification gate; any compiler, type-checker or platform build failures must be fixed before declaring Phases 1–4 release-ready.
+The previous CI run confirmed the React tests and TypeScript production build passed on all three runners. Rust tests then stopped during Tauri resource glob resolution; the resource configuration has since been changed to explicit source-to-destination directory mappings. The current expanded source set has not yet completed a fresh cross-platform CI run.
 
-## Deliberately not complete
+Do not treat the application as release-ready until the latest CI completes successfully, all legacy project fixtures and preset packs have been exercised, renderer visual snapshots are compared with v1, and native installers are tested on macOS, Windows and Linux.
 
-Arbitrary Bézier path/node editing, grouped scene graph, masks, multiple artboards, full text shaping/font embedding, complete Iconify license/attribution import parity, project-package asset bundling, color management, advanced blend/effect stacks and polished platform-specific icon templates remain future implementation work.
+## Remaining engineering work
+
+- Interactive Bézier node editing and robust vector pen/path manipulation.
+- Masks, clipping paths, richer blend modes and composable effects.
+- Font discovery, shaping and embedding.
+- Snapping, guides, precise selection bounds and multi-object marquee selection.
+- Portable project packages with embedded linked assets.
+- Iconify licensing edge-case handling and broader catalog/collection browsing.
+- Automated export visual regression fixtures and per-platform install/sign/release validation.

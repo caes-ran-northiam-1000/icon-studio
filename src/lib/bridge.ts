@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppInfo, AssetEntry, IconDocument, PresetEntry } from "../contracts";
+import type { AppInfo, AssetEntry, GlyphEntry, Group, IconDocument, IconifyAttribution, IconifyImportResult, IconifySearchResult, Layer, PresetEntry, SymbolEntry, UserComponent } from "../contracts";
 
 declare global { interface Window { __TAURI_INTERNALS__?: unknown } }
 export const isDesktop = () => typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
@@ -16,13 +16,21 @@ export const api={
   saveProject:(path:string,document:IconDocument)=>call<string>("save_project",{path,document}),
   listPresets:()=>call<PresetEntry[]>("list_presets"),
   listUserPresets:()=>call<PresetEntry[]>("list_user_presets"),
+  listComponents:()=>call<UserComponent[]>("list_components"),
+  saveComponent:(name:string,layers:Layer[],group:Group|null)=>call<UserComponent>("save_component",{name,layers,group}),
+  deleteComponent:(id:string)=>call<boolean>("delete_component",{id}),
   saveUserPreset:(name:string,document:IconDocument)=>call<void>("save_user_preset",{name,document}),
   deleteUserPreset:(name:string)=>call<boolean>("delete_user_preset",{name}),
   listAssets:()=>call<AssetEntry[]>("list_assets"),
+  listGlyphs:()=>call<GlyphEntry[]>("list_glyphs"),
+  listSymbols:()=>call<SymbolEntry[]>("list_symbols"),
+  searchIconify:(query:string)=>call<IconifySearchResult[]>("search_iconify_icons",{query,limit:64}),
+  importIconifyIcon:(iconId:string)=>call<IconifyImportResult>("import_iconify_icon",{iconId}),
+  listIconifyAttributions:()=>call<IconifyAttribution[]>("list_iconify_attributions"),
   importAsset:(source:string)=>call<AssetEntry>("import_asset",{source}),
   exportFile:(document:IconDocument,path:string,format:string,size:number)=>call<string>("export_file",{document,path,format,size}),
-  exportBatch:(document:IconDocument,directory:string,baseName:string,formats:string[],sizes:number[],conflict:string)=>
-    call<BatchExportReport>("export_batch",{document,directory,baseName,formats,sizes,conflict}),
+  exportBatch:(document:IconDocument,directory:string,baseName:string,formats:string[],sizes:number[],conflict:string,includeAllArtboards=false)=>
+    call<BatchExportReport>("export_batch",{document,directory,baseName,formats,sizes,conflict,includeAllArtboards}),
   appInfo:()=>call<AppInfo>("app_info"),
   getSettings:()=>call<Record<string,unknown>>("get_settings"),
   setSettings:(settings:Record<string,unknown>)=>call<void>("set_settings",{settings}),

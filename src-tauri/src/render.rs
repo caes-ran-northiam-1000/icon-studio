@@ -1,6 +1,11 @@
-use crate::model::{Fill, IconDocument, Layer};
+use crate::model::{Fill, Group, IconDocument, Layer};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use std::{fs, io::Write, path::{Path, PathBuf}};
+use std::{
+    collections::HashSet,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -21,38 +26,56 @@ fn esc(input: &str) -> String {
     input.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
         .replace('"', "&quot;").replace("'", "&apos;")
 }
+
 fn alpha(color: &str) -> (String, f32) {
-    let c = color.trim_start_matches('#');
-    if c.len() == 8 {
-        (format!("#{}", &c[..6]), u8::from_str_radix(&c[6..8], 16).unwrap_or(255) as f32 / 255.0)
-    } else { (format!("#{c}"), 1.0) }
+    let raw = color.trim_start_matches('#');
+    let expanded;
+    let value = if raw.len() == 3 {
+        expanded = raw.chars().flat_map(|c| [c, c]).collect::<String>();
+        expanded.as_str()
+    } else { raw };
+    if value.len() == 8 {
+        (format!("#{}", &value[..6]), u8::from_str_radix(&value[6..8], 16).unwrap_or(255) as f32 / 255.0)
+    } else { (format!("#{value}"), 1.0) }
 }
+
 fn fill_def(fill: &Fill, id: &str) -> String {
-    if let Some(gradient) = &fill.gradient {
+    let Some(gradient) = &fill.gradient else { return String::new(); };
+    let mut stops = String::new();
+    for stop in &gradient.stops {
+        let (color, opacity) = alpha(&stop.color);
+        stops.push_str(&format!(
+            "<stop offset=\"{:.3}%\" stop-color=\"{}\" stop-opacity=\"{:.4}\"/>",
+            stop.position.clamp(0.0, 1.0) * 100.0, color, opacity
+        ));
+    }
+    if gradient.kind == "radial" {
+        format!(
+            "<radialGradient id=\"{id}\" cx=\"{:.3}%\" cy=\"{:.3}%\" r=\"{:.3}%\">{stops}</radialGradient>",
+            gradient.center_x * 100.0, gradient.center_y * 100.0, gradient.radius * 100.0
+        )
+    } else {
         let angle = gradient.angle.to_radians();
         let dx = angle.cos() * 50.0;
         let dy = angle.sin() * 50.0;
-        let mut stops = String::new();
-        for stop in &gradient.stops {
-            let (color, opacity) = alpha(&stop.color);
-            stops.push_str(&format!("<stop offset=\"{:.3}%\" stop-color=\"{}\" stop-opacity=\"{:.4}\"/>",
-                stop.position.clamp(0.0, 1.0) * 100.0, color, opacity));
-        }
-        format!("<linearGradient id=\"{id}\" x1=\"{:.2}%\" y1=\"{:.2}%\" x2=\"{:.2}%\" y2=\"{:.2}%\">{stops}</linearGradient>",
-            50.0 - dx, 50.0 - dy, 50.0 + dx, 50.0 + dy)
-    } else { String::new() }
-}
-fn fill_paint(fill: &Fill, id: &str) -> (String, f32) {
-    if fill.gradient.is_some() { (format!("url(#{id})"), 1.0) } else {
-        let (c, a) = alpha(&fill.color); (c, a)
+        format!(
+            "<linearGradient id=\"{id}\" x1=\"{:.2}%\" y1=\"{:.2}%\" x2=\"{:.2}%\" y2=\"{:.2}%\">{stops}</linearGradient>",
+            50.0 - dx, 50.0 - dy, 50.0 + dx, 50.0 + dy
+        )
     }
 }
 
-fn shape_path(shape: &str, x: f32, y: f32, w: f32, h: f32) -> String {
+fn fill_paint(fill: &Fill, id: &str) -> (String, f32) {
+    if fill.gradient.is_some() { (format!("url(#{id})"), 1.0) }
+    else { let (color, opacity) = alpha(&fill.color); (color, opacity) }
+}
+
+fn shape_path(shape: &str, custom_path: &str, x: f32, y: f32, w: f32, h: f32) -> String {
     let cx = x + w / 2.0;
     let cy = y + h / 2.0;
     match shape {
         "none" => String::new(),
+        "path" => custom_path.to_owned(),
         "square" => format!("M{x},{y} h{w} v{h} h-{} Z", w),
         "circle" => format!("M{cx},{} a{},{} 0 1,0 0,{} a{},{} 0 1,0 0,-{}", y, w/2.0, h/2.0, h, w/2.0, h/2.0, h),
         "diamond" => format!("M{cx},{y} L{},{} L{cx},{} L{x},{cy} Z", x+w, cy, y+h),
@@ -67,26 +90,25 @@ fn shape_path(shape: &str, x: f32, y: f32, w: f32, h: f32) -> String {
                 let (px, py) = if shape == "squircle" {
                     (a.cos().signum()*a.cos().abs().powf(0.4), a.sin().signum()*a.sin().abs().powf(0.4))
                 } else {
-                    let r = if shape == "badge" { (1.0+0.06*(12.0*a).cos())/1.06 } else { 1.0 };
-                    (r*a.cos(), r*a.sin())
+                    let radius = if shape == "badge" { (1.0+0.06*(12.0*a).cos())/1.06 } else { 1.0 };
+                    (radius*a.cos(), radius*a.sin())
                 };
                 d.push_str(&format!("{}{},{}", if i==0 {"M"} else {"L"}, cx+rx*px, cy+ry*py));
             }
-            d.push_str(" Z"); d
+            d.push_str(" Z");
+            d
         }
         _ => {
-            let r = w.min(h) * 0.22;
+            let radius = w.min(h) * 0.22;
             format!("M{},{} H{} Q{},{} {},{} V{} Q{},{} {},{} H{} Q{},{} {},{} V{} Q{},{} {},{} Z",
-                x+r,y,x+w-r,x+w,y,x+w,y+r,y+h-r,x+w,y+h,x+w-r,y+h,x+r,x,y+h,x,y+h-r,y+r)
+                x+radius,y,x+w-radius,x+w,y,x+w,y+radius,y+h-radius,x+w,y+h,x+w-radius,y+h,x+radius,x,y+h,x,y+h-radius,y+radius)
         }
     }
 }
 
 fn safe_relative(root: &Path, relative: &str) -> Option<PathBuf> {
     let path = Path::new(relative);
-    if path.is_absolute() || path.components().any(|part| matches!(part, std::path::Component::ParentDir)) {
-        return None;
-    }
+    if path.is_absolute() || path.components().any(|part| matches!(part, std::path::Component::ParentDir)) { return None; }
     let base = root.canonicalize().ok()?;
     let candidate = root.join(path).canonicalize().ok()?;
     if candidate.starts_with(base) && candidate.is_file() { Some(candidate) } else { None }
@@ -127,14 +149,19 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
     if !layer.visible || layer.opacity <= 0.0 { return String::new(); }
     let pad = layer.base.padding.amount.clamp(0.0, 0.45) * size;
     let x = pad; let y = pad; let w = size - pad*2.0; let h = size - pad*2.0;
-    let path = shape_path(&layer.base.shape, x, y, w, h);
+    let path = shape_path(&layer.base.shape, &layer.base.custom_path, x, y, w, h);
     let id = format!("gradient-{index}");
     let mut body = String::new();
     if !path.is_empty() {
         let (paint, opacity) = fill_paint(&layer.base.fill, &id);
         let border = if layer.base.border.width > 0.0 {
-            let (color, a) = alpha(&layer.base.border.color);
-            format!(" stroke=\"{color}\" stroke-opacity=\"{a:.4}\" stroke-width=\"{}\"", layer.base.border.width*size)
+            let (color, alpha) = alpha(&layer.base.border.color);
+            let dash = if layer.base.border.dash_array.trim().is_empty() { String::new() }
+                else { format!(" stroke-dasharray=\"{}\"", layer.base.border.dash_array) };
+            format!(
+                " stroke=\"{color}\" stroke-opacity=\"{alpha:.4}\" stroke-width=\"{}\" stroke-linecap=\"{}\" stroke-linejoin=\"{}\"{dash}",
+                layer.base.border.width*size, layer.base.border.line_cap, layer.base.border.line_join
+            )
         } else { String::new() };
         let filter = if layer.effects.shadow.enabled { " filter=\"url(#soft-shadow)\"".to_owned() } else { String::new() };
         body.push_str(&format!("<path d=\"{path}\" fill=\"{paint}\" fill-opacity=\"{opacity:.4}\"{border}{filter}/>"));
@@ -144,12 +171,22 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
     let cx = size/2.0+overlay.offset_x*size;
     let cy = size/2.0+overlay.offset_y*size;
     let color = alpha(&overlay.color);
-    let op = overlay.opacity.clamp(0.0,1.0)*color.1;
+    let opacity = overlay.opacity.clamp(0.0,1.0)*color.1;
     match overlay.kind.as_str() {
-        "text" => body.push_str(&format!("<text x=\"{cx}\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{}\" font-weight=\"{}\" fill=\"{}\" fill-opacity=\"{op:.4}\">{}</text>",
-            cy+overlay_size*0.34,esc(&overlay.font_family),overlay_size*0.85,if overlay.bold {"700"} else {"400"},color.0,esc(&overlay.text))),
-        "glyph" => body.push_str(&format!("<text x=\"{cx}\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"sans-serif\" font-size=\"{}\" fill=\"{}\" fill-opacity=\"{op:.4}\">{}</text>",
-            cy+overlay_size*0.34,overlay_size*0.9,color.0,esc(&overlay.glyph))),
+        "text" => {
+            let anchor = match overlay.alignment.as_str() { "left" => "start", "right" => "end", _ => "middle" };
+            let weight = if overlay.bold { overlay.font_weight.max(600) } else { overlay.font_weight.min(500) };
+            let font_size = overlay.font_size * overlay.scale / 0.5;
+            body.push_str(&format!(
+                "<text x=\"{cx}\" y=\"{}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{font_size}\" font-weight=\"{weight}\" font-style=\"{}\" letter-spacing=\"{}\" fill=\"{}\" fill-opacity=\"{opacity:.4}\">{}</text>",
+                cy+font_size*0.34, esc(&overlay.font_family), if overlay.italic {"italic"} else {"normal"},
+                overlay.letter_spacing, color.0, esc(&overlay.text)
+            ));
+        }
+        "glyph" => body.push_str(&format!(
+            "<text x=\"{cx}\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"sans-serif\" font-size=\"{}\" fill=\"{}\" fill-opacity=\"{opacity:.4}\">{}</text>",
+            cy+overlay_size*0.34, overlay_size*0.9, color.0, esc(&overlay.glyph)
+        )),
         "symbol" => {
             let s=overlay_size*0.32;
             let d=match overlay.symbol.as_str(){
@@ -161,13 +198,13 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
                 _=>format!("M{cx},{} L{},{} L{cx},{} L{},{} Z",cy-s,cx+s,cy,cy+s,cx-s),
             };
             if overlay.symbol=="dot" {
-                body.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{s}\" fill=\"{}\" fill-opacity=\"{op:.4}\"/>",color.0));
+                body.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{s}\" fill=\"{}\" fill-opacity=\"{opacity:.4}\"/>",color.0));
             } else {
-                body.push_str(&format!("<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-opacity=\"{op:.4}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",color.0,(s*0.25).max(1.0)));
+                body.push_str(&format!("<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-opacity=\"{opacity:.4}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",color.0,(s*0.25).max(1.0)));
             }
         },
         "file" => if let Some(uri)=data_image(&overlay.file_path,asset_root,resource_root) {
-            body.push_str(&format!("<image x=\"{}\" y=\"{}\" width=\"{overlay_size}\" height=\"{overlay_size}\" href=\"{uri}\" preserveAspectRatio=\"xMidYMid meet\" opacity=\"{op:.4}\"/>",cx-overlay_size/2.0,cy-overlay_size/2.0));
+            body.push_str(&format!("<image x=\"{}\" y=\"{}\" width=\"{overlay_size}\" height=\"{overlay_size}\" href=\"{uri}\" preserveAspectRatio=\"xMidYMid meet\" opacity=\"{opacity:.4}\"/>",cx-overlay_size/2.0,cy-overlay_size/2.0));
         },
         _=>{}
     }
@@ -176,6 +213,17 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
     let ty=size/2.0+t.offset_y*size;
     format!("<g opacity=\"{:.4}\" transform=\"translate({tx} {ty}) rotate({}) scale({}) translate({} {})\">{body}</g>",
         layer.opacity.clamp(0.0,1.0),t.rotation,t.scale,-size/2.0,-size/2.0)
+}
+
+fn group_start(group: &Group, size: f32) -> String {
+    if !group.visible || group.opacity <= 0.0 { return String::new(); }
+    let t=&group.transform;
+    let x=size/2.0+t.offset_x*size;
+    let y=size/2.0+t.offset_y*size;
+    format!(
+        "<g opacity=\"{}\" transform=\"translate({x} {y}) rotate({}) scale({}) translate({} {})\">",
+        group.opacity.clamp(0.0,1.0), t.rotation, t.scale, -size/2.0, -size/2.0
+    )
 }
 
 pub fn render_svg(document:&IconDocument,asset_root:Option<&Path>,resource_root:Option<&Path>)->String{
@@ -188,7 +236,25 @@ pub fn render_svg(document:&IconDocument,asset_root:Option<&Path>,resource_root:
         let(paint,opacity)=fill_paint(bg,"background-gradient");
         content.push_str(&format!("<rect width=\"100%\" height=\"100%\" fill=\"{paint}\" fill-opacity=\"{opacity:.4}\"/>"));
     }
-    for(i,layer)in document.layers.iter().enumerate(){content.push_str(&layer_svg(layer,size,i,asset_root,resource_root));}
+    let mut rendered_groups=HashSet::new();
+    for(index,layer)in document.layers.iter().enumerate(){
+        if let Some(group_id)=&layer.group_id{
+            if !rendered_groups.insert(group_id.as_str()){continue;}
+            if let Some(group)=document.groups.iter().find(|group|group.id==*group_id){
+                if group.visible&&group.opacity>0.0{
+                    content.push_str(&group_start(group,size));
+                    for child_id in &group.layer_ids{
+                        if let Some((child_index,child))=document.layers.iter().enumerate().find(|(_,candidate)|candidate.id==*child_id){
+                            content.push_str(&layer_svg(child,size,child_index,asset_root,resource_root));
+                        }
+                    }
+                    content.push_str("</g>");
+                }
+            }
+        }else{
+            content.push_str(&layer_svg(layer,size,index,asset_root,resource_root));
+        }
+    }
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{size}\" height=\"{size}\" viewBox=\"0 0 {size} {size}\"><title>{}</title><defs>{defs}</defs>{content}</svg>",
         esc(&document.document.name))
 }
@@ -237,7 +303,33 @@ fn build_icns(png:Vec<u8>,size:u32)->Result<Vec<u8>,RenderError>{
 
 #[cfg(test)]
 mod tests{
-    use super::*;use crate::model::IconDocument;
+    use super::*;use crate::model::{Gradient,GradientStop,IconDocument,Group,Transform,Layer};
     #[test]fn svg_render_preserves_document_metadata(){let svg=render_svg(&IconDocument::starter(),None,None);assert!(svg.starts_with("<?xml"));assert!(svg.contains("<linearGradient"));assert!(svg.contains("<path"));assert!(svg.contains("New Icon"));}
-    #[test]fn ico_and_icns_headers_are_correct(){let ico=build_ico(vec![1,2,3],256).unwrap();assert_eq!(&ico[0..6],&[0,0,1,0,1,0]);assert_eq!(&ico[6..8],&[0,0]);let icns=build_icns(vec![1,2,3],512).unwrap();assert_eq!(&icns[0..4],b"icns");assert_eq!(&icns[8..12],b"ic09");}
+    #[test]fn radial_gradient_renders_as_radial_gradient(){
+        let mut doc=IconDocument::starter();
+        doc.layers[0].base.fill.gradient=Some(Gradient{kind:"radial".into(),angle:0.0,center_x:0.3,center_y:0.4,radius:0.7,
+            stops:vec![GradientStop{position:0.0,color:"#FFF".into()},GradientStop{position:1.0,color:"#000".into()}]});
+        assert!(render_svg(&doc,None,None).contains("<radialGradient"));
+    }
+    #[test]fn custom_path_is_emitted(){
+        let mut doc=IconDocument::starter();
+        doc.layers[0].base.shape="path".into();
+        doc.layers[0].base.custom_path="M 10 20 L 400 20 L 256 400 Z".into();
+        assert!(render_svg(&doc,None,None).contains("M 10 20 L 400 20 L 256 400 Z"));
+    }
+    #[test]fn group_opacity_wraps_child_layers(){
+        let mut doc=IconDocument::starter();
+        let child=Layer::default();let group_id="group-a".to_string();
+        doc.layers[0].group_id=Some(group_id.clone());
+        doc.layers.push(Layer{id:"child-b".into(),group_id:Some(group_id.clone()),..child});
+        doc.groups.push(Group{id:group_id,name:"Test group".into(),visible:true,locked:false,opacity:0.4,
+            transform:Transform::default(),layer_ids:doc.layers.iter().map(|l|l.id.clone()).collect()});
+        let svg=render_svg(&doc,None,None);
+        assert!(svg.contains("opacity=\"0.4\""));
+        assert_eq!(svg.matches("</g>").count(),1);
+    }
+    #[test]fn ico_and_icns_headers_are_correct(){
+        let ico=build_ico(vec![1,2,3],256).unwrap();assert_eq!(&ico[0..6],&[0,0,1,0,1,0]);assert_eq!(&ico[6..8],&[0,0]);
+        let icns=build_icns(vec![1,2,3],512).unwrap();assert_eq!(&icns[0..4],b"icns");assert_eq!(&icns[8..12],b"ic09");
+    }
 }

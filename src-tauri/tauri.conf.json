@@ -10,11 +10,19 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{
-      "label": "main", "title": "Icon Studio",
-      "width": 1440, "height": 920, "minWidth": 1080, "minHeight": 700,
-      "center": true, "resizable": true, "fullscreen": false
-    }],
+    "windows": [
+      {
+        "label": "main",
+        "title": "Icon Studio",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 1080,
+        "minHeight": 700,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' asset: data:; connect-src ipc: http://ipc.localhost"
     }
@@ -24,8 +32,19 @@
     "category": "GraphicsAndDesign",
     "shortDescription": "Design and export application icons",
     "longDescription": "A cross-platform vector icon design studio.",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "resources": ["../data/presets/**", "../data/glyphs/**", "../data/symbols/**", "../assets/**"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../data/presets/": "data/presets/",
+      "../data/glyphs/": "data/glyphs/",
+      "../data/symbols/": "data/symbols/",
+      "../assets/": "assets/"
+    },
     "targets": "all"
   }
 }

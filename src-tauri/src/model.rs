@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 use uuid::Uuid;
 
 fn default_format() -> String { "icon-studio".to_owned() }
-fn default_version() -> u32 { 1 }
+fn default_version() -> u32 { 2 }
 fn default_name() -> String { "Untitled icon".to_owned() }
 fn default_canvas() -> u32 { 512 }
 fn default_true() -> bool { true }
@@ -27,6 +27,16 @@ fn new_id() -> String { Uuid::new_v4().simple().to_string() }
 fn default_layer_name() -> String { "Layer".to_owned() }
 fn default_angle() -> f32 { 45.0 }
 fn default_overlay_scale() -> f32 { 0.5 }
+fn default_linear() -> String { "linear".to_owned() }
+fn default_center() -> f32 { 0.5 }
+fn default_radius() -> f32 { 0.5 }
+fn default_line_cap() -> String { "round".to_owned() }
+fn default_line_join() -> String { "round".to_owned() }
+fn default_alignment() -> String { "center".to_owned() }
+fn default_font_size() -> f32 { 180.0 }
+fn default_font_weight() -> u16 { 700 }
+fn default_artboard_id() -> String { "main".to_owned() }
+fn default_artboard_name() -> String { "Artboard 1".to_owned() }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IconDocument {
@@ -40,7 +50,52 @@ pub struct IconDocument {
     pub selected: Option<usize>,
     #[serde(default)]
     pub layers: Vec<Layer>,
+    #[serde(default)]
+    pub groups: Vec<Group>,
+    #[serde(default)]
+    pub artboards: Vec<Artboard>,
+    #[serde(default = "default_artboard_id")]
+    pub active_artboard_id: String,
+    #[serde(default = "default_artboard_name")]
+    pub active_artboard_name: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Artboard {
+    #[serde(default = "new_id")]
+    pub id: String,
+    #[serde(default = "default_artboard_name")]
+    pub name: String,
+    #[serde(default = "default_canvas")]
+    pub canvas_size: u32,
+    #[serde(default)]
+    pub background: Option<Fill>,
+    #[serde(default)]
+    pub selected: Option<usize>,
+    #[serde(default)]
+    pub layers: Vec<Layer>,
+    #[serde(default)]
+    pub groups: Vec<Group>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Group {
+    #[serde(default = "new_id")]
+    pub id: String,
+    #[serde(default = "default_group_name")]
+    pub name: String,
+    #[serde(default = "default_true")]
+    pub visible: bool,
+    #[serde(default)]
+    pub locked: bool,
+    #[serde(default = "default_opacity")]
+    pub opacity: f32,
+    #[serde(default)]
+    pub transform: Transform,
+    #[serde(default)]
+    pub layer_ids: Vec<String>,
+}
+fn default_group_name() -> String { "Group".to_owned() }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DocumentMeta {
@@ -77,6 +132,8 @@ pub struct Layer {
     #[serde(default = "default_opacity")]
     pub opacity: f32,
     #[serde(default)]
+    pub group_id: Option<String>,
+    #[serde(default)]
     pub base: BaseShape,
     #[serde(default)]
     pub overlay: Overlay,
@@ -86,7 +143,7 @@ pub struct Layer {
 impl Default for Layer {
     fn default() -> Self {
         Self { id: new_id(), name: default_layer_name(), visible: true, locked: false,
-            opacity: 1.0, base: BaseShape::default(), overlay: Overlay::default(),
+            opacity: 1.0, group_id: None, base: BaseShape::default(), overlay: Overlay::default(),
             effects: Effects::default() }
     }
 }
@@ -96,6 +153,8 @@ pub struct BaseShape {
     #[serde(default = "default_shape")]
     pub shape: String,
     #[serde(default)]
+    pub custom_path: String,
+    #[serde(default)]
     pub fill: Fill,
     #[serde(default)]
     pub border: Border,
@@ -103,7 +162,10 @@ pub struct BaseShape {
     pub padding: Padding,
 }
 impl Default for BaseShape {
-    fn default() -> Self { Self { shape: default_shape(), fill: Fill::default(), border: Border::default(), padding: Padding::default() } }
+    fn default() -> Self {
+        Self { shape: default_shape(), custom_path: String::new(), fill: Fill::default(),
+            border: Border::default(), padding: Padding::default() }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -118,8 +180,17 @@ impl Default for Fill {
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Gradient {
+    #[serde(default = "default_linear")]
+    pub kind: String,
     #[serde(default = "default_angle")]
     pub angle: f32,
+    #[serde(default = "default_center")]
+    pub center_x: f32,
+    #[serde(default = "default_center")]
+    pub center_y: f32,
+    #[serde(default = "default_radius")]
+    pub radius: f32,
+    #[serde(default)]
     pub stops: Vec<GradientStop>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -131,8 +202,19 @@ pub struct Border {
     pub width: f32,
     #[serde(default = "default_white")]
     pub color: String,
+    #[serde(default = "default_line_cap")]
+    pub line_cap: String,
+    #[serde(default = "default_line_join")]
+    pub line_join: String,
+    #[serde(default)]
+    pub dash_array: String,
 }
-impl Default for Border { fn default() -> Self { Self { width: 0.0, color: default_white() } } }
+impl Default for Border {
+    fn default() -> Self {
+        Self { width: 0.0, color: default_white(), line_cap: default_line_cap(),
+            line_join: default_line_join(), dash_array: String::new() }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Padding {
@@ -167,12 +249,24 @@ pub struct Overlay {
     pub offset_y: f32,
     #[serde(default = "default_opacity")]
     pub opacity: f32,
+    #[serde(default = "default_font_size")]
+    pub font_size: f32,
+    #[serde(default = "default_font_weight")]
+    pub font_weight: u16,
+    #[serde(default)]
+    pub italic: bool,
+    #[serde(default = "default_alignment")]
+    pub alignment: String,
+    #[serde(default)]
+    pub letter_spacing: f32,
 }
 impl Default for Overlay {
     fn default() -> Self {
         Self { kind: default_overlay_kind(), text: String::new(), glyph: default_glyph(),
             symbol: default_symbol(), file_path: String::new(), color: default_overlay_color(),
-            font_family: String::new(), bold: true, scale: 0.5, offset_x: 0.0, offset_y: 0.0, opacity: 1.0 }
+            font_family: String::new(), bold: true, scale: 0.5, offset_x: 0.0, offset_y: 0.0,
+            opacity: 1.0, font_size: default_font_size(), font_weight: default_font_weight(),
+            italic: false, alignment: default_alignment(), letter_spacing: 0.0 }
     }
 }
 
@@ -201,7 +295,10 @@ pub struct Shadow {
     pub opacity: f32,
 }
 impl Default for Shadow {
-    fn default() -> Self { Self { enabled: false, offset_x: 0.0, offset_y: 0.04, blur: 0.06, color: default_black(), opacity: 0.35 } }
+    fn default() -> Self {
+        Self { enabled: false, offset_x: 0.0, offset_y: 0.04, blur: 0.06,
+            color: default_black(), opacity: 0.35 }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -231,91 +328,75 @@ pub enum ModelError {
 
 impl IconDocument {
     pub fn starter() -> Self {
+        let background = Layer {
+            name: "Background".into(),
+            base: BaseShape {
+                shape: "squircle".into(),
+                fill: Fill { color: "#6D8DFF".into(), gradient: Some(Gradient {
+                    kind: "linear".into(), angle: 135.0, center_x: 0.5, center_y: 0.5, radius: 0.5,
+                    stops: vec![
+                        GradientStop { position: 0.0, color: "#8B5CF6".into() },
+                        GradientStop { position: 1.0, color: "#2563EB".into() },
+                    ]
+                })},
+                ..BaseShape::default()
+            },
+            ..Layer::default()
+        };
         Self {
-            format: default_format(), version: 1,
+            format: default_format(), version: 2,
             document: DocumentMeta { name: "New Icon".into(), ..DocumentMeta::default() },
-            selected: Some(0),
-            layers: vec![Layer {
-                name: "Background".into(),
-                base: BaseShape {
-                    shape: "squircle".into(),
-                    fill: Fill { color: "#6D8DFF".into(), gradient: Some(Gradient {
-                        angle: 135.0, stops: vec![
-                            GradientStop { position: 0.0, color: "#8B5CF6".into() },
-                            GradientStop { position: 1.0, color: "#2563EB".into() },
-                        ]
-                    })},
-                    ..BaseShape::default()
-                },
-                ..Layer::default()
-            }]
+            selected: Some(0), layers: vec![background], groups: Vec::new(),
+            artboards: Vec::new(), active_artboard_id: default_artboard_id(),
+            active_artboard_name: default_artboard_name(),
         }
     }
 
     pub fn repair_duplicate_ids(&mut self) {
-        let mut seen = HashSet::new();
-        for layer in &mut self.layers {
-            if layer.id.is_empty() || !seen.insert(layer.id.clone()) {
-                layer.id = new_id();
-                seen.insert(layer.id.clone());
-            }
+        repair_stack_ids(&mut self.layers, &mut self.groups);
+        let mut board_ids = HashSet::new();
+        for board in &mut self.artboards {
+            if board.id.is_empty() || !board_ids.insert(board.id.clone()) { board.id = new_id(); }
+            repair_stack_ids(&mut board.layers, &mut board.groups);
         }
+        if self.active_artboard_id.is_empty() { self.active_artboard_id = default_artboard_id(); }
+        if self.active_artboard_name.trim().is_empty() { self.active_artboard_name = default_artboard_name(); }
     }
 
     pub fn validate(&self) -> Result<(), ModelError> {
         if self.format != "icon-studio" { return Err(ModelError::Format(self.format.clone())); }
-        if self.version > 1 { return Err(ModelError::Version(self.version)); }
+        if self.version > 2 { return Err(ModelError::Version(self.version)); }
         if !(16..=2048).contains(&self.document.canvas_size) {
             return Err(ModelError::Invalid("Canvas size must be between 16 and 2048 pixels".into()));
         }
         if self.document.name.chars().count() > 120 {
             return Err(ModelError::Invalid("Document name cannot exceed 120 characters".into()));
         }
-        if self.layers.len() > 200 { return Err(ModelError::Invalid("A document can contain at most 200 layers".into())); }
-        if self.selected.is_some_and(|i| i >= self.layers.len()) {
-            return Err(ModelError::Invalid("Selected layer index is outside the layer stack".into()));
+        if self.active_artboard_name.chars().count() > 80 {
+            return Err(ModelError::Invalid("Artboard name cannot exceed 80 characters".into()));
         }
-        if let Some(background) = &self.document.background { validate_fill(background, "document.background")?; }
-        let mut ids = HashSet::new();
-        for (index, layer) in self.layers.iter().enumerate() {
-            let label = format!("layers[{index}]");
-            if layer.id.is_empty() || !ids.insert(layer.id.as_str()) {
-                return Err(ModelError::Invalid(format!("{label}.id must be unique and non-empty")));
+        validate_stack(&self.layers, self.selected, &self.groups, "layers")?;
+        if self.artboards.len() > 24 {
+            return Err(ModelError::Invalid("A project can contain at most 25 artboards including the active artboard".into()));
+        }
+        let mut board_ids = HashSet::new();
+        board_ids.insert(self.active_artboard_id.as_str());
+        for (index, board) in self.artboards.iter().enumerate() {
+            let label = format!("artboards[{index}]");
+            if board.id.is_empty() || !board_ids.insert(board.id.as_str()) {
+                return Err(ModelError::Invalid(format!("{label}.id must be unique")));
             }
-            if !["none","rounded","square","circle","squircle","diamond","hexagon","star","badge"].contains(&layer.base.shape.as_str()) {
-                return Err(ModelError::Invalid(format!("{label} has an unsupported shape: {}",layer.base.shape)));
+            if board.name.trim().is_empty() || board.name.chars().count() > 80 {
+                return Err(ModelError::Invalid(format!("{label}.name must contain 1–80 characters")));
             }
-            if !["none","text","glyph","symbol","file"].contains(&layer.overlay.kind.as_str()) {
-                return Err(ModelError::Invalid(format!("{label} has an unsupported overlay kind")));
+            if !(16..=2048).contains(&board.canvas_size) {
+                return Err(ModelError::Invalid(format!("{label}.canvas_size must be between 16 and 2048")));
             }
-            if layer.overlay.kind == "symbol" && !["sparkle","plus","minus","cross","check","dot"].contains(&layer.overlay.symbol.as_str()) {
-                return Err(ModelError::Invalid(format!("{label} has an unsupported built-in symbol")));
-            }
-            check_range(layer.opacity,0.0,1.0,&format!("{label}.opacity"))?;
-            check_range(layer.base.padding.amount,0.0,0.45,&format!("{label}.base.padding"))?;
-            check_range(layer.base.border.width,0.0,0.25,&format!("{label}.base.border.width"))?;
-            validate_fill(&layer.base.fill,&format!("{label}.base.fill"))?;
-            check_color(&layer.base.border.color)?;
-            check_color(&layer.overlay.color)?;
-            check_range(layer.overlay.scale,0.05,1.0,&format!("{label}.overlay.scale"))?;
-            check_range(layer.overlay.opacity,0.0,1.0,&format!("{label}.overlay.opacity"))?;
-            check_range(layer.overlay.offset_x,-0.5,0.5,&format!("{label}.overlay.offset_x"))?;
-            check_range(layer.overlay.offset_y,-0.5,0.5,&format!("{label}.overlay.offset_y"))?;
-            if layer.overlay.kind == "text" && layer.overlay.text.chars().count() > 3 {
-                return Err(ModelError::Invalid(format!("{label} text overlay exceeds the v1 limit of three characters")));
-            }
-            if layer.overlay.kind == "file" && layer.overlay.file_path.trim().is_empty() {
-                return Err(ModelError::Invalid(format!("{label} file overlay has no asset path")));
-            }
-            check_range(layer.effects.transform.rotation,-180.0,180.0,&format!("{label}.transform.rotation"))?;
-            check_range(layer.effects.transform.scale,0.1,2.0,&format!("{label}.transform.scale"))?;
-            check_range(layer.effects.transform.offset_x,-0.5,0.5,&format!("{label}.transform.offset_x"))?;
-            check_range(layer.effects.transform.offset_y,-0.5,0.5,&format!("{label}.transform.offset_y"))?;
-            check_range(layer.effects.shadow.offset_x,-0.5,0.5,&format!("{label}.shadow.offset_x"))?;
-            check_range(layer.effects.shadow.offset_y,-0.5,0.5,&format!("{label}.shadow.offset_y"))?;
-            check_range(layer.effects.shadow.blur,0.0,0.5,&format!("{label}.shadow.blur"))?;
-            check_range(layer.effects.shadow.opacity,0.0,1.0,&format!("{label}.shadow.opacity"))?;
-            check_color(&layer.effects.shadow.color)?;
+            if let Some(bg) = &board.background { validate_fill(bg, &format!("{label}.background"))?; }
+            validate_stack(&board.layers, board.selected, &board.groups, &label)?;
+        }
+        if let Some(background) = &self.document.background {
+            validate_fill(background, "document.background")?;
         }
         Ok(())
     }
@@ -323,11 +404,174 @@ impl IconDocument {
     pub fn touch(&mut self) { self.document.modified_at = chrono::Utc::now().to_rfc3339(); }
 }
 
+fn repair_stack_ids(layers: &mut [Layer], groups: &mut [Group]) {
+    let mut seen = HashSet::new();
+    for layer in layers.iter_mut() {
+        if layer.id.is_empty() || !seen.insert(layer.id.clone()) {
+            layer.id = new_id();
+            seen.insert(layer.id.clone());
+        }
+    }
+    let layer_ids: HashSet<String> = layers.iter().map(|layer| layer.id.clone()).collect();
+    let mut group_ids = HashSet::new();
+    for group in groups {
+        if group.id.is_empty() || !group_ids.insert(group.id.clone()) {
+            group.id = new_id();
+            group_ids.insert(group.id.clone());
+        }
+        group.layer_ids.retain(|id| layer_ids.contains(id));
+    }
+}
+
+fn validate_stack(layers: &[Layer], selected: Option<usize>, groups: &[Group], label: &str) -> Result<(), ModelError> {
+    if layers.len() > 200 {
+        return Err(ModelError::Invalid(format!("{label} can contain at most 200 layers")));
+    }
+    if selected.is_some_and(|index| index >= layers.len()) {
+        return Err(ModelError::Invalid(format!("{label}.selected is outside the layer stack")));
+    }
+    let mut ids = HashSet::new();
+    let indices: HashMap<&str, usize> = layers.iter().enumerate().map(|(i, layer)| (layer.id.as_str(), i)).collect();
+    for (index, layer) in layers.iter().enumerate() {
+        let field = format!("{label}[{index}]");
+        if layer.id.is_empty() || !ids.insert(layer.id.as_str()) {
+            return Err(ModelError::Invalid(format!("{field}.id must be unique and non-empty")));
+        }
+        if !["none","rounded","square","circle","squircle","diamond","hexagon","star","badge","path"].contains(&layer.base.shape.as_str()) {
+            return Err(ModelError::Invalid(format!("{field} has unsupported shape: {}", layer.base.shape)));
+        }
+        if layer.base.shape == "path" { validate_path(&layer.base.custom_path, &field)?; }
+        if !["none","text","glyph","symbol","file"].contains(&layer.overlay.kind.as_str()) {
+            return Err(ModelError::Invalid(format!("{field} has an unsupported overlay kind")));
+        }
+        if layer.overlay.kind == "symbol" && !["sparkle","plus","minus","cross","check","dot"].contains(&layer.overlay.symbol.as_str()) {
+            return Err(ModelError::Invalid(format!("{field} has an unsupported built-in symbol")));
+        }
+        check_range(layer.opacity,0.0,1.0,&format!("{field}.opacity"))?;
+        check_range(layer.base.padding.amount,0.0,0.45,&format!("{field}.base.padding"))?;
+        check_range(layer.base.border.width,0.0,0.25,&format!("{field}.base.border.width"))?;
+        validate_fill(&layer.base.fill,&format!("{field}.base.fill"))?;
+        check_color(&layer.base.border.color)?;
+        if !["butt","round","square"].contains(&layer.base.border.line_cap.as_str()) {
+            return Err(ModelError::Invalid(format!("{field}.base.border.line_cap is invalid")));
+        }
+        if !["miter","round","bevel"].contains(&layer.base.border.line_join.as_str()) {
+            return Err(ModelError::Invalid(format!("{field}.base.border.line_join is invalid")));
+        }
+        validate_dash_array(&layer.base.border.dash_array,&field)?;
+        check_color(&layer.overlay.color)?;
+        check_range(layer.overlay.scale,0.05,1.0,&format!("{field}.overlay.scale"))?;
+        check_range(layer.overlay.opacity,0.0,1.0,&format!("{field}.overlay.opacity"))?;
+        check_range(layer.overlay.offset_x,-0.5,0.5,&format!("{field}.overlay.offset_x"))?;
+        check_range(layer.overlay.offset_y,-0.5,0.5,&format!("{field}.overlay.offset_y"))?;
+        check_range(layer.overlay.font_size,8.0,512.0,&format!("{field}.overlay.font_size"))?;
+        check_range(layer.overlay.letter_spacing,-40.0,100.0,&format!("{field}.overlay.letter_spacing"))?;
+        if !(100..=900).contains(&layer.overlay.font_weight) {
+            return Err(ModelError::Invalid(format!("{field}.overlay.font_weight must be 100–900")));
+        }
+        if !["left","center","right"].contains(&layer.overlay.alignment.as_str()) {
+            return Err(ModelError::Invalid(format!("{field}.overlay.alignment is invalid")));
+        }
+        if layer.overlay.kind == "text" && layer.overlay.text.chars().count() > 128 {
+            return Err(ModelError::Invalid(format!("{field} text overlay exceeds 128 characters")));
+        }
+        if layer.overlay.kind == "file" && layer.overlay.file_path.trim().is_empty() {
+            return Err(ModelError::Invalid(format!("{field} file overlay has no asset path")));
+        }
+        check_range(layer.effects.transform.rotation,-180.0,180.0,&format!("{field}.transform.rotation"))?;
+        check_range(layer.effects.transform.scale,0.1,2.0,&format!("{field}.transform.scale"))?;
+        check_range(layer.effects.transform.offset_x,-0.5,0.5,&format!("{field}.transform.offset_x"))?;
+        check_range(layer.effects.transform.offset_y,-0.5,0.5,&format!("{field}.transform.offset_y"))?;
+        check_range(layer.effects.shadow.offset_x,-0.5,0.5,&format!("{field}.shadow.offset_x"))?;
+        check_range(layer.effects.shadow.offset_y,-0.5,0.5,&format!("{field}.shadow.offset_y"))?;
+        check_range(layer.effects.shadow.blur,0.0,0.5,&format!("{field}.shadow.blur"))?;
+        check_range(layer.effects.shadow.opacity,0.0,1.0,&format!("{field}.shadow.opacity"))?;
+        check_color(&layer.effects.shadow.color)?;
+    }
+
+    let mut group_ids = HashSet::new();
+    let mut assigned = HashSet::new();
+    for (index, group) in groups.iter().enumerate() {
+        let field = format!("{label}.groups[{index}]");
+        if group.id.is_empty() || !group_ids.insert(group.id.as_str()) {
+            return Err(ModelError::Invalid(format!("{field}.id must be unique")));
+        }
+        if group.name.trim().is_empty() || group.name.chars().count() > 80 {
+            return Err(ModelError::Invalid(format!("{field}.name must contain 1–80 characters")));
+        }
+        check_range(group.opacity,0.0,1.0,&format!("{field}.opacity"))?;
+        check_range(group.transform.rotation,-180.0,180.0,&format!("{field}.transform.rotation"))?;
+        check_range(group.transform.scale,0.1,2.0,&format!("{field}.transform.scale"))?;
+        check_range(group.transform.offset_x,-0.5,0.5,&format!("{field}.transform.offset_x"))?;
+        check_range(group.transform.offset_y,-0.5,0.5,&format!("{field}.transform.offset_y"))?;
+        if group.layer_ids.len() < 2 {
+            return Err(ModelError::Invalid(format!("{field} needs at least two layers")));
+        }
+        let mut positions = Vec::new();
+        for id in &group.layer_ids {
+            let position = indices.get(id.as_str()).ok_or_else(|| ModelError::Invalid(format!("{field} references missing layer {id}")))?;
+            if !assigned.insert(id.as_str()) {
+                return Err(ModelError::Invalid(format!("Layer {id} belongs to multiple groups")));
+            }
+            if layers[*position].group_id.as_deref() != Some(group.id.as_str()) {
+                return Err(ModelError::Invalid(format!("Layer {id} group_id does not match {field}")));
+            }
+            positions.push(*position);
+        }
+        positions.sort_unstable();
+        if positions.windows(2).any(|pair| pair[1] != pair[0] + 1) {
+            return Err(ModelError::Invalid(format!("{field} members must be adjacent in the layer order")));
+        }
+    }
+    for layer in layers {
+        if let Some(group_id) = &layer.group_id {
+            if !group_ids.contains(group_id.as_str()) || !assigned.contains(layer.id.as_str()) {
+                return Err(ModelError::Invalid(format!("Layer {} references a missing or inconsistent group",layer.id)));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_path(path: &str, label: &str) -> Result<(), ModelError> {
+    if path.is_empty() || path.len() > 8192 || !(path.contains('M') || path.contains('m')) {
+        return Err(ModelError::Invalid(format!("{label}.base.custom_path must be a non-empty SVG path up to 8192 bytes")));
+    }
+    let allowed = "MmLlHhVvCcSsQqTtAaZz0123456789eE+-. ,\t\r\n";
+    if !path.chars().all(|character| allowed.contains(character)) {
+        return Err(ModelError::Invalid(format!("{label}.base.custom_path contains unsupported characters")));
+    }
+    Ok(())
+}
+
+fn validate_dash_array(value: &str, label: &str) -> Result<(), ModelError> {
+    if value.trim().is_empty() { return Ok(()); }
+    let mut count = 0;
+    for part in value.split(|c: char| c == ',' || c.is_whitespace()).filter(|part| !part.is_empty()) {
+        count += 1;
+        let number: f32 = part.parse().map_err(|_| ModelError::Invalid(format!("{label}.base.border.dash_array is invalid")))?;
+        if !number.is_finite() || number <= 0.0 || number > 4096.0 || count > 16 {
+            return Err(ModelError::Invalid(format!("{label}.base.border.dash_array values must be 0–4096 with at most 16 entries")));
+        }
+    }
+    Ok(())
+}
+
 fn validate_fill(fill: &Fill, label: &str) -> Result<(), ModelError> {
     check_color(&fill.color)?;
     if let Some(gradient) = &fill.gradient {
-        if gradient.stops.len() < 2 { return Err(ModelError::Invalid(format!("{label} gradient needs at least two stops"))); }
-        if !gradient.angle.is_finite() { return Err(ModelError::Invalid(format!("{label} gradient angle is not finite"))); }
+        if !["linear","radial"].contains(&gradient.kind.as_str()) {
+            return Err(ModelError::Invalid(format!("{label}.gradient.kind must be linear or radial")));
+        }
+        if gradient.stops.len() < 2 || gradient.stops.len() > 16 {
+            return Err(ModelError::Invalid(format!("{label} gradient needs 2–16 stops")));
+        }
+        if !gradient.angle.is_finite() {
+            return Err(ModelError::Invalid(format!("{label} gradient angle is not finite")));
+        }
+        check_range(gradient.center_x,0.0,1.0,"gradient center x")?;
+        check_range(gradient.center_y,0.0,1.0,"gradient center y")?;
+        check_range(gradient.radius,0.01,1.0,"gradient radius")?;
         for stop in &gradient.stops {
             check_range(stop.position,0.0,1.0,"gradient stop position")?;
             check_color(&stop.color)?;
@@ -335,15 +579,15 @@ fn validate_fill(fill: &Fill, label: &str) -> Result<(), ModelError> {
     }
     Ok(())
 }
-fn check_range(value: f32, min: f32, max: f32, label: &str) -> Result<(), ModelError> {
-    if !value.is_finite() || value < min || value > max {
+fn check_range(value: f32,min: f32,max: f32,label: &str)->Result<(),ModelError>{
+    if !value.is_finite()||value<min||value>max{
         return Err(ModelError::Invalid(format!("{label} must be between {min} and {max}")));
     }
     Ok(())
 }
-fn check_color(value: &str) -> Result<(), ModelError> {
-    let digits = value.strip_prefix('#').unwrap_or("");
-    if !matches!(digits.len(), 3 | 6 | 8) || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+fn check_color(value:&str)->Result<(),ModelError>{
+    let digits=value.strip_prefix('#').unwrap_or("");
+    if !matches!(digits.len(),3|6|8)||!digits.chars().all(|c|c.is_ascii_hexdigit()){
         return Err(ModelError::Invalid(format!("Invalid hexadecimal color: {value}")));
     }
     Ok(())
@@ -352,11 +596,12 @@ fn check_color(value: &str) -> Result<(), ModelError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn starter_document_is_valid() { assert!(IconDocument::starter().validate().is_ok()); }
 
     #[test]
-    fn legacy_v1_project_deserializes_with_defaults() {
+    fn legacy_v1_project_deserializes_and_migrates_defaults() {
         let raw = r##"{
           "format":"icon-studio","version":1,
           "document":{"name":"Legacy","canvas_size":512},
@@ -368,7 +613,51 @@ mod tests {
         assert_eq!(doc.document.name, "Legacy");
         assert_eq!(doc.layers[0].base.shape, "circle");
         assert_eq!(doc.layers[0].base.padding.amount, 0.08);
+        assert_eq!(doc.active_artboard_name, "Artboard 1");
         assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn custom_path_and_radial_gradient_validate() {
+        let mut doc=IconDocument::starter();
+        doc.layers[0].base.shape="path".into();
+        doc.layers[0].base.custom_path="M 72 72 L 440 72 L 256 440 Z".into();
+        doc.layers[0].base.fill.gradient=Some(Gradient {
+            kind:"radial".into(), angle:0.0, center_x:0.4, center_y:0.3, radius:0.6,
+            stops:vec![GradientStop{position:0.0,color:"#FFFFFF".into()},GradientStop{position:1.0,color:"#243B80".into()}]
+        });
+        assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn path_markup_rejects_injection_characters() {
+        let mut doc=IconDocument::starter();
+        doc.layers[0].base.shape="path".into();
+        doc.layers[0].base.custom_path=r#"M 1 2 Z" onload="alert(1)" "#.into();
+        assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn groups_require_adjacent_members_and_matching_references() {
+        let mut doc=IconDocument::starter();
+        doc.layers.push(Layer::default());
+        let group_id=new_id();
+        doc.layers[0].group_id=Some(group_id.clone());
+        doc.layers[1].group_id=Some(group_id.clone());
+        doc.groups.push(Group{id:group_id,name:"Pair".into(),visible:true,locked:false,opacity:1.0,transform:Transform::default(),
+            layer_ids:doc.layers.iter().map(|layer|layer.id.clone()).collect()});
+        assert!(doc.validate().is_ok());
+        doc.layers[1].group_id=None;
+        assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn artboards_are_independently_validated() {
+        let mut doc=IconDocument::starter();
+        doc.artboards.push(Artboard{id:new_id(),name:"Store listing".into(),canvas_size:1024,background:None,selected:None,layers:Vec::new(),groups:Vec::new()});
+        assert!(doc.validate().is_ok());
+        doc.artboards[0].canvas_size=8;
+        assert!(doc.validate().is_err());
     }
 
     #[test]

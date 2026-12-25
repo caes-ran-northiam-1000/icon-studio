@@ -24,7 +24,10 @@ fn app_data(app:&AppHandle)->Result<PathBuf,String>{
 }
 fn asset_root(app:&AppHandle)->Result<PathBuf,String>{Ok(app_data(app)?.join("assets"))}
 fn resource_root(app:&AppHandle)->Result<PathBuf,String>{
-    app.path().resource_dir().map_err(|e|CommandError::Path(e.to_string()).to_string())
+    if let Ok(root)=app.path().resource_dir(){
+        if root.join("data").is_dir() || root.join("assets").is_dir(){return Ok(root);}
+    }
+    std::env::current_dir().map_err(|e|CommandError::Path(e.to_string()).to_string())
 }
 
 fn safe_svg(source:&str)->Result<String,String>{

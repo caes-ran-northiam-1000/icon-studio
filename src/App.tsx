@@ -1,20 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, CircleHelp, Copy, Download, Eye, FileImage,
-  FolderOpen, Grid2X2, Layers3, MousePointer2, Plus, Redo2, Save, Search,
+  Activity, ArrowDown, ArrowUp, CircleHelp, CloudDownload, Copy, Download, Eye, EyeOff, FileImage, Lock, PenTool, Unlock,
+  FolderOpen, Grid2X2, Layers2, Layers3, MousePointer2, Plus, Redo2, Save, Search,
   Settings2, Shapes, Sparkles, Square, Trash2, Type, Undo2, Upload, WandSparkles, ChevronDown,
 } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
 import { createLayer, starterDocument } from "./contracts";
-import type { AppInfo, AssetEntry, IconDocument, Layer, PresetEntry, Shape } from "./contracts";
+import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
 
-type Panel = "layers" | "presets" | "assets";
+type Panel = "layers" | "presets" | "assets" | "iconify";
 type ExportFormat = "png" | "svg" | "ico" | "icns";
-type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; mode: "move" | "resize"; before: IconDocument };
-const SHAPES: Shape[] = ["rounded", "squircle", "square", "circle", "diamond", "hexagon", "star", "badge", "none"];
+type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; mode: "move" | "resize"; before: IconDocument; groupId: string | null };
+const SHAPES: Shape[] = ["rounded", "squircle", "square", "circle", "diamond", "hexagon", "star", "badge", "path", "none"];
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 function mergeLayer(raw: Partial<Layer>, index: number): Layer {
@@ -42,6 +42,14 @@ function App() {
   const [preview, setPreview] = useState("");
   const [presets, setPresets] = useState<PresetEntry[]>([]);
   const [assets, setAssets] = useState<AssetEntry[]>([]);
+  const [glyphs, setGlyphs] = useState<GlyphEntry[]>([]);
+  const [symbols, setSymbols] = useState<SymbolEntry[]>([]);
+  const [iconifyQuery, setIconifyQuery] = useState("");
+  const [iconifyResults, setIconifyResults] = useState<IconifySearchResult[]>([]);
+  const [iconifyAttributions, setIconifyAttributions] = useState<IconifyAttribution[]>([]);
+  const [components, setComponents] = useState<UserComponent[]>([]);
+  const [iconifyBusy, setIconifyBusy] = useState(false);
+  const [platformPreview, setPlatformPreview] = useState<"neutral" | "ios" | "android" | "windows">("neutral");
   const [recent, setRecent] = useState<string[]>([]);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [panel, setPanel] = useState<Panel>("layers");
@@ -91,12 +99,13 @@ function App() {
             await api.updateDocument(doc);
           }
         }
-        const [builtins, userPresets, assetList, info, settings, recentProjects] = await Promise.all([
-          api.listPresets(), api.listUserPresets(), api.listAssets(), api.appInfo(),
-          api.getSettings(), api.listRecentProjects(),
+        const [builtins, userPresets, assetList, glyphList, symbolList, attributionList, componentList, info, settings, recentProjects] = await Promise.all([
+          api.listPresets(), api.listUserPresets(), api.listAssets(), api.listGlyphs(), api.listSymbols(),
+          api.listIconifyAttributions(), api.listComponents(), api.appInfo(), api.getSettings(), api.listRecentProjects(),
         ]);
         if (!alive) return;
         setDocument(doc); setPresets([...userPresets, ...builtins]); setAssets(assetList);
+        setGlyphs(glyphList); setSymbols(symbolList); setIconifyAttributions(attributionList); setComponents(componentList);
         setAppInfo(info); setRecent(recentProjects);
         if (typeof settings.showGrid === "boolean") setShowGrid(settings.showGrid);
         await refreshPreview(doc);
@@ -150,6 +159,8 @@ function App() {
     const next = clone(current);
     const layer = next.layers[current.selected];
     if (!layer || layer.locked) return;
+    const group = layer.group_id ? next.groups.find(item => item.id === layer.group_id) : null;
+    if (group?.locked) return;
     mutate(layer); commit(next, label);
   }, [commit]);
 
@@ -219,10 +230,189 @@ function App() {
     changeLayer(layer => { layer.overlay.kind = "file"; layer.overlay.file_path = asset.path; }, `Applied ${asset.name}`);
     setPanel("layers");
   };
+  const applyGlyph = (glyph: GlyphEntry) => {
+    changeLayer(layer => { layer.overlay.kind = "glyph"; layer.overlay.glyph = glyph.character; }, `Applied ${glyph.name}`);
+    setPanel("layers");
+  };
+  const applySymbol = (symbol: SymbolEntry) => {
+    changeLayer(layer => { layer.overlay.kind = "file"; layer.overlay.file_path = symbol.path; }, `Applied ${symbol.name}`);
+    setPanel("layers");
+  };
+  const searchIconify = async () => {
+    if (iconifyQuery.trim().length < 2) { setStatus("Enter at least two characters to search Iconify."); return; }
+    try {
+      setIconifyBusy(true);
+      setIconifyResults(await api.searchIconify(iconifyQuery.trim()));
+      setStatus("Iconify search complete");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setIconifyBusy(false); }
+  };
+  const importIconify = async (item: IconifySearchResult) => {
+    try {
+      setIconifyBusy(true);
+      const result = await api.importIconifyIcon(item.id);
+      setAssets(await api.listAssets());
+      setIconifyAttributions(await api.listIconifyAttributions());
+      if (documentRef.current.selected !== null) {
+        const next = clone(documentRef.current);
+        next.layers[next.selected!].overlay.kind = "file";
+        next.layers[next.selected!].overlay.file_path = result.path;
+        commit(next, `Imported ${item.id}`);
+      }
+      setStatus(`Imported ${item.id} · ${result.attribution.license_spdx}`);
+      setPanel("assets");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setIconifyBusy(false); }
+  };
+
+  const setGradientKind = (kind: "solid" | "linear" | "radial") => changeLayer(layer => {
+    if (kind === "solid") { layer.base.fill.gradient = null; return; }
+    const existing = layer.base.fill.gradient;
+    if (existing) existing.kind = kind;
+    else layer.base.fill.gradient = {
+      kind, angle: 135, center_x: 0.5, center_y: 0.5, radius: 0.5,
+      stops: [{ position: 0, color: layer.base.fill.color }, { position: 1, color: "#243B80" }],
+    };
+  }, "Changed fill type");
+  const updateGradientStop = (index: number, update: (stop: NonNullable<Layer["base"]["fill"]["gradient"]>["stops"][number]) => void) =>
+    changeLayer(layer => { const stop = layer.base.fill.gradient?.stops[index]; if (stop) update(stop); }, "Edited gradient");
+  const addGradientStop = () => changeLayer(layer => {
+    const gradient = layer.base.fill.gradient;
+    if (gradient && gradient.stops.length < 16) gradient.stops.push({ position: 0.5, color: "#FFFFFF" });
+  }, "Added gradient stop");
+  const removeGradientStop = (index: number) => changeLayer(layer => {
+    const gradient = layer.base.fill.gradient;
+    if (gradient && gradient.stops.length > 2) gradient.stops.splice(index, 1);
+  }, "Removed gradient stop");
+
+  const snapshotArtboard = (source: IconDocument): Artboard => ({
+    id: source.active_artboard_id, name: source.active_artboard_name,
+    canvas_size: source.document.canvas_size, background: clone(source.document.background),
+    selected: source.selected, layers: clone(source.layers), groups: clone(source.groups),
+  });
+  const addArtboard = () => {
+    const next = clone(documentRef.current);
+    next.artboards.push(snapshotArtboard(next));
+    const base = createLayer("Background", "squircle");
+    base.base.fill = clone(next.layers[0]?.base.fill ?? base.base.fill);
+    next.active_artboard_id = crypto.randomUUID();
+    next.active_artboard_name = `Artboard ${next.artboards.length + 1}`;
+    next.document.canvas_size = 512;
+    next.document.background = null;
+    next.layers = [base]; next.groups = []; next.selected = 0;
+    commit(next, "Added artboard");
+  };
+  const switchArtboard = (id: string) => {
+    const next = clone(documentRef.current);
+    if (id === next.active_artboard_id) return;
+    const targetIndex = next.artboards.findIndex(board => board.id === id);
+    if (targetIndex < 0) return;
+    const target = next.artboards.splice(targetIndex, 1)[0];
+    next.artboards.push(snapshotArtboard(next));
+    next.active_artboard_id = target.id; next.active_artboard_name = target.name;
+    next.document.canvas_size = target.canvas_size; next.document.background = target.background;
+    next.layers = target.layers; next.groups = target.groups; next.selected = target.selected;
+    commit(next, `Switched to ${target.name}`);
+  };
+  const renameArtboard = () => {
+    const current = documentRef.current;
+    const name = window.prompt("Artboard name", current.active_artboard_name);
+    if (!name?.trim()) return;
+    const next = clone(current); next.active_artboard_name = name.trim().slice(0, 80);
+    commit(next, "Renamed artboard");
+  };
+  const deleteArtboard = () => {
+    const current = documentRef.current;
+    if (!current.artboards.length) { setStatus("This is the only artboard."); return; }
+    if (!window.confirm(`Delete ${current.active_artboard_name}?`)) return;
+    const next = clone(current);
+    const target = next.artboards.pop()!;
+    next.active_artboard_id = target.id; next.active_artboard_name = target.name;
+    next.document.canvas_size = target.canvas_size; next.document.background = target.background;
+    next.layers = target.layers; next.groups = target.groups; next.selected = target.selected;
+    commit(next, "Deleted artboard");
+  };
+
+  const groupWithPrevious = () => {
+    const next = clone(documentRef.current);
+    const index = next.selected;
+    if (index === null || index < 1) return;
+    const previous = next.layers[index - 1], selected = next.layers[index];
+    if (!previous || !selected || previous.locked || selected.locked || previous.group_id || selected.group_id) return;
+    const id = crypto.randomUUID();
+    previous.group_id = id; selected.group_id = id;
+    next.groups.push({ id, name: "Group", visible: true, locked: false, opacity: 1,
+      transform: { rotation: 0, scale: 1, offset_x: 0, offset_y: 0 },
+      layer_ids: [previous.id, selected.id] });
+    commit(next, "Grouped two layers");
+  };
+  const ungroupSelected = () => {
+    const current = documentRef.current;
+    if (current.selected === null) return;
+    const next = clone(current);
+    const layer = next.layers[next.selected!];
+    if (!layer?.group_id) return;
+    const group = next.groups.find(item => item.id === layer.group_id);
+    if (!group) return;
+    for (const id of group.layer_ids) {
+      const member = next.layers.find(item => item.id === id);
+      if (member) member.group_id = null;
+    }
+    next.groups = next.groups.filter(item => item.id !== group.id);
+    commit(next, "Ungrouped layers");
+  };
+  const saveReusableComponent = async () => {
+    const current = documentRef.current;
+    if (current.selected === null) { setStatus("Select a layer or group first."); return; }
+    const layer = current.layers[current.selected];
+    const group = layer.group_id ? current.groups.find(item => item.id === layer.group_id) ?? null : null;
+    const layers = group
+      ? group.layer_ids.map(id => current.layers.find(item => item.id === id)).filter((item): item is Layer => Boolean(item)).map(clone)
+      : [{ ...clone(layer), group_id: null }];
+    const name = window.prompt("Save reusable component as", group?.name ?? layer.name);
+    if (!name?.trim()) return;
+    try {
+      await api.saveComponent(name.trim(), layers, group ? clone(group) : null);
+      setComponents(await api.listComponents());
+      setStatus(`Saved reusable component: ${name.trim()}`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+  const insertComponent = (component: UserComponent) => {
+    const next = clone(documentRef.current);
+    const idMap = new Map<string, string>();
+    for (const layer of component.layers) idMap.set(layer.id, crypto.randomUUID());
+    const inserted = component.layers.map(layer => {
+      const copy = clone(layer);
+      copy.id = idMap.get(layer.id)!;
+      copy.group_id = component.group ? component.group.id : null;
+      return copy;
+    });
+    next.layers.push(...inserted);
+    if (component.group) {
+      const group = clone(component.group);
+      group.id = crypto.randomUUID();
+      group.layer_ids = component.group.layer_ids.map(id => idMap.get(id)).filter((id): id is string => Boolean(id));
+      next.layers.slice(-inserted.length).forEach(layer => { layer.group_id = group.id; });
+      next.groups.push(group);
+    }
+    next.selected = next.layers.length - inserted.length;
+    commit(next, `Inserted component: ${component.name}`);
+    setPanel("layers");
+  };
+  const removeComponent = async (component: UserComponent) => {
+    if (!window.confirm(`Delete reusable component “${component.name}”?`)) return;
+    try {
+      await api.deleteComponent(component.id);
+      setComponents(await api.listComponents());
+      setStatus(`Deleted component: ${component.name}`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
   const applyPreset = (preset: PresetEntry) => {
     const next = clone(documentRef.current);
     next.document.name = preset.name;
     next.layers = preset.layers.map((item, index) => mergeLayer(item, index));
+    next.groups = [];
     if (preset.canvas_size) next.document.canvas_size = preset.canvas_size;
     if (preset.background !== undefined) next.document.background = preset.background;
     next.selected = next.layers.length ? 0 : null;
@@ -240,8 +430,9 @@ function App() {
   };
   const addLayer = (shape: Shape = "rounded", text = false) => {
     const next = clone(documentRef.current);
-    const layer = createLayer(text ? "Text" : `Layer ${next.layers.length + 1}`, shape);
+    const layer = createLayer(text ? "Text" : shape === "path" ? "Vector path" : `Layer ${next.layers.length + 1}`, shape);
     if (text) { layer.overlay.kind = "text"; layer.overlay.text = "Aa"; }
+    if (shape === "path") layer.base.custom_path = "M 72 72 L 440 72 L 256 440 Z";
     next.layers.push(layer); next.selected = next.layers.length - 1;
     commit(next, text ? "Added text layer" : "Added shape");
   };
@@ -249,25 +440,103 @@ function App() {
     const current = documentRef.current;
     if (current.selected === null) return;
     const index = current.selected;
-    const next = clone(current); const source = next.layers[index];
-    if (!source) return;
-    next.layers.splice(index + 1, 0, { ...clone(source), id: crypto.randomUUID(), name: `${source.name} copy` });
+    const next = clone(current);
+    const source = next.layers[index];
+    if (!source || source.locked) return;
+    if (source.group_id) {
+      const sourceGroup = next.groups.find(item => item.id === source.group_id);
+      if (!sourceGroup || sourceGroup.locked) return;
+      const positions = sourceGroup.layer_ids.map(id => next.layers.findIndex(layer => layer.id === id)).sort((a,b)=>a-b);
+      if (!positions.length) return;
+      const first = positions[0], last = positions[positions.length-1];
+      const idMap = new Map<string,string>();
+      for (const id of sourceGroup.layer_ids) idMap.set(id,crypto.randomUUID());
+      const copies = sourceGroup.layer_ids.map(id => {
+        const original = next.layers.find(layer => layer.id === id);
+        if (!original) return null;
+        return { ...clone(original), id: idMap.get(id)!, name: `${original.name} copy` };
+      }).filter((layer): layer is Layer => layer !== null);
+      const newGroupId = crypto.randomUUID();
+      copies.forEach(layer => { layer.group_id = newGroupId; });
+      const newGroup: Group = {
+        ...clone(sourceGroup), id: newGroupId, name: `${sourceGroup.name} copy`,
+        layer_ids: sourceGroup.layer_ids.map(id => idMap.get(id)!).filter(Boolean),
+      };
+      next.layers.splice(last+1,0,...copies);
+      next.groups.push(newGroup);
+      const selectedOffset = sourceGroup.layer_ids.indexOf(source.id);
+      next.selected = last + 1 + Math.max(0,selectedOffset);
+      commit(next,"Duplicated group");
+      return;
+    }
+    const copy = { ...clone(source), id: crypto.randomUUID(), name: `${source.name} copy`, group_id: null };
+    next.layers.splice(index + 1, 0, copy);
     next.selected = index + 1; commit(next, "Duplicated layer");
   };
   const removeLayer = () => {
     const current = documentRef.current;
     if (current.selected === null || current.layers[current.selected]?.locked) return;
     const index = current.selected;
-    const next = clone(current); next.layers.splice(index, 1);
+    const next = clone(current);
+    const selected = next.layers[index];
+    if (selected?.group_id && next.groups.find(item=>item.id===selected.group_id)?.locked) return;
+    const removed = next.layers.splice(index, 1)[0];
+    if (removed?.group_id) {
+      const group = next.groups.find(item => item.id === removed.group_id);
+      if (group) {
+        group.layer_ids = group.layer_ids.filter(id => id !== removed.id);
+        if (group.layer_ids.length < 2) {
+          for (const id of group.layer_ids) {
+            const member = next.layers.find(item => item.id === id);
+            if (member) member.group_id = null;
+          }
+          next.groups = next.groups.filter(item => item.id !== group.id);
+        }
+      }
+    }
     next.selected = next.layers.length ? Math.min(index, next.layers.length - 1) : null;
     commit(next, "Deleted layer");
   };
+  const toggleLayerLock = () => {
+    const current = documentRef.current;
+    if (current.selected === null) return;
+    const next = clone(current);
+    const layer = next.layers[next.selected!];
+    if (!layer) return;
+    if (layer.group_id && next.groups.find(item=>item.id===layer.group_id)?.locked) return;
+    layer.locked = !layer.locked;
+    commit(next, layer.locked ? "Locked layer" : "Unlocked layer");
+  };
+
   const moveLayer = (direction: -1 | 1) => {
     const current = documentRef.current;
     if (current.selected === null) return;
-    const from = current.selected, to = from + direction;
+    const from = current.selected;
     const next = clone(current);
-    if (to < 0 || to >= next.layers.length) return;
+    const selected = next.layers[from];
+    if (!selected) return;
+    if (selected.group_id) {
+      const group = next.groups.find(item => item.id === selected.group_id);
+      if (!group || group.locked) return;
+      const positions = group.layer_ids.map(id => next.layers.findIndex(layer => layer.id === id)).sort((a,b)=>a-b);
+      if (!positions.length || positions.some((value,index)=>index>0 && value!==positions[index-1]+1)) return;
+      const first = positions[0], last = positions[positions.length-1];
+      const neighbor = direction < 0 ? first - 1 : last + 1;
+      if (neighbor < 0 || neighbor >= next.layers.length || next.layers[neighbor]?.group_id) return;
+      if (direction < 0) {
+        const item = next.layers.splice(neighbor,1)[0];
+        next.layers.splice(last,0,item);
+        next.selected = from - 1;
+      } else {
+        const item = next.layers.splice(neighbor,1)[0];
+        next.layers.splice(first,0,item);
+        next.selected = from + 1;
+      }
+      commit(next, "Reordered group");
+      return;
+    }
+    const to = from + direction;
+    if (to < 0 || to >= next.layers.length || next.layers[to]?.group_id) return;
     [next.layers[from], next.layers[to]] = [next.layers[to], next.layers[from]];
     next.selected = to; commit(next, "Reordered layer");
   };
@@ -276,12 +545,14 @@ function App() {
     const current = documentRef.current;
     if (current.selected === null || !current.layers[current.selected] || event.button !== 0) return;
     const layer = current.layers[current.selected];
-    if (layer.locked) return;
+    const group = layer.group_id ? current.groups.find(item => item.id === layer.group_id) ?? null : null;
+    if (layer.locked || group?.locked) return;
+    const transform = group?.transform ?? layer.effects.transform;
     const mode = (event.target as HTMLElement).closest(".resize-handle") ? "resize" : "move";
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      offsetX: layer.effects.transform.offset_x, offsetY: layer.effects.transform.offset_y,
-      scale: layer.effects.transform.scale, mode, before: clone(current) };
+      offsetX: transform.offset_x, offsetY: transform.offset_y,
+      scale: transform.scale, mode, before: clone(current), groupId: group?.id ?? null };
     event.preventDefault();
   };
   const handleCanvasPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -290,14 +561,18 @@ function App() {
     const next = clone(documentRef.current);
     if (next.selected === null) return;
     const layer = next.layers[next.selected];
+    const transform = drag.groupId
+      ? next.groups.find(item => item.id === drag.groupId)?.transform
+      : layer.effects.transform;
+    if (!transform) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const dx = (event.clientX - drag.startX) / rect.width;
     const dy = (event.clientY - drag.startY) / rect.height;
     if (drag.mode === "move") {
-      layer.effects.transform.offset_x = Math.max(-.5, Math.min(.5, drag.offsetX + dx));
-      layer.effects.transform.offset_y = Math.max(-.5, Math.min(.5, drag.offsetY + dy));
+      transform.offset_x = Math.max(-.5, Math.min(.5, drag.offsetX + dx));
+      transform.offset_y = Math.max(-.5, Math.min(.5, drag.offsetY + dy));
     } else {
-      layer.effects.transform.scale = Math.max(.1, Math.min(2, drag.scale + dx + dy));
+      transform.scale = Math.max(.1, Math.min(2, drag.scale + dx + dy));
     }
     documentRef.current = next; setDocument(next); setPreview(localPreview(next));
   };
@@ -322,6 +597,9 @@ function App() {
 
   const filteredPresets = useMemo(() => presets.filter(p => `${p.name} ${p.category} ${p.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [presets, search]);
   const filteredAssets = useMemo(() => assets.filter(a => `${a.name} ${a.kind}`.toLowerCase().includes(search.toLowerCase())), [assets, search]);
+  const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
+  const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
+  const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
   const reversedLayers = document.layers.map((layer, index) => ({ layer, index })).reverse();
 
   return (
@@ -344,6 +622,7 @@ function App() {
             <button className="tool active" title="Select"><MousePointer2 size={18}/></button>
             <button className="tool" title="Add shape" onClick={() => addLayer("rounded")}><Square size={18}/></button>
             <button className="tool" title="Add text" onClick={() => addLayer("none", true)}><Type size={18}/></button>
+            <button className="tool" title="Vector path" onClick={() => addLayer("path")}><PenTool size={18}/></button>
             <button className="tool" title="Assets" onClick={() => setPanel("assets")}><FileImage size={18}/></button>
           </div>
           <div className="rail-divider"/>
@@ -351,27 +630,35 @@ function App() {
             <button className="tool" title="Layers" onClick={() => setPanel("layers")}><Layers3 size={18}/></button>
             <button className="tool" title="Presets" onClick={() => setPanel("presets")}><WandSparkles size={18}/></button>
             <button className="tool" title="Asset library" onClick={() => setPanel("assets")}><Grid2X2 size={18}/></button>
+            <button className="tool" title="Iconify library" onClick={() => setPanel("iconify")}><CloudDownload size={18}/></button>
           </div>
           <div className="rail-bottom"><button className="tool" title="Preferences"><Settings2 size={18}/></button><button className="tool" title="Help"><CircleHelp size={18}/></button></div>
         </nav>
 
         <aside className="left-panel">
           <div className="panel-heading">
-            <div><div className="eyebrow">WORKSPACE</div><h2>{panel === "layers" ? "Layers" : panel === "presets" ? "Presets" : "Assets"}</h2></div>
+            <div><div className="eyebrow">WORKSPACE</div><h2>{panel === "layers" ? "Layers" : panel === "presets" ? "Presets" : panel === "iconify" ? "Iconify" : "Assets"}</h2></div>
             {panel === "layers" ? <IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/> :
               panel === "assets" ? <IconButton icon={Upload} label="Import asset" onClick={importAsset}/> :
-              <IconButton icon={Save} label="Save current preset" onClick={savePreset}/>}
+              panel === "presets" ? <IconButton icon={Save} label="Save current preset" onClick={savePreset}/> :
+              <IconButton icon={CloudDownload} label="Search Iconify" onClick={searchIconify} disabled={iconifyBusy}/>}
           </div>
-          <div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : "Find a layer…"}/><kbd>⌘ K</kbd></div>
+          <div className="search-box"><Search size={15}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : "Find a layer…"}/><kbd>⌘ K</kbd></div>
           {panel === "layers" && <div className="panel-content layer-list">
             <div className="section-caption">OBJECTS <span>{document.layers.length}</span></div>
             {reversedLayers.map(({layer,index}) => <button key={layer.id} className={`layer-row ${document.selected === index ? "selected" : ""}`} onClick={() => selectLayer(index)}>
               <span className="layer-thumb"><span style={{ background: layer.base.fill.color, borderRadius: layer.base.shape === "circle" ? "50%" : "5px" }}/></span>
-              <span className="layer-label">{layer.name}</span>{layer.locked && <span className="layer-state">L</span>}
-              <span className="layer-eye" onClick={e => { e.stopPropagation(); const next=clone(documentRef.current); next.layers[index].visible=!next.layers[index].visible; commit(next,"Changed visibility"); }}><Eye size={14}/></span>
+              <span className="layer-label">{layer.group_id ? "↳ " : ""}{layer.name}</span>{layer.locked && <span className="layer-state">L</span>}
+              <span className="layer-eye" onClick={e => {
+                e.stopPropagation(); const next=clone(documentRef.current);
+                const currentLayer=next.layers[index];
+                if(currentLayer.group_id){const group=next.groups.find(item=>item.id===currentLayer.group_id);if(group)group.visible=!group.visible;}
+                else currentLayer.visible=!currentLayer.visible;
+                commit(next,"Changed visibility");
+              }}>{(layer.group_id ? document.groups.find(item=>item.id===layer.group_id)?.visible : layer.visible) === false ? <EyeOff size={14}/> : <Eye size={14}/>}</span>
             </button>)}
             {document.layers.length === 0 && <div className="empty-note">Your document is empty.<br/>Add a layer to begin.</div>}
-            <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={Copy} label="Duplicate layer" onClick={duplicateLayer} disabled={!selectedLayer}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label="Delete layer" onClick={removeLayer} disabled={!selectedLayer}/></div>
+            <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={Copy} label="Duplicate layer or group" onClick={duplicateLayer} disabled={!selectedLayer}/><IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/><IconButton icon={Layers2} label="Group with previous layer" onClick={groupWithPrevious} disabled={!selectedLayer || document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked)}/><IconButton icon={Layers3} label="Ungroup" onClick={ungroupSelected} disabled={!selectedGroup}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label="Delete layer" onClick={removeLayer} disabled={!selectedLayer}/></div>
           </div>}
           {panel === "presets" && <div className="panel-content preset-list">
             <div className="section-caption">DESIGN STARTERS <span>{filteredPresets.length}</span></div>
@@ -380,33 +667,55 @@ function App() {
               <span className="preset-copy"><b>{preset.name}</b><small>{preset.category} · {preset.tags.slice(0,2).join(", ")}</small></span><ChevronDown size={13} className="preset-chevron"/>
             </button>)}
             {!filteredPresets.length && <div className="empty-note">{desktop ? "No matching presets found." : "Launch desktop to load the built-in preset library."}</div>}
+            <div className="section-caption asset-section-caption">REUSABLE COMPONENTS <span>{components.length}</span></div>
+            {components.map(component=><div className="component-row" key={component.id}><button className="component-insert" onClick={()=>insertComponent(component)}><Layers2 size={16}/><span><b>{component.name}</b><small>{component.layers.length} layers</small></span></button><IconButton icon={Trash2} label={`Delete ${component.name}`} onClick={()=>void removeComponent(component)}/></div>)}
+            {!components.length && <div className="empty-note">Save a layer or group from the inspector to reuse it here.</div>}
           </div>}
           {panel === "assets" && <div className="panel-content asset-list">
             <div className="section-caption">YOUR LIBRARY <span>{filteredAssets.length}</span></div>
             <button className="import-card" onClick={importAsset}><Upload size={17}/><span><b>Import asset</b><small>SVG, PNG, JPEG, BMP or ICO</small></span><Plus size={15}/></button>
             {filteredAssets.map(asset => <button className="asset-row asset-row-button" key={asset.path} onClick={() => applyAsset(asset)}><FileImage size={17}/><span><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · {Math.ceil(asset.size_bytes/1024)} KB</small></span></button>)}
-            {!filteredAssets.length && <div className="empty-note">Imported assets will appear here.</div>}
+            <div className="section-caption asset-section-caption">BUNDLED SYMBOLS <span>{filteredSymbols.length}</span></div>
+            {filteredSymbols.map(symbol => <button className="asset-row asset-row-button" key={symbol.path} onClick={() => applySymbol(symbol)}><Shapes size={17}/><span><b>{symbol.name}</b><small>SVG · {symbol.category}</small></span></button>)}
+            <div className="section-caption asset-section-caption">GLYPH CATALOG <span>{filteredGlyphs.length}</span></div>
+            <div className="glyph-grid">{filteredGlyphs.slice(0,120).map(glyph=><button key={glyph.character} title={glyph.name} onClick={()=>applyGlyph(glyph)}>{glyph.character}</button>)}</div>
+            {!filteredAssets.length && !filteredSymbols.length && !filteredGlyphs.length && <div className="empty-note">Imported assets and bundled catalogs will appear here.</div>}
+            <div className="section-caption asset-section-caption">ICONIFY ATTRIBUTION RECORDS <span>{iconifyAttributions.length}</span></div>
+            {iconifyAttributions.slice(-8).reverse().map(record=><div className="attribution-row" key={record.icon_id}><b>{record.icon_id}</b><small>{record.author_name} · {record.license_spdx}</small></div>)}
           </div>}
-          <div className="panel-footer"><span className="status-dot"/><span>{desktop ? "Local workspace" : "Browser preview"}</span><span className="panel-footer-right">{recent.length} recent</span></div>
+          {panel === "iconify" && <div className="panel-content iconify-list">
+            <div className="section-caption">OPEN SOURCE ICON COLLECTIONS <span>{iconifyResults.length}</span></div>
+            <div className="iconify-search"><input value={iconifyQuery} onChange={e=>setIconifyQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void searchIconify();}} placeholder="Search icons, e.g. home, camera…"/><button className="primary-button" onClick={searchIconify} disabled={iconifyBusy}>{iconifyBusy?"Searching…":"Search"}</button></div>
+            <div className="field-help">Searches the Iconify public API. Imported SVGs are stored locally and their collection license/author metadata is recorded.</div>
+            {iconifyResults.map(item=><div className="iconify-result" key={item.id}><div className="iconify-result-copy"><b>{item.name}</b><small>{item.collection_name} · {item.author_name}</small><small>{item.license_spdx} · {item.license_title}</small></div><button className="quiet-button" onClick={()=>void importIconify(item)} disabled={iconifyBusy}>Import</button></div>)}
+            {!iconifyResults.length && <div className="empty-note">Search across the Iconify collection catalog.</div>}
+          </div>}
+          <div className="panel-footer"><span className="status-dot"/><span>{desktop ? "Local workspace" : "Browser preview"}</span><span className="panel-footer-right">{document.artboards.length + 1} artboards</span></div>
         </aside>
 
         <main className="canvas-workspace">
           <div className="canvas-toolbar">
-            <div className="canvas-breadcrumb"><span>Icon Studio</span><span>/</span><b>{document.document.name}</b></div>
-            <div className="canvas-tools"><span className="canvas-dimensions">{document.document.canvas_size} × {document.document.canvas_size}</span><span className="toolbar-divider"/><button className="zoom-control" onClick={() => setZoom(v => Math.max(.25, Number((v-.1).toFixed(2))))}>−</button><span>{Math.round(zoom*100)}%</span><button className="zoom-control" onClick={() => setZoom(v => Math.min(2.5, Number((v+.1).toFixed(2))))}>+</button></div>
+            <div className="canvas-breadcrumb"><span>{document.document.name}</span><span>/</span><b>{document.active_artboard_name}</b></div>
+            <div className="canvas-tools"><span className="canvas-dimensions">{document.document.canvas_size} × {document.document.canvas_size}</span><select className="platform-preview-select" value={platformPreview} onChange={e=>setPlatformPreview(e.target.value as typeof platformPreview)}><option value="neutral">Preview</option><option value="ios">iOS mask</option><option value="android">Android mask</option><option value="windows">Windows tile</option></select><span className="toolbar-divider"/><button className="zoom-control" onClick={() => setZoom(v => Math.max(.25, Number((v-.1).toFixed(2))))}>−</button><span>{Math.round(zoom*100)}%</span><button className="zoom-control" onClick={() => setZoom(v => Math.min(2.5, Number((v+.1).toFixed(2))))}>+</button></div>
+          </div>
+          <div className="artboard-tabs">
+            {document.artboards.map(board=><button key={board.id} className={`artboard-tab ${board.id===document.active_artboard_id?"active":""}`} onClick={()=>switchArtboard(board.id)}>{board.name}</button>)}
+            <button className="artboard-tab active" onClick={renameArtboard} title="Click to rename">{document.active_artboard_name}</button>
+            <IconButton icon={Plus} label="Add artboard" onClick={addArtboard} disabled={document.artboards.length>=24}/>
+            <IconButton icon={Trash2} label="Delete active artboard" onClick={deleteArtboard} disabled={!document.artboards.length}/>
           </div>
           <div className={`canvas-stage ${showGrid ? "with-grid" : ""}`}>
-            <div className="canvas-ruler ruler-top"><span>0</span><span>128</span><span>256</span><span>384</span><span>512</span></div>
-            <div className="canvas-ruler ruler-left"><span>0</span><span>128</span><span>256</span><span>384</span><span>512</span></div>
+            <div className="canvas-ruler ruler-top"><span>0</span><span>{Math.round(document.document.canvas_size*.25)}</span><span>{Math.round(document.document.canvas_size*.5)}</span><span>{Math.round(document.document.canvas_size*.75)}</span><span>{document.document.canvas_size}</span></div>
+            <div className="canvas-ruler ruler-left"><span>0</span><span>{Math.round(document.document.canvas_size*.25)}</span><span>{Math.round(document.document.canvas_size*.5)}</span><span>{Math.round(document.document.canvas_size*.75)}</span><span>{document.document.canvas_size}</span></div>
             <div className="artboard-wrap" style={{ transform: `scale(${zoom})` }}>
-              <div className="artboard" style={{ width: 420, height: 420 }}
+              <div className="artboard" style={{ width: 420, height: 420, borderRadius: platformPreview === "ios" ? "22%" : platformPreview === "android" ? "50%" : platformPreview === "windows" ? "3%" : "0" }}
                 onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove}
                 onPointerUp={finishCanvasPointer} onPointerCancel={finishCanvasPointer}>
                 {preview ? <div className="artboard-svg" dangerouslySetInnerHTML={{ __html: preview }}/> : <div className="loading-canvas"><Activity size={20}/> Rendering…</div>}
                 {showGrid && <div className="pixel-grid"/>}
                 {selectedLayer && <div className="selection-outline"><i/><i/><i/><i className="resize-handle"/></div>}
               </div>
-              <div className="artboard-label">{document.document.name} <span>{document.document.canvas_size}px</span></div>
+              <div className="artboard-label">{document.active_artboard_name} <span>{document.document.canvas_size}px</span></div>
             </div>
             <div className="canvas-hint"><MousePointer2 size={13}/> Drag to move · drag the corner handle to scale</div>
           </div>
@@ -425,14 +734,30 @@ function App() {
               <section className="inspector-section">
                 <div className="inspector-section-title">Appearance <ChevronDown size={14}/></div>
                 <label className="field-label">Layer name<input value={selectedLayer.name} onChange={e => changeLayer(l => l.name=e.target.value,"Renamed layer")}/></label>
-                <label className="field-label">Shape<select value={selectedLayer.base.shape} onChange={e => changeLayer(l => l.base.shape=e.target.value as Shape,"Changed shape")}>{SHAPES.map(s=><option key={s} value={s}>{s[0].toUpperCase()+s.slice(1)}</option>)}</select></label>
-                <label className="field-label color-field">Fill <span className="color-control"><input type="color" value={selectedLayer.base.fill.color.slice(0,7)} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/><input value={selectedLayer.base.fill.color} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/></span></label>
+                <label className="field-label">Shape<select value={selectedLayer.base.shape} onChange={e => changeLayer(l => {l.base.shape=e.target.value as Shape;if(l.base.shape==="path"&&!l.base.custom_path)l.base.custom_path="M 72 72 L 440 72 L 256 440 Z";},"Changed shape")}>{SHAPES.map(s=><option key={s} value={s}>{s[0].toUpperCase()+s.slice(1)}</option>)}</select></label>
+                {selectedLayer.base.shape === "path" && <label className="field-label path-field">SVG path data<textarea rows={4} value={selectedLayer.base.custom_path} onChange={e=>changeLayer(l=>l.base.custom_path=e.target.value,"Edited vector path")} placeholder="M 72 72 L 440 72 L 256 440 Z"/></label>}
+                <label className="field-label color-field">Solid fill <span className="color-control"><input type="color" value={selectedLayer.base.fill.color.slice(0,7)} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/><input value={selectedLayer.base.fill.color} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/></span></label>
+                <label className="field-label">Fill type<select value={selectedLayer.base.fill.gradient?.kind ?? "solid"} onChange={e=>setGradientKind(e.target.value as "solid"|"linear"|"radial")}><option value="solid">Solid</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option></select></label>
+                {selectedLayer.base.fill.gradient && <>
+                  {selectedLayer.base.fill.gradient.kind==="linear" && <label className="field-label">Gradient angle <span className="field-value">{Math.round(selectedLayer.base.fill.gradient.angle)}°</span><input type="range" min="0" max="360" value={selectedLayer.base.fill.gradient.angle} onChange={e=>changeLayer(l=>{if(l.base.fill.gradient)l.base.fill.gradient.angle=Number(e.target.value);},"Changed gradient angle")}/></label>}
+                  {selectedLayer.base.fill.gradient.kind==="radial" && <>
+                    <label className="field-label">Center X <span className="field-value">{Math.round(selectedLayer.base.fill.gradient.center_x*100)}%</span><input type="range" min="0" max="100" value={selectedLayer.base.fill.gradient.center_x*100} onChange={e=>changeLayer(l=>{if(l.base.fill.gradient)l.base.fill.gradient.center_x=Number(e.target.value)/100;},"Moved radial center")}/></label>
+                    <label className="field-label">Center Y <span className="field-value">{Math.round(selectedLayer.base.fill.gradient.center_y*100)}%</span><input type="range" min="0" max="100" value={selectedLayer.base.fill.gradient.center_y*100} onChange={e=>changeLayer(l=>{if(l.base.fill.gradient)l.base.fill.gradient.center_y=Number(e.target.value)/100;},"Moved radial center")}/></label>
+                    <label className="field-label">Radius <span className="field-value">{Math.round(selectedLayer.base.fill.gradient.radius*100)}%</span><input type="range" min="1" max="100" value={selectedLayer.base.fill.gradient.radius*100} onChange={e=>changeLayer(l=>{if(l.base.fill.gradient)l.base.fill.gradient.radius=Number(e.target.value)/100;},"Changed radial radius")}/></label>
+                  </>}
+                  <div className="section-caption gradient-caption">GRADIENT STOPS <span>{selectedLayer.base.fill.gradient.stops.length}/16</span></div>
+                  {selectedLayer.base.fill.gradient.stops.map((stop,index)=><div className="gradient-stop-row" key={index}><input type="color" value={stop.color.slice(0,7)} onChange={e=>updateGradientStop(index,s=>s.color=e.target.value)}/><input type="range" min="0" max="100" value={stop.position*100} onChange={e=>updateGradientStop(index,s=>s.position=Number(e.target.value)/100)}/><span className="field-value">{Math.round(stop.position*100)}%</span><IconButton icon={Trash2} label="Remove gradient stop" onClick={()=>removeGradientStop(index)} disabled={selectedLayer.base.fill.gradient!.stops.length<=2}/></div>)}
+                  <button className="quiet-button add-stop-button" onClick={addGradientStop} disabled={selectedLayer.base.fill.gradient.stops.length>=16}><Plus size={13}/> Add stop</button>
+                </>}
                 <label className="field-label">Opacity <span className="field-value">{Math.round(selectedLayer.opacity*100)}%</span><input type="range" min="0" max="100" value={selectedLayer.opacity*100} onChange={e => changeLayer(l => l.opacity=Number(e.target.value)/100,"Changed opacity")}/></label>
               </section>
               <section className="inspector-section">
                 <div className="inspector-section-title">Stroke <ChevronDown size={14}/></div>
                 <label className="field-label">Color <span className="color-control"><input type="color" value={selectedLayer.base.border.color.slice(0,7)} onChange={e => changeLayer(l => l.base.border.color=e.target.value,"Changed stroke")}/><input value={selectedLayer.base.border.color} onChange={e => changeLayer(l => l.base.border.color=e.target.value,"Changed stroke")}/></span></label>
                 <label className="field-label">Width <span className="field-value">{(selectedLayer.base.border.width*100).toFixed(1)}%</span><input type="range" min="0" max="25" step=".5" value={selectedLayer.base.border.width*100} onChange={e => changeLayer(l => l.base.border.width=Number(e.target.value)/100,"Changed stroke width")}/></label>
+                <label className="field-label">Line cap<select value={selectedLayer.base.border.line_cap} onChange={e=>changeLayer(l=>l.base.border.line_cap=e.target.value as Layer["base"]["border"]["line_cap"],"Changed line cap")}><option value="butt">Butt</option><option value="round">Round</option><option value="square">Square</option></select></label>
+                <label className="field-label">Line join<select value={selectedLayer.base.border.line_join} onChange={e=>changeLayer(l=>l.base.border.line_join=e.target.value as Layer["base"]["border"]["line_join"],"Changed line join")}><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option></select></label>
+                <label className="field-label">Dash pattern<input value={selectedLayer.base.border.dash_array} onChange={e=>changeLayer(l=>l.base.border.dash_array=e.target.value,"Changed dash pattern")} placeholder="e.g. 8 4"/></label>
               </section>
               <section className="inspector-section">
                 <div className="inspector-section-title">Geometry <ChevronDown size={14}/></div>
@@ -443,10 +768,29 @@ function App() {
               <section className="inspector-section">
                 <div className="inspector-section-title">Overlay <ChevronDown size={14}/></div>
                 <label className="field-label">Content type<select value={selectedLayer.overlay.kind} onChange={e => changeLayer(l => l.overlay.kind=e.target.value as Layer["overlay"]["kind"],"Changed overlay")}>{["none","text","glyph","symbol","file"].map(k=><option key={k} value={k}>{k[0].toUpperCase()+k.slice(1)}</option>)}</select></label>
-                {selectedLayer.overlay.kind === "text" && <label className="field-label">Text (legacy max 3)<input maxLength={3} value={selectedLayer.overlay.text} onChange={e => changeLayer(l => l.overlay.text=e.target.value,"Edited text")}/></label>}
+                {selectedLayer.overlay.kind === "text" && <>
+                  <label className="field-label">Text<input maxLength={128} value={selectedLayer.overlay.text} onChange={e => changeLayer(l => l.overlay.text=e.target.value,"Edited text")}/></label>
+                  <label className="field-label">Font family<input value={selectedLayer.overlay.font_family} onChange={e=>changeLayer(l=>l.overlay.font_family=e.target.value,"Changed font")}/></label>
+                  <label className="field-label">Font size <span className="field-value">{Math.round(selectedLayer.overlay.font_size)} px</span><input type="range" min="8" max="512" value={selectedLayer.overlay.font_size} onChange={e=>changeLayer(l=>l.overlay.font_size=Number(e.target.value),"Changed font size")}/></label>
+                  <label className="field-label">Font weight <span className="field-value">{selectedLayer.overlay.font_weight}</span><input type="range" min="100" max="900" step="100" value={selectedLayer.overlay.font_weight} onChange={e=>changeLayer(l=>l.overlay.font_weight=Number(e.target.value),"Changed font weight")}/></label>
+                  <label className="field-label">Alignment<select value={selectedLayer.overlay.alignment} onChange={e=>changeLayer(l=>l.overlay.alignment=e.target.value as Layer["overlay"]["alignment"],"Changed text alignment")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+                  <label className="field-label">Letter spacing <span className="field-value">{selectedLayer.overlay.letter_spacing.toFixed(1)} px</span><input type="range" min="-40" max="100" value={selectedLayer.overlay.letter_spacing} onChange={e=>changeLayer(l=>l.overlay.letter_spacing=Number(e.target.value),"Changed letter spacing")}/></label>
+                  <label className="switch-row"><span>Italic</span><input type="checkbox" checked={selectedLayer.overlay.italic} onChange={e=>changeLayer(l=>l.overlay.italic=e.target.checked,"Toggled italic")}/></label>
+                  <label className="switch-row"><span>Bold</span><input type="checkbox" checked={selectedLayer.overlay.bold} onChange={e=>changeLayer(l=>l.overlay.bold=e.target.checked,"Toggled bold")}/></label>
+                </>}
                 {selectedLayer.overlay.kind === "glyph" && <label className="field-label">Glyph<input maxLength={2} value={selectedLayer.overlay.glyph} onChange={e => changeLayer(l => l.overlay.glyph=e.target.value,"Changed glyph")}/></label>}
                 {selectedLayer.overlay.kind === "symbol" && <label className="field-label">Symbol<select value={selectedLayer.overlay.symbol} onChange={e => changeLayer(l => l.overlay.symbol=e.target.value,"Changed symbol")}>{["sparkle","check","plus","minus","cross","dot"].map(k=><option key={k}>{k}</option>)}</select></label>}
               </section>
+              {selectedGroup && <section className="inspector-section">
+                <div className="inspector-section-title">Group <ChevronDown size={14}/></div>
+                <label className="field-label">Group name<input value={selectedGroup.name} onChange={e=>{const next=clone(documentRef.current);const group=next.groups.find(item=>item.id===selectedGroup.id);if(group)group.name=e.target.value;commit(next,"Renamed group");}}/></label>
+                <label className="field-label">Group opacity <span className="field-value">{Math.round(selectedGroup.opacity*100)}%</span><input type="range" min="0" max="100" value={selectedGroup.opacity*100} onChange={e=>{const next=clone(documentRef.current);const group=next.groups.find(item=>item.id===selectedGroup.id);if(group)group.opacity=Number(e.target.value)/100;commit(next,"Changed group opacity");}}/></label>
+                <label className="field-label">Group rotation <span className="field-value">{Math.round(selectedGroup.transform.rotation)}°</span><input type="range" min="-180" max="180" value={selectedGroup.transform.rotation} onChange={e=>{const next=clone(documentRef.current);const group=next.groups.find(item=>item.id===selectedGroup.id);if(group)group.transform.rotation=Number(e.target.value);commit(next,"Rotated group");}}/></label>
+                <label className="field-label">Group scale <span className="field-value">{Math.round(selectedGroup.transform.scale*100)}%</span><input type="range" min="10" max="200" value={selectedGroup.transform.scale*100} onChange={e=>{const next=clone(documentRef.current);const group=next.groups.find(item=>item.id===selectedGroup.id);if(group)group.transform.scale=Number(e.target.value)/100;commit(next,"Scaled group");}}/></label>
+                <label className="switch-row"><span>Group visible</span><input type="checkbox" checked={selectedGroup.visible} onChange={e=>{const next=clone(documentRef.current);const group=next.groups.find(item=>item.id===selectedGroup.id);if(group)group.visible=e.target.checked;commit(next,"Changed group visibility");}}/></label>
+                <label className="switch-row"><span>Group locked</span><input type="checkbox" checked={selectedGroup.locked} onChange={e=>{const next=clone(documentRef.current);const group=next.groups.find(item=>item.id===selectedGroup.id);if(group)group.locked=e.target.checked;commit(next,"Changed group lock");}}/></label>
+                <div className="component-actions"><button className="quiet-button" onClick={ungroupSelected}><Layers3 size={13}/> Ungroup layers</button><button className="quiet-button" onClick={()=>void saveReusableComponent()}><Save size={13}/> Save component</button></div>
+              </section>}
               <section className="inspector-section">
                 <div className="inspector-section-title">Effects <ChevronDown size={14}/></div>
                 <label className="switch-row"><span>Drop shadow</span><input type="checkbox" checked={selectedLayer.effects.shadow.enabled} onChange={e => changeLayer(l => l.effects.shadow.enabled=e.target.checked,"Toggled shadow")}/></label>

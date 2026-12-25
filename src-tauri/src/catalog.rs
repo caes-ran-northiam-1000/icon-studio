@@ -36,7 +36,11 @@ pub fn list_glyphs(app:AppHandle)->Result<Vec<GlyphEntry>,String>{
 
 #[tauri::command]
 pub fn list_symbols(app:AppHandle)->Result<Vec<SymbolEntry>,String>{
-    let root=app.path().resource_dir().map_err(|e|e.to_string())?.join("data/symbols");
+    let resource_root=app.path().resource_dir().map_err(|e|e.to_string())?;
+    let mut root=resource_root.join("data/symbols");
+    if !root.is_dir(){
+        root=std::env::current_dir().map_err(|e|e.to_string())?.join("data/symbols");
+    }
     if !root.is_dir(){return Ok(Vec::new());}
     let mut result=Vec::new();
     for entry in WalkDir::new(&root).max_depth(6).into_iter().filter_map(Result::ok){

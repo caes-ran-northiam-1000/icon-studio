@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { starterDocument } from "../contracts";
+import { createLayer, starterDocument } from "../contracts";
 import { localPreview } from "./preview";
 
 describe("localPreview", () => {
-  it("renders an SVG preview for the starter document", () => {
-    const svg = localPreview(starterDocument());
+  it("renders an SVG preview for the v2 starter document", () => {
+    const document = starterDocument();
+    const svg = localPreview(document);
+    expect(document.version).toBe(2);
     expect(svg).toContain("<svg");
     expect(svg).toContain("linearGradient");
   });
@@ -14,5 +16,49 @@ describe("localPreview", () => {
     document.layers[0].visible = false;
     const svg = localPreview(document);
     expect(svg).not.toContain("<polygon");
+    expect(svg).not.toContain("<rect");
+  });
+
+  it("renders an editable custom path without rewriting its path data", () => {
+    const document = starterDocument();
+    document.layers[0].base.shape = "path";
+    document.layers[0].base.custom_path = "M 20 20 L 480 20 L 256 480 Z";
+    expect(localPreview(document)).toContain("M 20 20 L 480 20 L 256 480 Z");
+  });
+
+  it("supports radial gradients", () => {
+    const document = starterDocument();
+    document.layers[0].base.fill.gradient = {
+      kind: "radial", angle: 0, center_x: 0.4, center_y: 0.35, radius: 0.7,
+      stops: [{ position: 0, color: "#FFFFFF" }, { position: 1, color: "#233B80" }],
+    };
+    expect(localPreview(document)).toContain("<radialGradient");
+  });
+
+  it("escapes text overlay content", () => {
+    const document = starterDocument();
+    document.layers[0].base.shape = "none";
+    document.layers[0].overlay.kind = "text";
+    document.layers[0].overlay.text = "<script>alert(1)</script>";
+    const svg = localPreview(document);
+    expect(svg).toContain("&lt;script&gt;");
+    expect(svg).not.toContain("<script>");
+  });
+
+  it("renders grouped layers under a single group transform", () => {
+    const document = starterDocument();
+    const second = createLayer("Foreground", "circle");
+    const groupId = "test-group";
+    document.layers[0].group_id = groupId;
+    second.group_id = groupId;
+    document.layers.push(second);
+    document.groups.push({
+      id: groupId, name: "Pair", visible: true, locked: false, opacity: 0.4,
+      transform: { rotation: 0, scale: 1.2, offset_x: 0.1, offset_y: 0 },
+      layer_ids: document.layers.map(layer => layer.id),
+    });
+    const svg = localPreview(document);
+    expect(svg).toContain('opacity="0.4"');
+    expect(svg).toContain("scale(1.2)");
   });
 });

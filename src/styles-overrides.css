@@ -9,3 +9,47 @@
 .batch-export-message svg{flex:0 0 auto;color:var(--green)}
 .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:1100px){.batch-export-widget{right:270px}}
+
+/* Advanced editing controls */
+.artboard-tabs{height:38px;flex:0 0 38px;display:flex;align-items:center;gap:5px;padding:0 14px;background:#20242b;border-bottom:1px solid var(--line);overflow:auto}
+.artboard-tab{height:26px;padding:0 10px;border:1px solid transparent;border-radius:6px;background:transparent;color:#929aa8;font-size:10px;white-space:nowrap;cursor:pointer}
+.artboard-tab:hover{background:#303642;color:#e4e8f0}
+.artboard-tab.active{background:#30394d;border-color:#4b5875;color:#dce4ff}
+.platform-preview-select{height:25px;max-width:115px;padding:0 7px;border:1px solid var(--line-strong);border-radius:5px;background:#252a33;color:#aeb8d1;font-size:9px}
+.glyph-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:7px}
+.glyph-grid button{height:29px;display:grid;place-items:center;background:#292e37;border:1px solid var(--line);border-radius:5px;color:#d9dce5;font-size:16px;cursor:pointer}
+.glyph-grid button:hover{background:#3a4353;border-color:#788be2}
+.gradient-caption{margin:12px 0 5px}
+.gradient-stop-row{display:grid;grid-template-columns:26px minmax(35px,1fr) 32px 26px;align-items:center;gap:6px;margin:6px 0}
+.gradient-stop-row input[type=color]{width:26px;height:24px;padding:2px;border:1px solid #454b56;border-radius:5px;background:#252a33}
+.gradient-stop-row input[type=range]{width:100%;accent-color:#a9b9ff}
+.add-stop-button{height:25px;margin:3px 0 0;padding:0 7px}
+.path-field textarea{width:100%;min-height:72px;resize:vertical;padding:8px;color:#dce0e8;background:#1a1d23;border:1px solid #383e49;border-radius:6px;font:10px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.field-help{margin:5px 0 10px;color:#858e9b;font-size:9px;line-height:1.55}
+.component-row{display:flex;align-items:center;gap:5px;padding:5px;border-bottom:1px solid var(--line)}
+.component-insert{display:flex;align-items:center;flex:1;gap:9px;padding:5px;background:transparent;border:0;border-radius:6px;color:#aebbd5;text-align:left;cursor:pointer}
+.component-insert:hover{background:#303642}
+.component-insert span{display:flex;flex-direction:column;gap:3px}
+.component-insert b{font-size:10px;color:#d9dce4;font-weight:600}
+.component-insert small{font-size:9px;color:#89919e}
+.component-actions{display:flex;gap:8px;flex-wrap:wrap}
+.attribution-row{display:flex;flex-direction:column;gap:3px;padding:7px;border-bottom:1px solid var(--line)}
+.attribution-row b{font-size:9px;color:#d2d9e7}
+.attribution-row small{font-size:8px;color:#858e9b}
+.iconify-search{display:flex;gap:6px;margin-bottom:9px}
+.iconify-search input{height:30px;flex:1;min-width:0;padding:0 8px;background:#1a1d23;border:1px solid #383e49;border-radius:6px;color:#e1e5ed;font-size:10px}
+.iconify-search .primary-button{height:30px;padding:0 9px;font-size:9px}
+.iconify-result{display:flex;align-items:center;gap:8px;padding:8px 5px;border-bottom:1px solid var(--line)}
+.iconify-result-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.iconify-result-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#e0e4ed}
+.iconify-result-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;color:#8993a2}
+.iconify-result .quiet-button{height:25px;padding:0 8px;font-size:9px}
+.batch-export-widget{right:302px;max-width:calc(100vw - 360px);flex-wrap:wrap;justify-content:flex-end}
+.batch-export-select{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:1px solid #394252;border-radius:6px;background:#242a35;color:#8894a8;font-size:9px;pointer-events:auto}
+.batch-export-select select{max-width:155px;border:0;outline:0;background:transparent;color:#d2d9e8;font-size:9px}
+.batch-export-select option{background:#242a35;color:#e8e9ed}
+@media(max-width:1100px){.batch-export-widget{right:270px}.batch-export-select select{max-width:110px}}
+
+.batch-export-select input[type=checkbox]{accent-color:#a9b9ff;width:12px;height:12px;margin:0}
+.artboard-export-select{padding:0 7px}
+.artboard-export-select span{white-space:nowrap}

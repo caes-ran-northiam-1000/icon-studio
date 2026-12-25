@@ -2,27 +2,53 @@ import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Archive, CheckCircle2, LoaderCircle } from "lucide-react";
 import { api, isDesktop } from "../../lib/bridge";
+import { EXPORT_PROFILES, getExportProfile } from "./profiles";
 
 export default function BatchExportWidget() {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+  const [profileId,setProfileId]=useState("complete");
+  const [conflict,setConflict]=useState<"rename"|"overwrite"|"skip">("rename");
+  const [includeAllArtboards,setIncludeAllArtboards]=useState(true);
+
   const run=async()=>{
     if(!isDesktop()){setMessage("Desktop app required");return;}
     try{
       const directory=await open({directory:true,multiple:false,title:"Choose bundle destination"});
       if(typeof directory!=="string")return;
-      setBusy(true);setMessage("Preparing platform exports…");
+      setBusy(true);
+      const profile=getExportProfile(profileId);
+      setMessage(`Preparing ${profile.name.toLowerCase()}…`);
       const document=await api.getDocument();
       const result=await api.exportBatch(document,directory,document.document.name,
-        ["svg","png","ico","icns"],[16,32,48,64,128,256,512,1024],"rename");
-      const parts=["Created "+result.written.length+" files"];
-      if(result.skipped.length)parts.push("skipped "+result.skipped.length);
-      if(result.failed.length)parts.push(result.failed.length+" failed");
+        profile.formats,profile.sizes,conflict,includeAllArtboards);
+      const parts=[`Created ${result.written.length} files`];
+      if(result.skipped.length)parts.push(`skipped ${result.skipped.length}`);
+      if(result.failed.length)parts.push(`${result.failed.length} failed`);
       setMessage(parts.join(", "));
     }catch(error){setMessage(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   };
+
   return <div className="batch-export-widget">
+    <label className="batch-export-select">
+      <span>Profile</span>
+      <select value={profileId} onChange={event=>setProfileId(event.target.value)} disabled={busy}>
+        {EXPORT_PROFILES.map(profile=><option key={profile.id} value={profile.id}>{profile.name}</option>)}
+      </select>
+    </label>
+    <label className="batch-export-select artboard-export-select">
+      <input type="checkbox" checked={includeAllArtboards} onChange={event=>setIncludeAllArtboards(event.target.checked)} disabled={busy}/>
+      <span>All artboards</span>
+    </label>
+    <label className="batch-export-select conflict-select">
+      <span>Existing files</span>
+      <select value={conflict} onChange={event=>setConflict(event.target.value as typeof conflict)} disabled={busy}>
+        <option value="rename">Keep both · rename</option>
+        <option value="skip">Skip existing</option>
+        <option value="overwrite">Overwrite</option>
+      </select>
+    </label>
     <button className="batch-export-trigger" onClick={run} disabled={busy}>
       {busy?<LoaderCircle size={14} className="spin"/>:<Archive size={14}/>}
       <span>Export bundle</span>

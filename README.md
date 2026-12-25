@@ -70,9 +70,13 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 - Multi-format and multi-size export bundle command.
 - Cross-platform GitHub Actions verification workflow.
 
-## Deliberate next steps
+## Advanced editor foundations
 
-This branch is the migration foundation, not a claim that all advanced design features are already complete. The next releases should expand arbitrary Bézier paths, nested groups, masks, multiple artboards, complete typography and font embedding, richer fills/strokes/effects, platform-specific icon templates and full export profiles. See [the migration plan](docs/TAURI_MIGRATION.md).
+The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, and includes platform mask previews and selectable export profiles.
+
+Iconify search/import is wired to its public API. Imported SVG files are stored locally, while collection author and license metadata are retained in an attribution ledger. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
+
+Still outstanding before a professional release: interactive Bézier node editing, robust font discovery/shaping/embedding, group-aware snapping and selection bounds, radial-gradient editor handles, layer masks/clipping, richer blend modes, exhaustive v1 preset visual comparison, and signed platform installers. See [the migration plan](docs/TAURI_MIGRATION.md).
 
 ## License
 

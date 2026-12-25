@@ -26,5 +26,6 @@ thiserror = "2"
 tiny-skia = "0.11"
 uuid = { version = "1", features = ["v4", "serde"] }
 walkdir = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 
 [dev-dependencies]

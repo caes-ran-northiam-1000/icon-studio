@@ -32,6 +32,8 @@ The bridge exposes only named application operations. The webview does not recei
 
 ## Phase 2 — Rust domain and graphics foundation
 
+The model has moved to a version 2 document structure while continuing to read version 1 JSON. Version 2 adds artboard snapshots, reusable group records, custom path data, linear/radial gradient metadata, stroke styles and expanded typography. Loading a v1 document supplies v2 defaults and the save writer emits the upgraded version 2 document.
+
 Implemented:
 
 - Serde-backed Rust document model compatible with the v1 JSON field layout.
@@ -43,7 +45,7 @@ Implemented:
 - resvg/tiny-skia PNG rasterization.
 - ICO and ICNS container writers.
 
-Still requiring dedicated engineering in later work: a full path/node geometry engine, robust font discovery and shaping/embedding, color-managed raster pipelines, conic/radial gradients, composable effect stacks and pixel-perfect parity snapshots over the entire legacy preset corpus.
+Still requiring dedicated engineering in later work: interactive path-node editing, robust font discovery and shaping/embedding, color-managed raster pipelines, conic gradients, composable effect stacks and pixel-perfect parity snapshots over the entire legacy preset corpus. Basic SVG custom paths and radial gradients are now supported.
 
 ## Phase 3 — Existing-feature migration
 
@@ -58,7 +60,7 @@ Implemented foundations:
 - Rust single export and background multi-format/multi-size export.
 - PNG, SVG, ICO and ICNS format support.
 
-Parity work still worth extending: Iconify network import and license metadata, glyph catalog browsing, packaged project assets, batch export from multiple source projects, missing-asset repair UI and automated validation of every preset pack and imported asset.
+Parity work still worth extending: project-package asset embedding, batch export from multiple source projects, missing-asset repair UI and automated validation of every preset pack and imported asset. Iconify search/import and attribution capture, plus glyph and bundled-symbol browsing, are now wired into the desktop interface.
 
 ## Phase 4 — Frontend redesign foundation
 
@@ -73,7 +75,7 @@ Implemented:
 - Project actions, export-target selection and export-bundle entry point.
 - Keyboard shortcuts for save, undo, redo and delete.
 
-The canvas is an initial editor foundation; it is not yet a complete Illustrator/Figma-class vector editor. Direct selection/node editing, pen curves, marquee and hit-testing, snapping/guides, selection transforms for groups, artboard management, masks and a full text editor remain explicit future deliverables.
+The canvas remains an evolving vector editor, not a complete Illustrator/Figma-class editor. Group transforms, group ordering, multiple artboards, custom path entry, richer typography, gradient and stroke controls, platform mask previews, reusable components and platform export profiles are now available. Interactive Bézier node handles, marquee/hit-testing, snapping/guides, masks/clipping and font embedding remain future deliverables.
 
 ## Release gates
 
