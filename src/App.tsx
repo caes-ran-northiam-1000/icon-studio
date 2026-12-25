@@ -299,8 +299,11 @@ function App() {
   };
   const deleteAsset = async (asset: AssetEntry) => {
     const current = documentRef.current;
-    const used = [current.layers,...current.artboards.map(board=>board.layers)]
+    const usedInDocuments = [current.layers,...current.artboards.map(board=>board.layers)]
       .some(layers=>layers.some(layer=>layer.overlay.kind==="file" && layer.overlay.file_path===asset.path));
+    const usedInComponents = components.some(component=>component.layers.some(layer=>layer.overlay.kind==="file" && layer.overlay.file_path===asset.path));
+    const usedInPresets = presets.some(preset=>preset.layers.some(layer=>layer.overlay?.kind==="file" && layer.overlay.file_path===asset.path));
+    const used = usedInDocuments || usedInComponents || usedInPresets;
     const warning = used
       ? `“${asset.name}” is used by at least one artboard. Deleting it will leave a missing asset reference. Continue?`
       : `Delete “${asset.name}” from your local asset library?`;
