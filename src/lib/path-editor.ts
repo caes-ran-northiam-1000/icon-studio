@@ -1,7 +1,7 @@
 export interface PathNode { x: number; y: number }
 export interface EditablePolygonPath { points: PathNode[]; closed: boolean }
 
-const TOKEN_PATTERN = /[MLZ]|[+-]?(?:\\d*\\.?)\\d+(?:[eE][+-]?\\d+)?/g;
+const TOKEN_PATTERN = /[MLZ]|[+-]?(?:\d*\.?)\d+(?:[eE][+-]?\d+)?/g;
 
 export function parsePolygonPath(source: string): EditablePolygonPath | null {
   if (!source || source.length > 8192) return null;
