@@ -108,7 +108,15 @@ fn shape_path(shape: &str, custom_path: &str, x: f32, y: f32, w: f32, h: f32) ->
         _ => {
             let radius = w.min(h) * 0.22;
             format!("M{},{} H{} Q{},{} {},{} V{} Q{},{} {},{} H{} Q{},{} {},{} V{} Q{},{} {},{} Z",
-                x+radius,y,x+w-radius,x+w,y,x+w,y+radius,y+h-radius,x+w,y+h,x+w-radius,y+h,x+radius,x,y+h,x,y+h-radius,y+radius)
+                x+radius,y,
+                x+w-radius,
+                x+w,y,x+w,y+radius,
+                y+h-radius,
+                x+w,y+h,x+w-radius,y+h,
+                x+radius,
+                x,y+h,x,y+h-radius,
+                y+radius,
+                x,y,x+radius,y)
         }
     }
 }
