@@ -19,11 +19,28 @@ describe("localPreview", () => {
     expect(svg).not.toContain("<rect");
   });
 
-  it("renders an editable custom path without rewriting its path data", () => {
+  it("renders editable custom path data", () => {
     const document = starterDocument();
     document.layers[0].base.shape = "path";
     document.layers[0].base.custom_path = "M 20 20 L 480 20 L 256 480 Z";
     expect(localPreview(document)).toContain("M 20 20 L 480 20 L 256 480 Z");
+  });
+
+  it("rejects custom path attribute injection in the preview renderer", () => {
+    const document = starterDocument();
+    document.layers[0].base.shape = "path";
+    document.layers[0].base.custom_path = 'M 20 20" onload="alert(1)';
+    const svg = localPreview(document);
+    expect(svg).not.toContain("onload");
+    expect(svg).not.toContain("alert(1)");
+  });
+
+  it("rejects invalid color values before SVG attribute interpolation", () => {
+    const document = starterDocument();
+    document.layers[0].base.fill.color = '#fff" onload="alert(1)';
+    const svg = localPreview(document);
+    expect(svg).not.toContain("onload");
+    expect(svg).not.toContain("alert(1)");
   });
 
   it("supports radial gradients", () => {

@@ -6,10 +6,18 @@ const ENTITIES: Record<string, string> = {
 const esc = (value: string) => value.replace(/[&<>"']/g, (char) => ENTITIES[char] ?? char);
 const colorWithAlpha = (value: string) => {
   const raw = value.replace(/^#/, "");
+  if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(raw)) {
+    return { color: "#000000", opacity: 0 };
+  }
   if (raw.length === 8) return { color: `#${raw.slice(0, 6)}`, opacity: parseInt(raw.slice(6, 8), 16) / 255 };
   if (raw.length === 3) return { color: `#${raw.split("").map(c => c+c).join("")}`, opacity: 1 };
   return { color: `#${raw}`, opacity: 1 };
 };
+
+function safeCustomPath(value: string) {
+  if (value.length === 0 || value.length > 8192 || !/[Mm]/.test(value)) return "";
+  return /^[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\-\s]+$/.test(value) ? value : "";
+}
 
 function shape(shapeName: string, customPath: string, x: number, y: number, width: number, height: number) {
   const cx = x + width / 2, cy = y + height / 2;
@@ -46,7 +54,7 @@ function layerMarkup(layer: Layer,index: number,size: number) {
   const pad=layer.base.padding.amount*size,x=pad,y=pad,w=size-2*pad,h=size-2*pad;
   const gradientId=`g-${index}`,fill=layer.base.fill.gradient?`url(#${gradientId})`:colorWithAlpha(layer.base.fill.color).color;
   const fillAlpha=layer.base.fill.gradient?1:colorWithAlpha(layer.base.fill.color).opacity;
-  const base=shape(layer.base.shape,layer.base.custom_path,x,y,w,h);
+  const base=shape(layer.base.shape,safeCustomPath(layer.base.custom_path),x,y,w,h);
   const strokeColor=colorWithAlpha(layer.base.border.color);
   const dash=layer.base.border.dash_array.trim()? `stroke-dasharray="${esc(layer.base.border.dash_array)}"`:"";
   const stroke=layer.base.border.width>0
