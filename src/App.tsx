@@ -86,6 +86,7 @@ function App() {
   const documentRef = useRef(document);
   const commandQueue = useRef<Promise<void>>(Promise.resolve());
   const revision = useRef(0);
+  const autosaveInFlight = useRef<Promise<void> | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const pathDragRef = useRef<PathDragState | null>(null);
   const gradientDragRef = useRef<GradientDragState | null>(null);
@@ -150,11 +151,19 @@ function App() {
   useEffect(() => {
     if (!desktop || !settingsReady) return;
     const timer = window.setInterval(() => {
-      void api.autosave(documentRef.current).then(() => setStatus("Recovery snapshot saved"))
-        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+      // Recovery snapshots are only useful while there are unsaved edits.
+      // Keep one write in flight so a slower disk operation cannot overwrite a newer snapshot.
+      if (!isDirty || autosaveInFlight.current) return;
+      const snapshot = clone(documentRef.current);
+      const version = editVersion.current;
+      const pending = api.autosave(snapshot)
+        .then(() => { if (editVersion.current === version && isDirty) setStatus("Recovery snapshot saved"); })
+        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+        .finally(() => { if (autosaveInFlight.current === pending) autosaveInFlight.current = null; });
+      autosaveInFlight.current = pending;
     }, autosaveIntervalMinutes * 60_000);
     return () => window.clearInterval(timer);
-  }, [desktop, settingsReady, autosaveIntervalMinutes]);
+  }, [desktop, settingsReady, autosaveIntervalMinutes, isDirty]);
   useEffect(() => {
     if (desktop && settingsReady) void api.setSettings({
       showGrid, snapToCenter, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery,
@@ -236,10 +245,13 @@ function App() {
     if (!next) return;
     undoStack.current.push(clone(documentRef.current)); commit(next, "Redo", false);
   };
-  const newProject = () => {
-    if (confirmBeforeNew && documentRef.current.layers.length && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
+  const newProject = async () => {
+    if (confirmBeforeNew && isDirty && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
+    if (desktop) {
+      await autosaveInFlight.current?.catch(() => undefined);
+      await api.clearAutosave();
+    }
     setFilePath(null); undoStack.current = []; redoStack.current = [];
-    if (desktop) void api.clearAutosave();
     commit(starterDocument(), "New document");
   };
   const openProject = async () => {
@@ -248,6 +260,7 @@ function App() {
     try {
       const path = await open({ multiple: false, filters: [{ name: "Icon Studio project", extensions: ["icstudio", "json"] }] });
       if (typeof path !== "string") return;
+      await autosaveInFlight.current?.catch(() => undefined);
       const doc = await api.openProject(path);
       documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0; undoStack.current = []; redoStack.current = [];
       await api.clearAutosave(); setRecent(await api.rememberProject(path));
@@ -258,6 +271,7 @@ function App() {
     if (!isDesktop()) return;
     if (isDirty && !window.confirm("Discard unsaved changes and open this recent project?")) return;
     try {
+      await autosaveInFlight.current?.catch(() => undefined);
       const doc = await api.openProject(path);
       documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0;
       undoStack.current = []; redoStack.current = [];
@@ -278,7 +292,9 @@ function App() {
       const versionAtSave = editVersion.current;
       const snapshot = clone(documentRef.current);
       const written = await api.saveProject(path, snapshot);
-      setFilePath(written); setRecent(await api.rememberProject(written)); await api.clearAutosave();
+      setFilePath(written); setRecent(await api.rememberProject(written));
+      await autosaveInFlight.current?.catch(() => undefined);
+      await api.clearAutosave();
       if (editVersion.current === versionAtSave) {
         setIsDirty(false);
         setStatus("Project saved");
