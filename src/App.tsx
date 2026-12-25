@@ -17,7 +17,7 @@ type Panel = "layers" | "presets" | "assets" | "iconify";
 type ExportFormat = "png" | "svg" | "ico" | "icns";
 type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; mode: "move" | "resize"; before: IconDocument; groupId: string | null };
 type PathDragState = { pointerId: number; index: number; points: PathNode[]; closed: boolean; before: IconDocument; moved: boolean };
-type GradientDragState = { pointerId: number; handle: "center" | "radius"; start: Gradient; before: IconDocument; moved: boolean };
+type GradientDragState = { pointerId: number; handle: "center" | "radius" | "linear-start" | "linear-end"; start: Gradient; before: IconDocument; moved: boolean };
 const SHAPES: Shape[] = ["rounded", "squircle", "square", "circle", "diamond", "hexagon", "star", "badge", "path", "none"];
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -747,7 +747,9 @@ function App() {
 
   const startGradientHandleDrag = (event: ReactPointerEvent<SVGCircleElement>, handle: "center" | "radius") => {
     const group=selectedLayer?.group_id ? documentRef.current.groups.find(item=>item.id===selectedLayer.group_id) : null;
-    if (!selectedLayer || selectedLayer.locked || group?.locked || !selectedLayer.base.fill.gradient || selectedLayer.base.fill.gradient.kind!=="radial" || event.button!==0) return;
+    if (!selectedLayer || selectedLayer.locked || group?.locked || !selectedLayer.base.fill.gradient || event.button!==0) return;
+    const expectedKind = handle === "center" || handle === "radius" ? "radial" : "linear";
+    if (selectedLayer.base.fill.gradient.kind !== expectedKind) return;
     event.preventDefault();event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     gradientDragRef.current={
@@ -764,18 +766,28 @@ function App() {
     if(next.selected===null || !next.layers[next.selected]) return;
     const layer=next.layers[next.selected];
     const gradient=layer.base.fill.gradient;
-    if(!gradient || gradient.kind!=="radial") return;
+    if(!gradient) return;
     const size=next.document.canvas_size;
     const padding=layer.base.padding.amount;
     const objectSize=size*(1-padding*2);
     const x=(event.clientX-rect.left)/rect.width*size;
     const y=(event.clientY-rect.top)/rect.height*size;
-    if(drag.handle==="center"){
-      gradient.center_x=Math.max(0,Math.min(1,(x-padding*size)/objectSize));
-      gradient.center_y=Math.max(0,Math.min(1,(y-padding*size)/objectSize));
+    if(gradient.kind==="radial"){
+      if(drag.handle==="center"){
+        gradient.center_x=Math.max(0,Math.min(1,(x-padding*size)/objectSize));
+        gradient.center_y=Math.max(0,Math.min(1,(y-padding*size)/objectSize));
+      }else if(drag.handle==="radius"){
+        const centerX=padding*size+drag.start.center_x*objectSize;
+        gradient.radius=Math.max(.01,Math.min(1,Math.abs(x-centerX)/objectSize));
+      }else return;
     }else{
-      const centerX=padding*size+drag.start.center_x*objectSize;
-      gradient.radius=Math.max(.01,Math.min(1,Math.abs(x-centerX)/objectSize));
+      if(drag.handle!=="linear-start" && drag.handle!=="linear-end") return;
+      const centerX=padding*size+objectSize/2;
+      const centerY=padding*size+objectSize/2;
+      const dx=drag.handle==="linear-start"?centerX-x:x-centerX;
+      const dy=drag.handle==="linear-start"?centerY-y:y-centerY;
+      if(Math.hypot(dx,dy)<2) return;
+      gradient.angle=(Math.atan2(dy,dx)*180/Math.PI+360)%360;
     }
     drag.moved=true;
     documentRef.current=next;setDocument(next);setPreview(localPreview(next));
@@ -788,7 +800,9 @@ function App() {
     undoStack.current.push(drag.before);
     if(undoStack.current.length>150)undoStack.current.shift();
     redoStack.current=[];
-    commit(clone(documentRef.current),drag.handle==="center"?"Moved radial gradient center":"Changed radial gradient radius",false,drag.before);
+    const label = drag.handle === "center" ? "Moved radial gradient center"
+      : drag.handle === "radius" ? "Changed radial gradient radius" : "Adjusted linear gradient angle";
+    commit(clone(documentRef.current),label,false,drag.before);
   };
 
   const handleCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -903,6 +917,16 @@ function App() {
     const cx=padding*size+radialGradient.center_x*objectSize;
     const cy=padding*size+radialGradient.center_y*objectSize;
     return {cx,cy,rx:cx+radialGradient.radius*objectSize};
+  })() : null;
+  const linearGradient = selectedLayer?.base.fill.gradient?.kind==="linear" ? selectedLayer.base.fill.gradient : null;
+  const linearGradientGeometry = linearGradient && selectedLayer ? (() => {
+    const size=document.document.canvas_size;
+    const padding=selectedLayer.base.padding.amount;
+    const objectSize=size*(1-padding*2);
+    const cx=padding*size+objectSize/2, cy=padding*size+objectSize/2;
+    const angle=linearGradient.angle*Math.PI/180, radius=objectSize/2;
+    const dx=Math.cos(angle)*radius, dy=Math.sin(angle)*radius;
+    return {x1:cx-dx,y1:cy-dy,x2:cx+dx,y2:cy+dy};
   })() : null;
 
   return (
@@ -1028,17 +1052,24 @@ function App() {
                 {showGrid && <div className="pixel-grid"/>}
                 {snapGuides.x && <div className="snap-guide snap-guide-vertical"/>}
                 {snapGuides.y && <div className="snap-guide snap-guide-horizontal"/>}
-                {radialGradientGeometry && <svg
+                {(radialGradientGeometry || linearGradientGeometry) && <svg
                   className="gradient-handle-overlay"
                   viewBox={`0 0 ${document.document.canvas_size} ${document.document.canvas_size}`}
                   onPointerMove={moveGradientHandleDrag}
                   onPointerUp={finishGradientHandleDrag}
                   onPointerCancel={finishGradientHandleDrag}
-                  aria-label="Radial gradient handles"
+                  aria-label={radialGradientGeometry ? "Radial gradient handles" : "Linear gradient handles"}
                 >
-                  <line x1={radialGradientGeometry.cx} y1={radialGradientGeometry.cy} x2={radialGradientGeometry.rx} y2={radialGradientGeometry.cy} className="gradient-handle-line"/>
-                  <circle cx={radialGradientGeometry.cx} cy={radialGradientGeometry.cy} r={Math.max(7,document.document.canvas_size/55)} className="gradient-handle-center" onPointerDown={event=>startGradientHandleDrag(event,"center")}/>
-                  <circle cx={radialGradientGeometry.rx} cy={radialGradientGeometry.cy} r={Math.max(6,document.document.canvas_size/65)} className="gradient-handle-radius" onPointerDown={event=>startGradientHandleDrag(event,"radius")}/>
+                  {radialGradientGeometry && <>
+                    <line x1={radialGradientGeometry.cx} y1={radialGradientGeometry.cy} x2={radialGradientGeometry.rx} y2={radialGradientGeometry.cy} className="gradient-handle-line"/>
+                    <circle cx={radialGradientGeometry.cx} cy={radialGradientGeometry.cy} r={Math.max(7,document.document.canvas_size/55)} className="gradient-handle-center" onPointerDown={event=>startGradientHandleDrag(event,"center")}/>
+                    <circle cx={radialGradientGeometry.rx} cy={radialGradientGeometry.cy} r={Math.max(6,document.document.canvas_size/65)} className="gradient-handle-radius" onPointerDown={event=>startGradientHandleDrag(event,"radius")}/>
+                  </>}
+                  {linearGradientGeometry && <>
+                    <line x1={linearGradientGeometry.x1} y1={linearGradientGeometry.y1} x2={linearGradientGeometry.x2} y2={linearGradientGeometry.y2} className="gradient-handle-line"/>
+                    <circle cx={linearGradientGeometry.x1} cy={linearGradientGeometry.y1} r={Math.max(7,document.document.canvas_size/55)} className="gradient-handle-center" onPointerDown={event=>startGradientHandleDrag(event,"linear-start")}/>
+                    <circle cx={linearGradientGeometry.x2} cy={linearGradientGeometry.y2} r={Math.max(7,document.document.canvas_size/55)} className="gradient-handle-radius" onPointerDown={event=>startGradientHandleDrag(event,"linear-end")}/>
+                  </>}
                 </svg>}
                 {editablePolygonPath && selectedLayer?.base.shape==="path" && <svg
                   className="path-node-overlay"
