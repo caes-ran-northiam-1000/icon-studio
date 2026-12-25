@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Restricted permissions for the primary Icon Studio window.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:default"]
+}

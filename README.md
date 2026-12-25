@@ -1,218 +1,78 @@
-# Icon Studio
+# Icon Studio 2
 
-A desktop studio for designing and exporting app icons with PySide6.
+A desktop icon-design application built with **Tauri 2, Rust, React, TypeScript and Vite**.
 
-## Table of Contents
+The `complete_migration_to_tauri_2` branch introduces a new native application while retaining the original PySide6/Python implementation as a compatibility reference. The new desktop runtime does not invoke Python.
 
-- [Overview](#overview)
-- [Features](#features)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Usage](#usage)
-- [Project Layout](#project-layout)
-- [Development](#development)
-- [License](#license)
-- [Contributing](#contributing)
+## Development setup
 
-## Overview
+Requirements:
 
-Icon Studio is a professional desktop application for designing and exporting app icons. Built with PySide6, it provides a comprehensive icon design workflow with layered documents, extensive preset library, and export to multiple formats.
+- Node.js 20+
+- Rust stable toolchain
+- Tauri 2 system prerequisites for your operating system
 
-### Key Characteristics
-
-- **Layered documents**: Base shapes, gradients, borders, and padding
-- **Extensive overlays**: Text, Unicode glyphs, vector symbols, imported SVG/PNG/ICO/JPG/BMP
-- **Bundled assets**: 45 SVG symbols across 9 searchable groups
-- **Preset library**: 18 categories with 130 ready-to-use designs
-- **Multiple exports**: PNG, SVG, ICO, ICNS at standard app icon sizes
-- **Professional features**: Undo/redo, project save/open, live preview
-
-## Features
-
-### Document Layers
-
-- **Base shapes**: Circle, square, rounded rectangle
-- **Gradients**: Linear and radial gradients with multiple stops
-- **Borders**: Configurable border width and color
-- **Padding**: Adjustable padding for perfect spacing
-
-### Overlays
-
-- **Text**: Custom text with font selection
-- **Unicode glyphs**: Emoji and special characters
-- **Vector symbols**: 45 bundled SVG symbols
-- **Imported files**: SVG, PNG, ICO, JPG, BMP support
-
-### Preset Library
-
-- **18 categories**: Organized by style (minimal, flat, 3D, etc.)
-- **130 designs**: Ready-to-use editable JSON packs
-- **Searchable**: Find presets by name or style
-
-### Export Options
-
-- **PNG**: Multiple sizes (16x16 to 1024x1024)
-- **SVG**: Vector format for scalability
-- **ICO**: Windows icon format
-- **ICNS**: macOS icon format
-
-### Interface
-
-- **Live preview**: Real-time preview on transparency checkerboard
-- **Undo/redo**: Full history support
-- **Project save**: Save and open projects
-- **Themes**: Light and dark themes
-
-## Requirements
-
-- **Python**: 3.10 or newer
-- **PySide6**: 6.6 or newer
-
-## Installation
-
-### From Source
+Install dependencies and start the desktop application:
 
 ```bash
-cd icon_studio
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-icon-studio
+npm install
+npm run tauri -- dev
 ```
 
-### Runtime Only
+Build the frontend independently:
 
 ```bash
-pip install -r requirements.txt
-python -m icon_studio
+npm run build
+npm test
 ```
 
-## Quick Start
-
-### Launch the Application
+Run the Rust backend checks:
 
 ```bash
-icon-studio
+cargo fmt --manifest-path src-tauri/Cargo.toml --all
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
 ```
 
-Or with Python:
+Create a native application bundle:
 
 ```bash
-python -m icon_studio
+npm run tauri -- build
 ```
 
-### Create an Icon
+On Linux, install the Tauri 2 prerequisites including GTK, WebKitGTK 4.1, librsvg, a C/C++ build toolchain and the platform app-indicator development library.
 
-1. Choose a base shape from the toolbar
-2. Add colors, gradients, or borders
-3. Add overlays (text, symbols, or import images)
-4. Preview in real-time
-5. Export to your desired format
+## Current application structure
 
-### Use Presets
+- `src/`: React editor, typed frontend contracts, native bridge, preview and export UI.
+- `src-tauri/`: Tauri 2 host, Rust document model, validation, SVG/PNG renderer, export writers, project storage and session services.
+- `data/`: existing built-in preset, glyph and symbol libraries.
+- `assets/`: existing bundled asset collections.
+- `src/icon_studio/`: retained Python/PySide6 v1 implementation for behavior and compatibility reference.
+- `tests/`: original Python test suite; Rust and frontend tests live beside their respective projects.
 
-1. Open the Presets panel
-2. Browse categories or search
-3. Select a preset to load
-4. Customize as needed
-5. Export your design
+## Existing project compatibility
 
-## Usage
+The Rust loader reads the original JSON-based `.icstudio` version 1 project format. Existing project fields, layer defaults, gradients, overlays, transforms and metadata are mapped into the Rust model. Duplicate legacy layer IDs are repaired during loading. The current writer continues to emit the version 1 JSON structure so existing user projects are not silently migrated to an undocumented format.
 
-### Document Creation
+## Current capabilities in the Tauri branch
 
-- **New Document**: File → New or Ctrl+N
-- **Save Project**: File → Save or Ctrl+S
-- **Open Project**: File → Open or Ctrl+O
+- Native Tauri 2 desktop shell with typed command IPC.
+- React editor workspace with layer panel, inspector, canvas preview, zoom and grid.
+- Layer creation, duplication, deletion, visibility and ordering.
+- Shape, color, stroke, opacity, padding, transform, overlay and shadow editing.
+- Direct canvas move and scale gestures.
+- Built-in and user preset loading/saving.
+- Local asset import and asset library.
+- Project open/save, settings, recent-project tracking and recovery snapshots.
+- Rust SVG and PNG rendering, plus PNG, SVG, ICO and ICNS export.
+- Multi-format and multi-size export bundle command.
+- Cross-platform GitHub Actions verification workflow.
 
-### Layer Management
+## Deliberate next steps
 
-- **Add Layer**: Use the toolbar to add base shapes or overlays
-- **Edit Layer**: Select a layer in the panel and adjust properties
-- **Delete Layer**: Select and press Delete
-- **Reorder Layers**: Drag layers to change z-order
-
-### Export
-
-1. Click Export in the toolbar
-2. Select format (PNG, SVG, ICO, ICNS)
-3. Choose sizes (for PNG/ICO/ICNS)
-4. Select output location
-5. Click Export
-
-## Project Layout
-
-```
-icon_studio/
-├── src/icon_studio/
-│   ├── model/           # Pure data, no Qt widgets
-│   ├── core/            # Drawing and file export
-│   ├── presets/         # Preset loading
-│   ├── library/         # Glyph, symbol and asset catalogs
-│   ├── services/        # Project files, settings, recent items
-│   └── ui/              # Windows, panels, canvas and widgets
-├── data/                # Preset JSON, glyph catalog, bundled fonts
-├── docs/                # Architecture and file format notes
-├── tests/               # Test suite
-├── pyproject.toml       # Project configuration
-├── requirements.txt      # Runtime dependencies
-└── requirements-dev.txt  # Development dependencies
-```
-
-### Module Breakdown
-
-| Module | Purpose |
-|--------|---------|
-| `model/` | Immutable data structures for icons, layers, colors |
-| `core/` | Drawing logic, export to PNG/SVG/ICO/ICNS |
-| `presets/` | Load and manage preset JSON packs |
-| `library/` | Symbol catalog, glyph registry, asset management |
-| `services/` | Project file I/O, settings persistence, recent items |
-| `ui/` | Main window, panels, canvas, widgets |
-
-## Development
-
-### Run Tests
-
-```bash
-make test
-```
-
-### Lint
-
-```bash
-make lint
-```
-
-This runs ruff and mypy.
-
-### Build
-
-```bash
-make build
-```
-
-Creates a PyInstaller bundle.
-
-### Documentation
-
-See `docs/contributing.md` for how to contribute.
+This branch is the migration foundation, not a claim that all advanced design features are already complete. The next releases should expand arbitrary Bézier paths, nested groups, masks, multiple artboards, complete typography and font embedding, richer fills/strokes/effects, platform-specific icon templates and full export profiles. See [the migration plan](docs/TAURI_MIGRATION.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
-
-Imported Iconify icons retain their upstream licence details in the per-user asset library's `iconify/attribution.json`.
-
-## Contributing
-
-See `docs/contributing.md` for contribution guidelines.
-
-### Quick Contribution Steps
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests and linting
-5. Submit a pull request
+MIT. Imported third-party icon assets retain their original attribution and license terms.

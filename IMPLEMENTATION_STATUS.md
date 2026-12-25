@@ -1,47 +1,27 @@
-# Implementation and verification status
+# Implementation status — Tauri 2 migration branch
 
-The placeholder project has been populated with the modular Icon Studio code
-and expanded in several integration areas. The project remains organised as
-separate model, rendering, preset, library, service and UI layers.
+## Branch and baseline
 
-## Included
+- Branch: `complete_migration_to_tauri_2`
+- Base: the audited `main` tip at migration start.
+- Original Python/PySide6 source is retained as the v1 reference implementation.
 
-- 66 application Python modules, with the existing model, renderer, exporter,
-  undo/redo, services, panels, widgets, dialogs and app entry point populated
-- 18 preset categories and 130 validated presets, with editable JSON packs
-- 45 original SVG symbols across nine groups
-- Searchable local asset-library selection for file overlays
-- Stable `@symbols/` and `@bundled/` resource references for portable packaged
-  installations, with compatibility for existing relative and absolute paths
-- Project save/load, atomic file writes, validation, logging, preferences,
-  recent projects, autosave/recovery and batch export flows
-- Starter editable application icon project and platform packaging files
-- Tests, documentation, MIT licence, source and development requirements
+## Implemented in this migration pass
 
-## Checks completed in this environment
+- Tauri 2 + React + TypeScript + Vite desktop foundation.
+- Rust document model, validation, v1 JSON project load/save and duplicate-ID repair.
+- Rust SVG scene renderer and resvg/tiny-skia PNG rasterization.
+- SVG, PNG, ICO and ICNS output paths.
+- Native settings, recent-projects, recovery snapshots and user preset services.
+- Built-in JSON preset discovery and asset import/list operations.
+- Redesigned React editor shell, layer panel, inspector, preview, direct transform gestures, preset/asset views and export controls.
+- Batch multi-format/multi-size export command and UI entry point.
+- Frontend preview tests and cross-platform GitHub Actions workflow.
 
-- Python bytecode compilation for application, scripts and tests
-- `icon-studio --version` from the source tree
-- Preset JSON regeneration and `--check` consistency validation
-- 99 non-GUI tests passed across model, preset, glyph, naming and undo modules
-- All 45 SVG files parsed successfully; macOS `Info.plist` parsed successfully
-- Wheel built successfully and checked for preset, symbol and starter-icon data
+## Verification status
 
-## Not run here
+The source and repository structure were audited and the migration files were prepared on this branch. A successful local Rust compile, TypeScript production build, test run, or native platform bundle is **not claimed** here. The GitHub Actions workflow is the required first verification gate; any compiler, type-checker or platform build failures must be fixed before declaring Phases 1–4 release-ready.
 
-The execution environment does not have PySide6, pytest-qt, Ruff, mypy or
-PyInstaller installed. The live Qt window, Qt-dependent tests, linter/type
-checker and native macOS/Windows bundle builds therefore still need to be run
-on a machine with the development dependencies installed. This is not a claim
-that the GUI has been runtime-smoke-tested here.
+## Deliberately not complete
 
-## Run locally
-
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-python -m pip install -e ".[dev]"
-icon-studio
-```
-
-Then use `make test`, `make lint` and `make build` for the full local checks.
+Arbitrary Bézier path/node editing, grouped scene graph, masks, multiple artboards, full text shaping/font embedding, complete Iconify license/attribution import parity, project-package asset bundling, color management, advanced blend/effect stacks and polished platform-specific icon templates remain future implementation work.
