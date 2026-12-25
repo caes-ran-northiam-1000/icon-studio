@@ -19,7 +19,7 @@ pub enum RenderError {
 
 fn esc(input: &str) -> String {
     input.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-        .replace('"', "&quot;").replace(''', "&apos;")
+        .replace('"', "&quot;").replace("'", "&apos;")
 }
 fn alpha(color: &str) -> (String, f32) {
     let c = color.trim_start_matches('#');
