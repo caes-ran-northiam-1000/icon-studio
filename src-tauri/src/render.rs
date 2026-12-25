@@ -375,6 +375,6 @@ mod tests{
     #[test]fn starter_document_rasterizes_to_a_valid_png(){
         let png=render_png(&IconDocument::starter(),128,None,None).unwrap();
         assert!(png.len()>64);
-        assert_eq!(&png[..8],b"\\x89PNG\\r\\n\\x1a\\n");
+        assert_eq!(&png[..8],&[137,80,78,71,13,10,26,10]);
     }
 }
