@@ -9,6 +9,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
 import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-editor";
+import { linearGradientAngleFromHandle, linearGradientEndpoints } from "./lib/gradient-editor";
 import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
 import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
@@ -782,12 +783,9 @@ function App() {
       }else return;
     }else{
       if(drag.handle!=="linear-start" && drag.handle!=="linear-end") return;
-      const centerX=padding*size+objectSize/2;
-      const centerY=padding*size+objectSize/2;
-      const dx=drag.handle==="linear-start"?centerX-x:x-centerX;
-      const dy=drag.handle==="linear-start"?centerY-y:y-centerY;
-      if(Math.hypot(dx,dy)<2) return;
-      gradient.angle=(Math.atan2(dy,dx)*180/Math.PI+360)%360;
+      const angle=linearGradientAngleFromHandle(drag.handle,{x,y},size,padding);
+      if(angle===null) return;
+      gradient.angle=angle;
     }
     drag.moved=true;
     documentRef.current=next;setDocument(next);setPreview(localPreview(next));
@@ -924,9 +922,8 @@ function App() {
     const padding=selectedLayer.base.padding.amount;
     const objectSize=size*(1-padding*2);
     const cx=padding*size+objectSize/2, cy=padding*size+objectSize/2;
-    const angle=linearGradient.angle*Math.PI/180, radius=objectSize/2;
-    const dx=Math.cos(angle)*radius, dy=Math.sin(angle)*radius;
-    return {x1:cx-dx,y1:cy-dy,x2:cx+dx,y2:cy+dy};
+    const endpoints=linearGradientEndpoints(linearGradient,size,padding);
+    return {x1:endpoints.start.x,y1:endpoints.start.y,x2:endpoints.end.x,y2:endpoints.end.y};
   })() : null;
 
   return (
