@@ -1172,7 +1172,7 @@ function App() {
               {[[ "New document","⌘ N" ],["Open project","⌘ O"],["Save project","⌘ S"],["Export","⌘ E"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
             </div>
             <div className="shortcuts-group"><div className="inspector-section-title">EDIT</div>
-              {[[ "Undo","⌘ Z" ],["Redo","⇧ ⌘ Z"],["Duplicate layer","⌘ D"],["Group with previous","⌘ G"],["Delete selected layer","Delete"],["Move layer up/down","⌥ ↑ / ↓"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+              {[[ "Undo","⌘ Z" ],["Redo","⇧ ⌘ Z"],["Copy layer or group","⌘ C"],["Paste layer or group","⌘ V"],["Cut layer or group","⌘ X"],["Duplicate layer","⌘ D"],["Group with previous","⌘ G"],["Delete selected layer","Delete"],["Move layer up/down","⌥ ↑ / ↓"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
             </div>
             <div className="shortcuts-group"><div className="inspector-section-title">CANVAS</div>
               {[[ "Zoom in","⌘ +" ],["Zoom out","⌘ −"],["Reset zoom","⌘ 0"],["Close dialog/menu","Esc"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
