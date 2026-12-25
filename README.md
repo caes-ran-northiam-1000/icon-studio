@@ -83,7 +83,7 @@ The current branch extends the v1 document model with custom SVG path data, radi
 
 Iconify search/import is wired to its public API. Imported SVG files are XML-validated, checked for active content and external references, then stored locally. Collection author and license metadata are retained in an attribution ledger and copied into batch bundles as `ICONIFY_ATTRIBUTIONS.json` and `THIRD_PARTY_NOTICES.md`. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
 
-Still outstanding before a professional release: Bézier control-handle editing and full curve/compound-path manipulation, robust font discovery/shaping/embedding, group-aware snapping and selection bounds, linear-gradient endpoint handles, layer masks/clipping, richer blend modes, exhaustive v1 preset visual comparison, and signed platform installers. See [the migration plan](docs/TAURI_MIGRATION.md).
+Still outstanding before a professional release: Bézier control-handle editing and full curve/compound-path manipulation, portable font embedding/font-package management and advanced text shaping controls, group-aware snapping and selection bounds, linear-gradient endpoint handles, layer masks/clipping, richer blend modes, exhaustive v1 preset visual comparison, and signed platform installers. See [the migration plan](docs/TAURI_MIGRATION.md).
 
 ## License
 
