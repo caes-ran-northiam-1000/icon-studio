@@ -746,7 +746,7 @@ function App() {
     commit(clone(documentRef.current),"Moved vector node",false,drag.before);
   };
 
-  const startGradientHandleDrag = (event: ReactPointerEvent<SVGCircleElement>, handle: "center" | "radius") => {
+  const startGradientHandleDrag = (event: ReactPointerEvent<SVGCircleElement>, handle: GradientDragState["handle"]) => {
     const group=selectedLayer?.group_id ? documentRef.current.groups.find(item=>item.id===selectedLayer.group_id) : null;
     if (!selectedLayer || selectedLayer.locked || group?.locked || !selectedLayer.base.fill.gradient || event.button!==0) return;
     const expectedKind = handle === "center" || handle === "radius" ? "radial" : "linear";
