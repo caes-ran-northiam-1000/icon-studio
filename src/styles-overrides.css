@@ -115,3 +115,6 @@
 .gradient-handle-center{fill:#fff4c8;stroke:#9c7531;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:all;cursor:move;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 .gradient-handle-radius{fill:#f2c66d;stroke:#fff2c7;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:all;cursor:ew-resize;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 .gradient-handle-center:hover,.gradient-handle-radius:hover{stroke:#fff;stroke-width:3.5}
+
+.layer-actions{flex-wrap:wrap;row-gap:5px}
+.layer-actions .icon-button{flex:0 0 30px}

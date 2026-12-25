@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, CircleHelp, CloudDownload, Copy, Download, Eye, EyeOff, FileImage, History, Lock, PenTool, Unlock,
+  Activity, ArrowDown, ArrowUp, CircleHelp, CloudDownload, Copy, ClipboardCopy, ClipboardPaste, Download, Eye, EyeOff, FileImage, History, Lock, PenTool, Unlock,
   FolderOpen, Grid2X2, Layers2, Layers3, MousePointer2, Plus, Redo2, Save, Search,
   Settings2, Shapes, Sparkles, Square, Trash2, Type, Undo2, Upload, WandSparkles, ChevronDown,
 } from "lucide-react";
@@ -52,6 +52,7 @@ function App() {
   const [iconifyResults, setIconifyResults] = useState<IconifySearchResult[]>([]);
   const [iconifyAttributions, setIconifyAttributions] = useState<IconifyAttribution[]>([]);
   const [components, setComponents] = useState<UserComponent[]>([]);
+  const [layerClipboard, setLayerClipboard] = useState<{layers:Layer[];group:Group|null}|null>(null);
   const [iconifyBusy, setIconifyBusy] = useState(false);
   const [platformPreview, setPlatformPreview] = useState<"neutral" | "ios" | "android" | "windows">("neutral");
   const [recent, setRecent] = useState<string[]>([]);
@@ -535,6 +536,49 @@ function App() {
     next.layers.push(layer); next.selected = next.layers.length - 1;
     commit(next, text ? "Added text layer" : "Added shape");
   };
+  const copySelectedLayers = () => {
+    const current=documentRef.current;
+    if(current.selected===null) return;
+    const selected=current.layers[current.selected];
+    if(!selected) return;
+    const group=selected.group_id ? current.groups.find(item=>item.id===selected.group_id) ?? null : null;
+    const layers=group
+      ? group.layer_ids.map(id=>current.layers.find(layer=>layer.id===id)).filter((layer):layer is Layer=>Boolean(layer))
+      : [selected];
+    if(!layers.length) return;
+    setLayerClipboard({layers:clone(layers),group:group?clone(group):null});
+    setStatus(group ? `Copied group: ${group.name}` : `Copied layer: ${selected.name}`);
+  };
+  const pasteCopiedLayers = () => {
+    if(!layerClipboard) return;
+    const next=clone(documentRef.current);
+    if(next.layers.length+layerClipboard.layers.length>200){
+      setError("A document can contain at most 200 layers.");return;
+    }
+    const idMap=new Map<string,string>();
+    layerClipboard.layers.forEach(layer=>idMap.set(layer.id,crypto.randomUUID()));
+    const inserted=layerClipboard.layers.map(layer=>{
+      const copy=clone(layer);
+      copy.id=idMap.get(layer.id)!;
+      copy.group_id=null;
+      copy.name=`${layer.name} copy`;
+      return copy;
+    });
+    if(layerClipboard.group){
+      const group=clone(layerClipboard.group);
+      group.id=crypto.randomUUID();
+      group.name=`${group.name} copy`;
+      group.layer_ids=layerClipboard.group.layer_ids.map(id=>idMap.get(id)).filter((id):id is string=>Boolean(id));
+      inserted.forEach(layer=>{layer.group_id=group.id;});
+      next.groups.push(group);
+    }
+    const firstIndex=next.layers.length;
+    next.layers.push(...inserted);
+    next.selected=firstIndex;
+    commit(next,layerClipboard.group?"Pasted group":"Pasted layer");
+    setPanel("layers");
+  };
+
   const duplicateLayer = () => {
     const current = documentRef.current;
     if (current.selected === null) return;
@@ -797,6 +841,9 @@ function App() {
       if (editing) return;
 
       if (modifier && key === "s") { event.preventDefault(); void saveProject(); }
+      if (modifier && key === "c") { event.preventDefault(); copySelectedLayers(); }
+      if (modifier && key === "v") { event.preventDefault(); pasteCopiedLayers(); }
+      if (modifier && key === "x") { event.preventDefault(); copySelectedLayers(); removeLayer(); }
       if (modifier && key === "o") { event.preventDefault(); void openProject(); }
       if (modifier && key === "n") { event.preventDefault(); newProject(); }
       if (modifier && key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
@@ -902,7 +949,7 @@ function App() {
               }}>{(layer.group_id ? document.groups.find(item=>item.id===layer.group_id)?.visible : layer.visible) === false ? <EyeOff size={14}/> : <Eye size={14}/>}</span>
             </button>)}
             {document.layers.length === 0 && <div className="empty-note">Your document is empty.<br/>Add a layer to begin.</div>}
-            <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={Copy} label="Duplicate layer or group" onClick={duplicateLayer} disabled={!selectedLayer}/><IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/><IconButton icon={Layers2} label="Group with previous layer" onClick={groupWithPrevious} disabled={!selectedLayer || document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked)}/><IconButton icon={Layers3} label="Ungroup" onClick={ungroupSelected} disabled={!selectedGroup}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label="Delete layer" onClick={removeLayer} disabled={!selectedLayer}/></div>
+            <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={ClipboardCopy} label="Copy layer or group (⌘C)" onClick={copySelectedLayers} disabled={!selectedLayer}/><IconButton icon={ClipboardPaste} label="Paste layer or group (⌘V)" onClick={pasteCopiedLayers} disabled={!layerClipboard}/><IconButton icon={Copy} label="Duplicate layer or group" onClick={duplicateLayer} disabled={!selectedLayer}/><IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/><IconButton icon={Layers2} label="Group with previous layer" onClick={groupWithPrevious} disabled={!selectedLayer || document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked)}/><IconButton icon={Layers3} label="Ungroup" onClick={ungroupSelected} disabled={!selectedGroup}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label="Delete layer" onClick={removeLayer} disabled={!selectedLayer}/></div>
           </div>}
           {panel === "presets" && <div className="panel-content preset-list">
             <div className="section-caption">DESIGN STARTERS <span>{filteredPresets.length}</span></div>
