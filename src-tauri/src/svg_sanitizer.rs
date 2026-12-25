@@ -20,7 +20,7 @@ fn safe_css(value: &str) -> bool {
     let mut remaining = lower.as_str();
     while let Some(index) = remaining.find("url(") {
         let after = remaining[index + 4..].trim_start();
-        let after = after.strip_prefix('\\'').or_else(|| after.strip_prefix('"')).unwrap_or(after);
+        let after = after.strip_prefix('\'').or_else(|| after.strip_prefix('"')).unwrap_or(after);
         if !after.starts_with('#') {
             return false;
         }

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, CircleHelp, CloudDownload, Copy, Download, Eye, EyeOff, FileImage, Lock, PenTool, Unlock,
+  Activity, ArrowDown, ArrowUp, CircleHelp, CloudDownload, Copy, Download, Eye, EyeOff, FileImage, History, Lock, PenTool, Unlock,
   FolderOpen, Grid2X2, Layers2, Layers3, MousePointer2, Plus, Redo2, Save, Search,
   Settings2, Shapes, Sparkles, Square, Trash2, Type, Undo2, Upload, WandSparkles, ChevronDown,
 } from "lucide-react";
@@ -51,6 +51,7 @@ function App() {
   const [iconifyBusy, setIconifyBusy] = useState(false);
   const [platformPreview, setPlatformPreview] = useState<"neutral" | "ios" | "android" | "windows">("neutral");
   const [recent, setRecent] = useState<string[]>([]);
+  const [showRecent, setShowRecent] = useState(false);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [panel, setPanel] = useState<Panel>("layers");
   const [search, setSearch] = useState("");
@@ -195,6 +196,20 @@ function App() {
       await refreshPreview(doc); setStatus(`Opened ${path.split(/[\\/]/).pop()}`); setError(null);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
+  const openRecentProject = async (path: string) => {
+    if (!isDesktop()) return;
+    try {
+      const doc = await api.openProject(path);
+      documentRef.current = doc; setDocument(doc); setFilePath(path);
+      undoStack.current = []; redoStack.current = [];
+      await api.clearAutosave();
+      setRecent(await api.rememberProject(path));
+      await refreshPreview(doc);
+      setStatus(`Opened ${path.split(/[\\/]/).pop()}`);
+      setError(null); setShowRecent(false);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
   const saveProject = async () => {
     if (!isDesktop()) { setStatus("Save project is available in the desktop application."); return; }
     try {
@@ -586,6 +601,7 @@ function App() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const modifier = event.metaKey || event.ctrlKey;
+      if (event.key === "Escape") setShowRecent(false);
       if (modifier && event.key.toLowerCase() === "s") { event.preventDefault(); void saveProject(); }
       if (modifier && event.key.toLowerCase() === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
       if (modifier && (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey))) { event.preventDefault(); redo(); }
@@ -611,6 +627,16 @@ function App() {
           <IconButton icon={Undo2} label="Undo (⌘Z)" onClick={undo} disabled={!undoStack.current.length}/>
           <IconButton icon={Redo2} label="Redo (⇧⌘Z)" onClick={redo} disabled={!redoStack.current.length}/>
           <span className="title-separator"/>
+          <div className="recent-menu-host">
+            <button className="quiet-button" onClick={() => setShowRecent(value => !value)} aria-expanded={showRecent}><History size={15}/> Recent</button>
+            {showRecent && <div className="recent-menu">
+              <div className="recent-menu-heading">RECENT PROJECTS <span>{recent.length}</span></div>
+              {recent.map(path=><button key={path} className="recent-menu-item" onClick={()=>void openRecentProject(path)} title={path}>
+                <FolderOpen size={14}/><span>{path.split(/[\\/]/).pop() || path}</span>
+              </button>)}
+              {!recent.length && <div className="recent-empty">Projects you open or save will appear here.</div>}
+            </div>}
+          </div>
           <button className="quiet-button" onClick={() => setShowGrid(v => !v)}><Grid2X2 size={15}/> Grid</button>
           <button className="primary-button" onClick={saveProject}><Save size={15}/> Save</button>
           <button className="export-button" onClick={exportProject}><Download size={15}/> Export</button>
