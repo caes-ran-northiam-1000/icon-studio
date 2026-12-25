@@ -79,13 +79,6 @@ fn safe_svg(source: &str) -> Result<(), String> {
         .map_err(|message| IconifyError::Response(message).to_string())
 }
 
-fn write_json_atomic(path: &std::path::Path, value: &Value) -> Result<(), String> {
-    let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
-    write_bytes_atomic(path, &bytes)
-}
-
 fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;

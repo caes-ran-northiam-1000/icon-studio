@@ -4,7 +4,16 @@ use serde_json::{json, Value};
 use std::{collections::HashSet, fs, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager, State};
 
-const MAX_SETTINGS_BYTES: usize = 256 * 1024;\nconst MAX_RECENT_PROJECTS: usize = 20;\n\nfn data_root(app: &AppHandle) -> Result<PathBuf, String> {
+const MAX_SETTINGS_BYTES: usize = 256 * 1024;\nconst MAX_RECENT_PROJECTS: usize = 20;\n\nfn validate_settings(settings: &Value) -> Result<(), String> {
+    if !settings.is_object() { return Err("Settings must be a JSON object".into()); }
+    let bytes = serde_json::to_vec(settings).map_err(|error| error.to_string())?;
+    if bytes.len() > MAX_SETTINGS_BYTES {
+        return Err("Settings cannot exceed 256 KB".into());
+    }
+    Ok(())
+}
+
+fn data_root(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 fn write_json(path: &Path, value: &Value) -> Result<(), String> {
@@ -29,11 +38,7 @@ pub fn get_settings(app: AppHandle) -> Result<Value, String> {
 
 #[tauri::command]
 pub fn set_settings(settings: Value, app: AppHandle) -> Result<(), String> {
-    if !settings.is_object() { return Err("Settings must be a JSON object".into()); }
-    let bytes = serde_json::to_vec(&settings).map_err(|error| error.to_string())?;
-    if bytes.len() > MAX_SETTINGS_BYTES {
-        return Err("Settings cannot exceed 256 KB".into());
-    }
+    validate_settings(&settings)?;
     write_json(&data_root(&app)?.join("settings.json"), &settings)
 }
 
@@ -66,7 +71,7 @@ fn normalize_recent_projects(paths: impl IntoIterator<Item = String>) -> Vec<Str
     let mut normalized = Vec::new();
     for path in paths {
         let Ok(canonical) = Path::new(&path).canonicalize() else { continue; };
-        if !canonical.is_file() { continue; }
+        if !canonical.is_file() || canonical.extension().and_then(|value| value.to_str()) != Some("icstudio") { continue; }
         let value = canonical.to_string_lossy().into_owned();
         if seen.insert(value.clone()) {
             normalized.push(value);
@@ -80,8 +85,8 @@ fn normalize_recent_projects(paths: impl IntoIterator<Item = String>) -> Vec<Str
 pub fn remember_project(path: String, app: AppHandle) -> Result<Vec<String>, String> {
     let canonical = Path::new(&path).canonicalize()
         .map_err(|error| format!("Cannot add a project that is not available: {error}"))?;
-    if !canonical.is_file() {
-        return Err("Recent projects must refer to an existing project file".into());
+    if !canonical.is_file() || canonical.extension().and_then(|value| value.to_str()) != Some("icstudio") {
+        return Err("Recent projects must refer to an existing .icstudio project file".into());
     }
     let path = canonical.to_string_lossy().into_owned();
     let file = data_root(&app)?.join("recent.json");
@@ -259,7 +264,7 @@ mod session_tests {
             missing.to_string_lossy().into_owned(),
         ]);
         assert_eq!(paths.len(), 1);
-        assert_eq!(paths[0], project.canonicalize().unwrap().to_string_lossy());
+        assert_eq!(paths[0], project.canonicalize().unwrap().to_string_lossy().into_owned());
     }
 
     #[test]
@@ -276,9 +281,10 @@ mod session_tests {
     }
 
     #[test]
-    fn settings_payload_limit_is_explicit() {
-        let payload = serde_json::json!({"large": "x".repeat(MAX_SETTINGS_BYTES)});
-        let bytes = serde_json::to_vec(&payload).unwrap();
-        assert!(bytes.len() > MAX_SETTINGS_BYTES);
+    fn settings_must_be_an_object_within_the_size_limit() {
+        assert!(validate_settings(&serde_json::json!({"theme":"dark"})).is_ok());
+        assert!(validate_settings(&serde_json::json!(["not", "an", "object"])).is_err());
+        let oversized = serde_json::json!({"large": "x".repeat(MAX_SETTINGS_BYTES)});
+        assert!(validate_settings(&oversized).unwrap_err().contains("256 KB"));
     }
 }
