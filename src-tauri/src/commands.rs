@@ -43,7 +43,7 @@ pub struct AppInfo{pub name:String,pub version:String,pub engine:String,pub proj
 #[derive(Debug,Clone,Serialize)]
 pub struct PresetEntry{
     pub id:String,pub pack:String,pub category:String,pub name:String,pub description:String,
-    pub tags:Vec<String>,pub layers:Vec<serde_json::Value>,pub canvas_size:Option<u32>,
+    pub tags:Vec<String>,pub layers:Vec<serde_json::Value>,pub groups:Option<Vec<serde_json::Value>>,pub canvas_size:Option<u32>,
     pub background:Option<serde_json::Value>,
 }
 
