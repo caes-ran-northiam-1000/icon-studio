@@ -38,7 +38,7 @@ fn safe_svg(source:&str)->Result<String,String>{
 
 fn validate_raster_asset(extension:&str,bytes:&[u8])->Result<(),String>{
     let valid=match extension{
-        "png"=>bytes.starts_with(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "png"=>bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "jpg"|"jpeg"=>bytes.starts_with(&[0xff,0xd8,0xff]),
         "bmp"=>bytes.starts_with(b"BM"),
         "ico"=>bytes.starts_with(&[0x00,0x00,0x01,0x00]),
@@ -219,7 +219,7 @@ mod tests{
 
     #[test]
     fn raster_asset_signatures_must_match_the_file_extension(){
-        assert!(validate_raster_asset("png",b"\\x89PNG\\r\\n\\x1a\\nrest").is_ok());
+        assert!(validate_raster_asset("png",b"\x89PNG\r\n\x1a\nrest").is_ok());
         assert!(validate_raster_asset("jpeg",&[0xff,0xd8,0xff,0x00]).is_ok());
         assert!(validate_raster_asset("bmp",b"BMrest").is_ok());
         assert!(validate_raster_asset("ico",&[0x00,0x00,0x01,0x00,0x00]).is_ok());
