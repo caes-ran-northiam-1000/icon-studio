@@ -29,12 +29,15 @@
 - Layer add, duplicate, delete, lock, visibility, ordering and group operations.
 - Group duplication and movement preserve group membership and remap IDs.
 - Artboard create, switch, rename and delete.
-- Custom path text editor, gradient editor, richer stroke and typography controls.
-- Local asset import and browsing of packaged glyph/symbol catalogs.
+- Custom path text editor with draggable polygon nodes, precision coordinate controls, node insertion/removal and open/close path controls; gradient editor, richer stroke and typography controls.
+- Local asset import, safe deletion of user assets and browsing of packaged glyph/symbol catalogs.
 - Iconify search/import with local SVG storage and collection author/license attribution.
 - Reusable component save, insert and delete.
 - Undo/redo, configurable periodic autosave/recovery and persistent preferences.
-- Global keyboard shortcuts for document actions, editing, grouping, deletion and canvas zoom.
+- Global keyboard shortcuts for document actions, editing, grouping, deletion, layer ordering and canvas zoom.
+- Optional center snapping with live horizontal/vertical alignment guides; Option temporarily bypasses snapping.
+- Accurate unsaved-change indicator with save-race protection.
+- Native app metadata reports project format v2.
 - Accurate unsaved-change indicator with save-race protection.
 
 ### Export and packaging
@@ -54,10 +57,10 @@ Do not treat the application as release-ready until the latest CI completes succ
 
 ## Remaining engineering work
 
-- Interactive Bézier node editing and robust vector pen/path manipulation.
+- Bézier control-handle editing and complete curve/compound-path manipulation.
 - Masks, clipping paths, richer blend modes and composable effects.
 - Font discovery, shaping and embedding.
-- Snapping, guides, precise selection bounds and multi-object marquee selection.
+- Group-aware snapping, guides, precise selection bounds and multi-object marquee selection.
 - Portable project packages with embedded linked assets.
 - Iconify licensing edge-case handling and broader catalog/collection browsing.
 - Automated export visual regression fixtures and per-platform install/sign/release validation.

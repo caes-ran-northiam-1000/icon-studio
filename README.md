@@ -69,21 +69,21 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 - React editor workspace with layer panel, inspector, canvas preview, zoom and grid.
 - Layer creation, duplication, deletion, visibility and ordering.
 - Shape, color, stroke, opacity, padding, transform, overlay and shadow editing.
-- Direct canvas move and scale gestures.
+- Direct canvas move and scale gestures, center snapping and live alignment guides.
 - Built-in and user preset loading/saving.
-- Local asset import and asset library.
-- Project open/save, native recent-project menu, settings and recovery snapshots.
+- Local asset import, searchable asset library and safe deletion of user-imported assets.
+- Project open/save, native recent-project menu, persistent preferences, configurable autosave and recovery snapshots.
 - Rust SVG and PNG rendering, plus PNG, SVG, ICO and ICNS export.
 - Multi-format and multi-size export bundle command, including optional all-artboard export and conflict policies.
 - Cross-platform GitHub Actions verification workflow.
 
 ## Advanced editor foundations
 
-The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, and includes platform mask previews and selectable export profiles.
+The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, includes platform mask previews and selectable export profiles, and provides direct node dragging for simple absolute move/line polygon paths. Precision coordinate editing and node insertion/removal are also available.
 
 Iconify search/import is wired to its public API. Imported SVG files are XML-validated, checked for active content and external references, then stored locally. Collection author and license metadata are retained in an attribution ledger and copied into batch bundles as `ICONIFY_ATTRIBUTIONS.json` and `THIRD_PARTY_NOTICES.md`. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
 
-Still outstanding before a professional release: interactive Bézier node editing, robust font discovery/shaping/embedding, group-aware snapping and selection bounds, radial-gradient editor handles, layer masks/clipping, richer blend modes, exhaustive v1 preset visual comparison, and signed platform installers. See [the migration plan](docs/TAURI_MIGRATION.md).
+Still outstanding before a professional release: Bézier control-handle editing and full curve/compound-path manipulation, robust font discovery/shaping/embedding, group-aware snapping and selection bounds, radial-gradient editor handles, layer masks/clipping, richer blend modes, exhaustive v1 preset visual comparison, and signed platform installers. See [the migration plan](docs/TAURI_MIGRATION.md).
 
 ## License
 
