@@ -47,6 +47,7 @@ function App() {
   const [presets, setPresets] = useState<PresetEntry[]>([]);
   const [assets, setAssets] = useState<AssetEntry[]>([]);
   const [glyphs, setGlyphs] = useState<GlyphEntry[]>([]);
+  const [fontFamilies, setFontFamilies] = useState<string[]>([]);
   const [symbols, setSymbols] = useState<SymbolEntry[]>([]);
   const [iconifyQuery, setIconifyQuery] = useState("");
   const [iconifyResults, setIconifyResults] = useState<IconifySearchResult[]>([]);
@@ -120,13 +121,13 @@ function App() {
             await api.updateDocument(doc);
           }
         }
-        const [builtins, userPresets, assetList, glyphList, symbolList, attributionList, componentList, info, recentProjects] = await Promise.all([
-          api.listPresets(), api.listUserPresets(), api.listAssets(), api.listGlyphs(), api.listSymbols(),
+        const [builtins, userPresets, assetList, glyphList, symbolList, fontList, attributionList, componentList, info, recentProjects] = await Promise.all([
+          api.listPresets(), api.listUserPresets(), api.listAssets(), api.listGlyphs(), api.listSymbols(), api.listFonts(),
           api.listIconifyAttributions(), api.listComponents(), api.appInfo(), api.listRecentProjects(),
         ]);
         if (!alive) return;
         setDocument(doc); setIsDirty(false); editVersion.current = 0; setPresets([...userPresets, ...builtins]); setAssets(assetList);
-        setGlyphs(glyphList); setSymbols(symbolList); setIconifyAttributions(attributionList); setComponents(componentList);
+        setGlyphs(glyphList); setSymbols(symbolList); setFontFamilies(fontList); setIconifyAttributions(attributionList); setComponents(componentList);
         setAppInfo(info); setRecent(recentProjects);
         if (typeof storedSettings.showGrid === "boolean") setShowGrid(storedSettings.showGrid);
         if (typeof storedSettings.snapToCenter === "boolean") setSnapToCenter(storedSettings.snapToCenter);
@@ -1129,7 +1130,7 @@ function App() {
                 <label className="field-label">Content type<select value={selectedLayer.overlay.kind} onChange={e => changeLayer(l => l.overlay.kind=e.target.value as Layer["overlay"]["kind"],"Changed overlay")}>{["none","text","glyph","symbol","file"].map(k=><option key={k} value={k}>{k[0].toUpperCase()+k.slice(1)}</option>)}</select></label>
                 {selectedLayer.overlay.kind === "text" && <>
                   <label className="field-label">Text<input maxLength={128} value={selectedLayer.overlay.text} onChange={e => changeLayer(l => l.overlay.text=e.target.value,"Edited text")}/></label>
-                  <label className="field-label">Font family<input value={selectedLayer.overlay.font_family} onChange={e=>changeLayer(l=>l.overlay.font_family=e.target.value,"Changed font")}/></label>
+                  <label className="field-label">Font family<input list="icon-studio-font-families" value={selectedLayer.overlay.font_family} onChange={e=>changeLayer(l=>l.overlay.font_family=e.target.value,"Changed font")}/><datalist id="icon-studio-font-families">{fontFamilies.map(family=><option key={family} value={family}/>)}</datalist></label>
                   <label className="field-label">Font size <span className="field-value">{Math.round(selectedLayer.overlay.font_size)} px</span><input type="range" min="8" max="512" value={selectedLayer.overlay.font_size} onChange={e=>changeLayer(l=>l.overlay.font_size=Number(e.target.value),"Changed font size")}/></label>
                   <label className="field-label">Font weight <span className="field-value">{selectedLayer.overlay.font_weight}</span><input type="range" min="100" max="900" step="100" value={selectedLayer.overlay.font_weight} onChange={e=>changeLayer(l=>l.overlay.font_weight=Number(e.target.value),"Changed font weight")}/></label>
                   <label className="field-label">Alignment<select value={selectedLayer.overlay.alignment} onChange={e=>changeLayer(l=>l.overlay.alignment=e.target.value as Layer["overlay"]["alignment"],"Changed text alignment")}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>

@@ -24,6 +24,7 @@ export const api={
   listAssets:()=>call<AssetEntry[]>("list_assets"),
   listGlyphs:()=>call<GlyphEntry[]>("list_glyphs"),
   listSymbols:()=>call<SymbolEntry[]>("list_symbols"),
+  listFonts:()=>call<string[]>("list_fonts"),
   searchIconify:(query:string)=>call<IconifySearchResult[]>("search_iconify_icons",{query,limit:64}),
   importIconifyIcon:(iconId:string)=>call<IconifyImportResult>("import_iconify_icon",{iconId}),
   listIconifyAttributions:()=>call<IconifyAttribution[]>("list_iconify_attributions"),

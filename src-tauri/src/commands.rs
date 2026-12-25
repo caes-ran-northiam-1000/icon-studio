@@ -185,6 +185,11 @@ pub async fn export_file(document:IconDocument,path:String,format:String,size:u3
     Ok(target.to_string_lossy().to_string())
 }
 #[tauri::command]
+pub fn list_fonts()->Vec<String>{
+    render::system_font_families()
+}
+
+#[tauri::command]
 pub fn app_info()->AppInfo{
     AppInfo{name:"Icon Studio".into(),version:env!("CARGO_PKG_VERSION").into(),engine:"Rust / resvg / Tauri 2".into(),project_format:2}
 }
