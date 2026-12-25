@@ -185,12 +185,17 @@ pub async fn export_file(document:IconDocument,path:String,format:String,size:u3
 }
 #[tauri::command]
 pub fn app_info()->AppInfo{
-    AppInfo{name:"Icon Studio".into(),version:env!("CARGO_PKG_VERSION").into(),engine:"Rust / resvg / Tauri 2".into(),project_format:1}
+    AppInfo{name:"Icon Studio".into(),version:env!("CARGO_PKG_VERSION").into(),engine:"Rust / resvg / Tauri 2".into(),project_format:2}
 }
 
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]
+    fn app_info_reports_the_current_project_format() {
+        assert_eq!(app_info().project_format,2);
+    }
+
     #[test]
     fn svg_policy_allows_standard_namespace_but_rejects_active_content(){
         assert!(safe_svg(r#"<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>"#).is_ok());
