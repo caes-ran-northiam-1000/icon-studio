@@ -44,14 +44,16 @@
 - Single-target SVG, PNG, ICO and ICNS exports.
 - Multi-format, multi-size batch export with rename/overwrite/skip conflict handling.
 - Export profiles for complete bundles, iOS, Android, macOS, Windows and web/PWA.
-- Batch export can include every saved artboard.
-- Export bundles copy the Iconify attribution ledger and generate third-party notices when applicable.
+- Batch export profiles are integrated into the live desktop workspace and use the current in-memory editor document.
+- Batch export can include every saved artboard, deduplicates formats/sizes, prevents sanitized artboard-name collisions, and explicitly reports unsupported formats/sizes.
+- Every non-empty bundle includes EXPORT_MANIFEST.json with export settings, document metadata and output/failure lists.
+- Iconify attribution and third-party notices are filtered to assets referenced by the exported artboards rather than copying unrelated historical imports.
 - XML-aware SVG validation is used at import time and again before renderer embedding.
 - Tauri icon generation step and platform bundle configuration.
 
 ## Verification status
 
-The earlier revision passed the full Ubuntu, Windows and macOS CI matrix. A later renderer test exposed an incorrectly escaped expected PNG signature; the assertion has been corrected to compare the eight actual PNG signature bytes. The latest commit must complete a fresh cross-platform run before the current source can be considered verified.
+The earlier revision passed the full Ubuntu, Windows and macOS CI matrix. A later renderer test exposed an incorrectly escaped expected PNG signature; the assertion has been corrected to compare the eight actual PNG signature bytes. The latest source revision must complete a fresh cross-platform run before the current source can be considered verified. The current hardening pass also adds regression coverage for active/saved artboard ID collisions and export naming/size validation.
 
 Do not treat the application as release-ready until the latest CI completes successfully, all legacy project fixtures and preset packs have been exercised, renderer visual snapshots are compared with v1, and native installers are tested on macOS, Windows and Linux.
 

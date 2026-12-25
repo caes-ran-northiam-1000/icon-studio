@@ -1,200 +1,116 @@
 # File formats
 
-Icon Studio uses three JSON formats. All are plain UTF-8 text, so you can read
-them, diff them and keep them in version control.
+Icon Studio's Tauri application uses UTF-8 JSON for editable projects and preset
+packs. Exported vector/raster assets are generated from the Rust rendering
+engine.
 
-| Format | Extension | Written by | Read by |
-|---|---|---|---|
-| Project | `.icstudio` | Save, autosave | Open, Recover, Batch export |
-| Preset pack | `.json` | Built-in packs, Export presets, `preset_store` | Preset library |
-| Glyph list | `.json` | You | Glyph catalog |
-
-## Project files (`.icstudio`)
-
-A project holds one icon: its canvas, background, layers and metadata.
-
-```json
-{
-  "format": "icon-studio",
-  "version": 1,
-  "document": {
-    "name": "My App Icon",
-    "author": "Jane",
-    "created_at": "2026-12-06T08:00:00+00:00",
-    "modified_at": "2026-12-06T08:20:00+00:00",
-    "canvas_size": 512,
-    "background": null
-  },
-  "selected": 0,
-  "layers": [
-    {
-      "id": "3f1c9a0e5b7d4c2e8a6f1d0b9c8e7f6a",
-      "name": "Base",
-      "visible": true,
-      "locked": false,
-      "opacity": 1.0,
-      "base": {
-        "shape": "rounded",
-        "fill": {
-          "color": "#5B8DEF",
-          "gradient": {
-            "angle": 45,
-            "stops": [
-              {"position": 0.0, "color": "#5B8DEF"},
-              {"position": 1.0, "color": "#4338CA"}
-            ]
-          }
-        },
-        "border": {"width": 0.0, "color": "#FFFFFF"},
-        "padding": {"amount": 0.08}
-      },
-      "overlay": {"kind": "none"},
-      "effects": {
-        "shadow": {
-          "enabled": true, "offset_x": 0.0, "offset_y": 0.03,
-          "blur": 0.05, "color": "#000000", "opacity": 0.3
-        },
-        "transform": {"rotation": 0.0, "scale": 1.0, "offset_x": 0.0, "offset_y": 0.0}
-      }
-    }
-  ]
-}
-```
-
-### Top level
-
-| Key | Type | Required | Notes |
-|---|---|---|---|
-| `format` | text | yes | Must be `icon-studio`. |
-| `version` | whole number | yes | `1`. Files from a newer version are refused. |
-| `document` | object | no | Metadata and canvas. Missing keys use defaults. |
-| `selected` | whole number or `null` | no | Index of the selected layer. Must match a layer. |
-| `layers` | list | no | Bottom layer first. Up to 200 layers. |
-
-Any other top-level key is kept as a warning and ignored.
-
-### `document`
-
-| Key | Range or type | Default |
+| Format | Extension | Purpose |
 |---|---|---|
-| `name` | text, up to 120 characters | `"Untitled icon"` |
-| `author` | text, up to 200 characters | `""` |
-| `created_at`, `modified_at` | ISO 8601 text | set on save |
-| `canvas_size` | 16 to 2048 | `512` |
-| `background` | fill object or `null` | `null` |
+| Project | .icstudio | Editable document with layers, groups and artboards |
+| Preset pack | .json | Built-in or user-created reusable designs |
+| Glyph list | .json | Searchable Unicode glyph catalog |
+| Export manifest | .json | Machine-readable record of a generated export bundle |
+| Vector export | .svg | Resolution-independent rendered artwork |
+| Raster export | .png, .ico, .icns | Platform and application icon assets |
 
-### Layers
+## Project files
 
-The layer fields match the preset layer fields in `docs/presets.md`, with one
-addition: `id`, a unique text identifier. A duplicate id is a warning, and the
-loader assigns a new one.
+A project is a JSON object with format "icon-studio" and version 2.
+The active artboard is represented by the top-level document metadata, layer
+stack, group list, selection and active-artboard identity. Other artboards are
+stored as independent snapshots in the artboards array.
 
-### Colours
+The top-level model includes:
 
-Colours are `#RGB`, `#RRGGBB` or `#RRGGBBAA`, in hex. Alpha is the last pair.
-Loaded colours are saved in upper case.
+| Key | Meaning |
+|---|---|
+| format, version | Format identifier and schema version |
+| document | Name, author, timestamps, canvas size and optional background |
+| selected | Selected layer index on the active artboard, or null |
+| layers | Active artboard layer stack |
+| groups | Active artboard groups and member layer IDs |
+| artboards | Inactive artboard snapshots |
+| active_artboard_id, active_artboard_name | Stable active-artboard identity and label |
 
-### Image and SVG asset paths
+Each artboard snapshot stores its ID, name, canvas size, optional background,
+selected layer, layers and groups. The active artboard and saved artboards share
+one unique ID namespace. On load, the compatibility repair pass assigns new IDs
+when legacy or damaged documents contain duplicate layer, group or artboard IDs.
 
-A `file` overlay's `file_path` may use one of three forms:
+Layer data includes shape geometry, custom SVG path data, solid/linear/radial
+fills, gradient stops, stroke settings, padding, overlays, typography, opacity,
+visibility/lock state and effects. Groups retain their own visibility, lock,
+opacity, transform and member IDs.
 
-- A normal relative path such as `user/mark.svg` is resolved against the
-  per-user asset library (`<Icon Studio data folder>/assets`). Imported files
-  are copied there, so their original download or desktop location is not
-  required after import.
-- `@symbols/shapes/star-outline.svg` points into the application's bundled
-  `data/symbols/` library. `@bundled/...` points into the bundled `assets/`
-  directory. These virtual paths remain stable in source, wheel and frozen
-  installations; they do not expose PyInstaller's temporary extraction path.
-- An absolute path remains supported for compatibility with older projects
-  and intentionally external resources.
+## Compatibility and limits
 
-The validator also checks legacy project-folder-relative paths. Moving a
-project file does not automatically copy its user-library assets; use the
-same Icon Studio user data folder or import the overlay file on the new
-machine.
+The loader accepts the original version 1 project shape and fills in defaults
+for fields introduced by version 2. It upgrades the in-memory model to v2;
+opening a file does not rewrite it. Saving writes the v2 structure. Files with a
+version newer than the application supports are rejected rather than silently
+downgraded.
 
-### Writing
+Current safety limits include:
 
-Saves write to a temporary file in the same folder, then replace the target
-in one step. A crash during a save leaves the previous file intact. Temporary
-files start with `.tmp-` and are cleaned up on failure.
+- Project JSON is limited to 20 MiB.
+- A layer stack is limited to 200 layers.
+- A project can contain at most 25 artboards including the active artboard.
+- SVG path data is limited in size and segment count.
+- Gradients have bounded stop counts and validated, ordered stop positions.
 
-### Autosave files
+Colors use #RGB, #RRGGBB or #RRGGBBAA hexadecimal notation. Alpha is the
+final pair of digits.
 
-Autosaves are project files in the user data folder, named after the editing
-session. Each has a `.meta.json` sidecar:
+## Asset references
 
-```json
-{
-  "session": "9b2e...",
-  "name": "My App Icon",
-  "original": "/Users/jane/Icons/my-app.icstudio",
-  "saved_at": "2026-12-06T08:20:00+00:00"
-}
-```
+Imported user assets are copied into the managed application asset library and
+referenced with paths such as user/mark.svg. Bundled resources use virtual
+references such as @symbols/... or @bundled/....
 
-Autosaves are removed on a successful save, and when the user discards
-changes. Stale autosaves are pruned after 50 files are kept.
+The native renderer resolves managed, canonicalized asset locations only.
+Arbitrary absolute filesystem paths are not resolved by the renderer. If an
+older project contains an absolute image path, import that image through the
+asset library and replace the old reference before exporting on the migrated
+application.
 
-## Preset packs (`.json`)
+Moving a project file does not automatically move the separately managed user
+asset library. For portability across machines, keep the same user asset folder
+or re-import the required assets. A future portable project-package format
+will embed linked assets.
 
-```json
-{
-  "format": "icon-studio-presets",
-  "version": 1,
-  "pack": "geometric",
-  "title": "Geometric",
-  "presets": [
-    {
-      "name": "Flat Circle",
-      "description": "A single flat sky-blue circle.",
-      "tags": ["flat", "circle"],
-      "layers": [
-        {"name": "Base", "base": {"shape": "circle", "fill": {"color": "#0EA5E9"}}}
-      ]
-    }
-  ]
-}
-```
+## Batch export bundles
 
-Full field lists are in `docs/presets.md`. The user's own presets are kept in
-one file, `my-presets.json`, in the user preset folder, using this same format.
-Before any rewrite, the app copies an invalid file to `my-presets.bak.json`.
+The desktop workspace exposes export profiles for complete bundles, iOS,
+Android, macOS, Windows and web/PWA. A bundle can include the active artboard
+and every saved artboard, and supports rename, overwrite and skip conflict
+policies.
 
-## Glyph lists (`.json`)
+The exporter writes EXPORT_MANIFEST.json for a non-empty bundle. The manifest
+records its format/version, generation timestamp, document name/author, chosen
+formats and sizes, artboard selection, conflict policy, written files, skipped
+files and failures. Invalid formats and unsupported format/size combinations
+are reported rather than silently disappearing from the result.
 
-```json
-{
-  "format": "icon-studio-glyphs",
-  "version": 1,
-  "glyphs": [
-    {"char": "★", "name": "Star", "category": "Shapes", "tags": ["favorite"]}
-  ]
-}
-```
+When an exported document references Iconify-imported assets, the bundle
+contains ICONIFY_ATTRIBUTIONS.json and THIRD_PARTY_NOTICES.md filtered to the
+imported assets actually referenced by its exported artboards. Unused items
+from the user's import history are not copied into the bundle.
 
-| Key | Required | Notes |
-|---|---|---|
-| `char` | yes | Exactly one character. |
-| `name` | no | Defaults to the Unicode character name. |
-| `category` | no | Defaults to `Other`. |
-| `tags` | no | Lower-cased and used by search. |
+## Preset packs and glyph lists
 
-A file entry with a character already in the built-in list replaces it.
+Preset packs use format "icon-studio-presets" and contain pack metadata plus
+a presets array. Each preset contains a name, description, tags and one or
+more layers; optional groups, canvas size and background preserve richer user
+designs.
 
-## Compatibility rules
+Glyph lists use format "icon-studio-glyphs" and contain a glyphs array.
+Each entry has a character and may include a name, category and search tags.
 
-- A newer `version` is refused with a message. An older one loads, and missing
-  keys take their defaults.
-- Unknown keys are ignored with a warning, so one app version can open files
-  written by a slightly newer one.
-- Changing the meaning of an existing key requires a new `version` number and
-  a migration in `model/serialize.py`.
+## Persistence
 
-## Validation
-
-`model/validate.py` checks every file before any object is built. Problems are
-reported with a JSON path, such as `$.layers[2].base.fill.color`, and each is
-either an error (the file won't open) or a warning (it opens, and the problem
-is shown to the user).
+Project saves use a temporary file in the destination folder and replace the
+target only after the complete serialized document has been written. Recovery
+snapshots are stored in the platform application-data directory and are
+separate from the user's project file. Settings, recent-project paths, user
+presets, reusable components, imported assets and Iconify attribution records
+are also stored in application data.

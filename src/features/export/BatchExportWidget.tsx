@@ -65,7 +65,7 @@ export default function BatchExportWidget({ document }: { document: IconDocument
     {message&&<div className={`batch-export-message ${messageKind}`} role={messageKind==="error"?"alert":"status"} aria-live="polite">
       {messageKind==="success"?<CheckCircle2 size={13}/>:messageKind==="warning"?<AlertTriangle size={13}/>:<XCircle size={13}/>}
       <span>{message}</span>
-      {messageDetails&&<details><summary>View failed items</summary><pre>{messageDetails}</pre></details>}
+      {messageDetails&&<details><summary>View export details</summary><pre>{messageDetails}</pre></details>}
     </div>}
   </div>;
 }

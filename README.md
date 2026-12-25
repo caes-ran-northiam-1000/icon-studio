@@ -74,12 +74,15 @@ The Rust loader reads the original JSON-based `.icstudio` version 1 project form
 - Local asset import, searchable asset library and safe deletion of user-imported assets.
 - Project open/save, native recent-project menu, persistent preferences, configurable autosave and recovery snapshots.
 - Rust SVG and PNG rendering, plus PNG, SVG, ICO and ICNS export.
-- Multi-format and multi-size export bundle command, including optional all-artboard export and conflict policies.
+- Integrated multi-format and multi-size export profiles for complete, iOS, Android, macOS, Windows and web/PWA targets, including optional all-artboard export and conflict policies.
+- Export manifests, collision-safe artboard filenames, explicit invalid-size reporting and attribution notices scoped to assets actually used in the exported documents.
 - Cross-platform GitHub Actions verification workflow.
 
 ## Advanced editor foundations
 
 The current branch extends the v1 document model with custom SVG path data, radial and linear gradients, configurable stroke caps/joins/dashes, typography properties, adjacent layer groups and multiple artboards. The workspace now exposes those controls, supports grouping and reusable components, includes platform mask previews and selectable export profiles, and provides direct node dragging for simple absolute move/line polygon paths. Precision coordinate editing and node insertion/removal are also available. Radial gradients expose draggable center and radius handles, while linear gradients expose draggable start/end endpoints that update the angle directly on the artboard. The Rust renderer caches the host system font database and the text inspector offers a searchable native font-family list.
+
+The batch-export profile selector is part of the live desktop workspace and exports the current in-memory editor document (not a potentially stale copy of native state). Export bundles include EXPORT_MANIFEST.json with the selected formats, sizes, document metadata, output list and any skipped/failed items. Artboard names are normalized into collision-safe filenames, and invalid sizes are reported rather than silently omitted.
 
 Iconify search/import is wired to its public API. Imported SVG files are XML-validated, checked for active content and external references, then stored locally. Collection author and license metadata are retained in an attribution ledger and copied into batch bundles as `ICONIFY_ATTRIBUTIONS.json` and `THIRD_PARTY_NOTICES.md`. The external icon set is fetched only when the user searches or imports; it is not embedded as a remote runtime dependency.
 
