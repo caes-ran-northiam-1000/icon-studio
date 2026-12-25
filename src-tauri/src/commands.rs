@@ -44,7 +44,7 @@ fn validate_raster_asset(extension:&str,bytes:&[u8])->Result<(),String>{
         "ico"=>bytes.starts_with(&[0x00,0x00,0x01,0x00]),
         _=>false,
     };
-    if valid{Ok(())}else{Err(format!(format!("The selected file is not a valid {} image.", extension.to_uppercase())))}
+    if valid{Ok(())}else{Err(format!("The selected file is not a valid {} image.", extension.to_uppercase()))}
 }
 
 #[derive(Debug,Clone,Serialize)]
