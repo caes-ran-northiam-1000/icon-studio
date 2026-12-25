@@ -2,6 +2,8 @@ use crate::model::{IconDocument, ModelError};
 use std::{fs, io::Write, path::{Path, PathBuf}};
 use thiserror::Error;
 
+const MAX_PROJECT_BYTES: usize = 20 * 1024 * 1024;
+
 #[derive(Debug, Error)]
 pub enum StorageError {
     #[error("File operation failed: {0}")]
@@ -10,10 +12,16 @@ pub enum StorageError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Model(#[from] ModelError),
+    #[error("Project files cannot exceed 20 MB")]
+    TooLarge,
 }
 
 pub fn load_project(path: &Path) -> Result<IconDocument, StorageError> {
+    if fs::metadata(path)?.len() > MAX_PROJECT_BYTES as u64 {
+        return Err(StorageError::TooLarge);
+    }
     let bytes = fs::read(path)?;
+    if bytes.len() > MAX_PROJECT_BYTES { return Err(StorageError::TooLarge); }
     let mut document: IconDocument = serde_json::from_slice(&bytes)?;
     document.repair_duplicate_ids();
     document.version = 2;
@@ -30,6 +38,7 @@ pub fn save_project(path: &Path, document: &IconDocument) -> Result<(), StorageE
     let parent = target.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent)?;
     let bytes = serde_json::to_vec_pretty(document)?;
+    if bytes.len() > MAX_PROJECT_BYTES { return Err(StorageError::TooLarge); }
 
     // NamedTempFile::persist atomically replaces an existing destination on
     // supported platforms, including Windows; a failed write preserves it.
@@ -43,6 +52,16 @@ pub fn save_project(path: &Path, document: &IconDocument) -> Result<(), StorageE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn oversized_project_files_are_rejected_before_deserialization() {
+        let temp=tempfile::tempdir().unwrap();
+        let path=temp.path().join("oversized.icstudio");
+        let file=fs::File::create(&path).unwrap();
+        file.set_len(MAX_PROJECT_BYTES as u64+1).unwrap();
+        assert!(matches!(load_project(&path),Err(StorageError::TooLarge)));
+    }
 
     #[test]
     fn project_round_trip_preserves_document() {
