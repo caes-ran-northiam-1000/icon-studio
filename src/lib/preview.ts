@@ -42,9 +42,11 @@ function gradientDefs(document: IconDocument) {
   return document.layers.map((layer,index) => {
     const gradient=layer.base.fill.gradient;
     const stops=gradient?.stops.map(stop=>{const c=colorWithAlpha(stop.color);return `<stop offset="${stop.position*100}%" stop-color="${c.color}" stop-opacity="${c.opacity}"/>`;}).join("") ?? "";
+    const angle=(gradient?.angle ?? 0)*Math.PI/180;
+    const dx=Math.cos(angle)*50,dy=Math.sin(angle)*50;
     const gradientMarkup=!gradient?"":gradient.kind==="radial"
       ? `<radialGradient id="g-${index}" cx="${gradient.center_x*100}%" cy="${gradient.center_y*100}%" r="${gradient.radius*100}%">${stops}</radialGradient>`
-      : `<linearGradient id="g-${index}" gradientTransform="rotate(${gradient.angle})">${stops}</linearGradient>`;
+      : `<linearGradient id="g-${index}" x1="${(50-dx).toFixed(2)}%" y1="${(50-dy).toFixed(2)}%" x2="${(50+dx).toFixed(2)}%" y2="${(50+dy).toFixed(2)}%">${stops}</linearGradient>`;
     const shadow=layer.effects.shadow;
     if(!shadow.enabled)return gradientMarkup;
     const shadowColor=colorWithAlpha(shadow.color);

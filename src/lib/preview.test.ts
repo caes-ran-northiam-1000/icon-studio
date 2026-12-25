@@ -43,6 +43,17 @@ describe("localPreview", () => {
     expect(svg).not.toContain("alert(1)");
   });
 
+  it("matches the native renderer's centered linear-gradient geometry", () => {
+    const document = starterDocument();
+    document.layers[0].base.fill.gradient = {
+      kind: "linear", angle: 0, center_x: 0.5, center_y: 0.5, radius: 0.5,
+      stops: [{ position: 0, color: "#000000" }, { position: 1, color: "#FFFFFF" }],
+    };
+    const svg = localPreview(document);
+    expect(svg).toContain('x1="0.00%" y1="50.00%" x2="100.00%" y2="50.00%"');
+    expect(svg).not.toContain("gradientTransform");
+  });
+
   it("supports radial gradients", () => {
     const document = starterDocument();
     document.layers[0].base.fill.gradient = {
