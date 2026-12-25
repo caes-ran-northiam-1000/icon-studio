@@ -36,6 +36,7 @@
 - Undo/redo, configurable periodic autosave/recovery and persistent preferences.
 - Global keyboard shortcuts for document actions, editing, grouping, deletion, layer ordering and canvas zoom.
 - Optional center snapping with live horizontal/vertical alignment guides; Option temporarily bypasses snapping.
+- Radial gradient center and radius can be adjusted with direct artboard handles.
 - Accurate unsaved-change indicator with save-race protection.
 - Native app metadata reports project format v2.
 - Accurate unsaved-change indicator with save-race protection.
@@ -60,7 +61,7 @@ Do not treat the application as release-ready until the latest CI completes succ
 - Bézier control-handle editing and complete curve/compound-path manipulation.
 - Masks, clipping paths, richer blend modes and composable effects.
 - Font discovery, shaping and embedding.
-- Group-aware snapping, guides, precise selection bounds and multi-object marquee selection.
+- Group-aware snapping, precise selection bounds, multi-object marquee selection and linear-gradient endpoint handles.
 - Portable project packages with embedded linked assets.
 - Iconify licensing edge-case handling and broader catalog/collection browsing.
 - Automated export visual regression fixtures and per-platform install/sign/release validation.
