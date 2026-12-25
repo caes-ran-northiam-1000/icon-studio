@@ -1,6 +1,7 @@
 mod catalog;
 mod commands;
 mod iconify;
+mod svg_sanitizer;
 mod export_batch;
 mod model;
 mod render;
@@ -30,7 +31,6 @@ pub fn run() {
             session::autosave_document, session::restore_autosave, session::clear_autosave,
             session::remember_project, session::list_recent_projects,
             session::save_user_preset, session::delete_user_preset, session::list_user_presets,
-            session::list_components, session::save_component, session::delete_component,
             session::list_components, session::save_component, session::delete_component
         ])
         .run(tauri::generate_context!())

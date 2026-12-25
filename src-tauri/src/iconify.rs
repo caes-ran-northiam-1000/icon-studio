@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{fs, time::Duration};
 use tauri::{AppHandle, Manager};
@@ -28,7 +28,7 @@ pub struct IconifySearchResult {
     pub license_url: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IconifyAttribution {
     pub icon_id: String,
     pub author_name: String,
@@ -75,23 +75,8 @@ fn valid_identifier(value: &str) -> bool {
 }
 
 fn safe_svg(source: &str) -> Result<(), String> {
-    if source.len() > 1024 * 1024 {
-        return Err(IconifyError::Response("SVG exceeds the 1 MiB import limit".into()).to_string());
-    }
-    let lower = source.to_ascii_lowercase();
-    if !lower.contains("<svg") {
-        return Err(IconifyError::Response("The API response is not an SVG document".into()).to_string());
-    }
-    let forbidden = [
-        "<script", "<foreignobject", "<iframe", "<!doctype", "<!entity",
-        "javascript:", "file://", "onload=", "onerror=", "onbegin=",
-        "href=\"http", "href='http", "xlink:href=\"http", "xlink:href='http",
-        "url(http", "url('http", "url(\"http", "@import",
-    ];
-    if forbidden.iter().any(|needle| lower.contains(needle)) {
-        return Err(IconifyError::Response("The SVG contains active content or an external reference".into()).to_string());
-    }
-    Ok(())
+    crate::svg_sanitizer::validate_svg(source,1024*1024)
+        .map_err(IconifyError::Response)
 }
 
 fn write_json_atomic(path: &std::path::Path, value: &Value) -> Result<(), String> {

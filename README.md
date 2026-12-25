@@ -26,6 +26,12 @@ npm run build
 npm test
 ```
 
+Generate the native application icons once before running Rust/Tauri commands:
+
+```bash
+npm run icons
+```
+
 Run the Rust backend checks:
 
 ```bash

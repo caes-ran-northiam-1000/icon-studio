@@ -128,7 +128,7 @@ pub fn list_user_presets(app: AppHandle) -> Result<Vec<Value>, String> {
     Ok(presets.into_iter().map(|p| {
         let name = p.get("name").and_then(Value::as_str).unwrap_or("Untitled");
         json!({
-            "id": format!("{}/{}",pack_id,name.to_ascii_lowercase().replace(' ','-')),
+            "id": format!("{}/{}",pack_id,name.to_ascii_lowercase().replace(' ', "-")),
             "pack": pack_id, "category": category, "name": name,
             "description": p.get("description").and_then(Value::as_str).unwrap_or(""),
             "tags": p.get("tags").cloned().unwrap_or_else(|| json!([])),

@@ -16,7 +16,7 @@ enum CommandError{
     #[error("Document state is unavailable")]State,
 }
 impl From<CommandError> for String{fn from(value:CommandError)->Self{value.to_string()}}
-fn lock_document(state:&State<'_,AppState>)->Result<MutexGuard<'_,IconDocument>,String>{
+fn lock_document<'a>(state:&'a State<'_,AppState>)->Result<MutexGuard<'a,IconDocument>,String>{
     state.document.lock().map_err(|_|CommandError::State.to_string())
 }
 fn app_data(app:&AppHandle)->Result<PathBuf,String>{
@@ -31,16 +31,9 @@ fn resource_root(app:&AppHandle)->Result<PathBuf,String>{
 }
 
 fn safe_svg(source:&str)->Result<String,String>{
-    let lower=source.to_ascii_lowercase();
-    let forbidden=["<!doctype","<!entity","<script","<foreignobject","<iframe","javascript:",
-        "file://","onload=","onerror=","onbegin=","href=\"http","href='http",
-        "xlink:href=\"http","xlink:href='http","url(http","url('http","url(\"http",
-        "href=\"data:","xlink:href=\"data:"];
-    if forbidden.iter().any(|needle|lower.contains(needle)){
-        return Err(CommandError::Asset("SVG contains scripts, external references, or unsafe content".into()).to_string());
-    }
-    if !lower.contains("<svg"){return Err(CommandError::Asset("File does not contain an SVG root".into()).to_string());}
-    Ok(source.to_owned())
+    crate::svg_sanitizer::validate_svg(source,5*1024*1024)
+        .map(|()|source.to_owned())
+        .map_err(|message|CommandError::Asset(message).to_string())
 }
 
 #[derive(Debug,Clone,Serialize)]

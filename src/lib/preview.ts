@@ -22,7 +22,10 @@ function shape(shapeName: string, customPath: string, x: number, y: number, widt
     const points = Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?.25:.5;return `${cx+Math.cos(a)*width*r},${cy+Math.sin(a)*height*r}`;}).join(" ");
     return `<polygon points="${points}"/>`;
   }
-  if (shapeName === "hexagon") return `<polygon points="${cx},${y} ${x+width},${y+height*.25} ${x+width},${y+height*.75} ${cx},${y+height} ${x},${y+height*.75} ${x},${y+height*.25}"/>`;
+  if (shapeName === "hexagon") {
+    const points = Array.from({length:6},(_,i)=>{const a=(-90+i*60)*Math.PI/180;return `${cx+Math.cos(a)*width/2},${cy+Math.sin(a)*height/2}`;}).join(" ");
+    return `<polygon points="${points}"/>`;
+  }
   const radius = shapeName === "squircle" ? width*.34 : shapeName === "badge" ? width*.18 : width*.22;
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}"/>`;
 }
@@ -61,6 +64,7 @@ function layerMarkup(layer: Layer,index: number,size: number) {
   if(overlay.kind==="symbol"){
     const r=box*.3;
     if(overlay.symbol==="dot")top=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${overlayColor.color}" fill-opacity="${opacity}"/>`;
+    else if(overlay.symbol==="sparkle")top=`<path d="M ${cx} ${cy-r} Q ${cx} ${cy} ${cx+r} ${cy} Q ${cx} ${cy} ${cx} ${cy+r} Q ${cx} ${cy} ${cx-r} ${cy} Q ${cx} ${cy} ${cx} ${cy-r} Z" fill="${overlayColor.color}" fill-opacity="${opacity}"/>`;
     else if(overlay.symbol==="plus")top=`<path d="M ${cx-r} ${cy} H ${cx+r} M ${cx} ${cy-r} V ${cy+r}" stroke="${overlayColor.color}" stroke-width="${Math.max(2,r*.25)}" stroke-linecap="round"/>`;
     else if(overlay.symbol==="cross")top=`<path d="M ${cx-r} ${cy-r} L ${cx+r} ${cy+r} M ${cx+r} ${cy-r} L ${cx-r} ${cy+r}" stroke="${overlayColor.color}" stroke-width="${Math.max(2,r*.25)}" stroke-linecap="round"/>`;
     else if(overlay.symbol==="check")top=`<path d="M ${cx-r} ${cy} l ${r*.6} ${r*.6} l ${r*1.2} -${r*1.2}" fill="none" stroke="${overlayColor.color}" stroke-width="${Math.max(2,r*.25)}" stroke-linecap="round" stroke-linejoin="round"/>`;

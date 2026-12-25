@@ -79,10 +79,17 @@ fn shape_path(shape: &str, custom_path: &str, x: f32, y: f32, w: f32, h: f32) ->
         "square" => format!("M{x},{y} h{w} v{h} h-{} Z", w),
         "circle" => format!("M{cx},{} a{},{} 0 1,0 0,{} a{},{} 0 1,0 0,-{}", y, w/2.0, h/2.0, h, w/2.0, h/2.0, h),
         "diamond" => format!("M{cx},{y} L{},{} L{cx},{} L{x},{cy} Z", x+w, cy, y+h),
-        "hexagon" => format!("M{},{} L{},{} L{},{} L{},{} L{},{} L{},{} Z",
-            cx,y,x+w,y+h*0.25,x+w,y+h*0.75,cx,y+h,x,y+h*0.75,x,y+h*0.25),
+        "hexagon" => {
+            let mut d=String::new();
+            for index in 0..6 {
+                let angle=(-90.0_f32+index as f32*60.0).to_radians();
+                d.push_str(&format!("{}{},{}",if index==0{"M"}else{"L"},cx+(w/2.0)*angle.cos(),cy+(h/2.0)*angle.sin()));
+            }
+            d.push_str(" Z");
+            d
+        },
         "star" | "badge" | "squircle" => {
-            let points: usize = if shape == "star" { 10 } else if shape == "badge" { 96 } else { 128 };
+            let points: usize = if shape == "star" { 10 } else if shape == "badge" { 144 } else { 180 };
             let mut d = String::new();
             for i in 0..points {
                 let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / points as f32;
@@ -136,11 +143,8 @@ fn data_image(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Path>
     let bytes = fs::read(path).ok()?;
     if bytes.len() > 5 * 1024 * 1024 { return None; }
     if extension == "svg" {
-        let source = String::from_utf8(bytes.clone()).ok()?;
-        let lower = source.to_ascii_lowercase();
-        let forbidden = ["<script","foreignobject","javascript:","<!doctype","<!entity","file://",
-            "onload=","onerror=","href=\"http","href='http","url(http","@import"];
-        if forbidden.iter().any(|needle| lower.contains(needle)) { return None; }
+        let source = String::from_utf8(bytes).ok()?;
+        crate::svg_sanitizer::validate_svg(&source,5*1024*1024).ok()?;
     }
     Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
@@ -199,6 +203,9 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
             };
             if overlay.symbol=="dot" {
                 body.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{s}\" fill=\"{}\" fill-opacity=\"{opacity:.4}\"/>",color.0));
+            } else if overlay.symbol=="sparkle" {
+                body.push_str(&format!("<path d=\"M{cx},{} Q{cx},{cy} {},{cy} Q{cx},{cy} {cx},{} Q{cx},{cy} {},{cy} Q{cx},{cy} {cx},{} Z\" fill=\"{}\" fill-opacity=\"{opacity:.4}\"/>",
+                    cy-s,cx+s,cy+s,cx-s,cy-s,color.0));
             } else {
                 body.push_str(&format!("<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-opacity=\"{opacity:.4}\" stroke-width=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>",color.0,(s*0.25).max(1.0)));
             }
