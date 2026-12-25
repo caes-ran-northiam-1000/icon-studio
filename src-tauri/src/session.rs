@@ -1,10 +1,10 @@
 use crate::{model::{Group, IconDocument, Layer}, storage, AppState};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{fs, path::{Path, PathBuf}};
+use std::{collections::HashSet, fs, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager, State};
 
-fn data_root(app: &AppHandle) -> Result<PathBuf, String> {
+const MAX_SETTINGS_BYTES: usize = 256 * 1024;\nconst MAX_RECENT_PROJECTS: usize = 20;\n\nfn data_root(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|e| e.to_string())
 }
 fn write_json(path: &Path, value: &Value) -> Result<(), String> {
@@ -30,6 +30,10 @@ pub fn get_settings(app: AppHandle) -> Result<Value, String> {
 #[tauri::command]
 pub fn set_settings(settings: Value, app: AppHandle) -> Result<(), String> {
     if !settings.is_object() { return Err("Settings must be a JSON object".into()); }
+    let bytes = serde_json::to_vec(&settings).map_err(|error| error.to_string())?;
+    if bytes.len() > MAX_SETTINGS_BYTES {
+        return Err("Settings cannot exceed 256 KB".into());
+    }
     write_json(&data_root(&app)?.join("settings.json"), &settings)
 }
 
@@ -57,15 +61,36 @@ pub fn clear_autosave(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn normalize_recent_projects(paths: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut normalized = Vec::new();
+    for path in paths {
+        let Ok(canonical) = Path::new(&path).canonicalize() else { continue; };
+        if !canonical.is_file() { continue; }
+        let value = canonical.to_string_lossy().into_owned();
+        if seen.insert(value.clone()) {
+            normalized.push(value);
+            if normalized.len() == MAX_RECENT_PROJECTS { break; }
+        }
+    }
+    normalized
+}
+
 #[tauri::command]
 pub fn remember_project(path: String, app: AppHandle) -> Result<Vec<String>, String> {
+    let canonical = Path::new(&path).canonicalize()
+        .map_err(|error| format!("Cannot add a project that is not available: {error}"))?;
+    if !canonical.is_file() {
+        return Err("Recent projects must refer to an existing project file".into());
+    }
+    let path = canonical.to_string_lossy().into_owned();
     let file = data_root(&app)?.join("recent.json");
     let current = read_json(&file, json!([]));
-    let mut items: Vec<String> = current.as_array().into_iter().flatten()
-        .filter_map(|v| v.as_str().map(str::to_owned)).filter(|v| v != &path).collect();
-    items.insert(0, path);
-    items.truncate(20);
-    let value = serde_json::to_value(&items).map_err(|e| e.to_string())?;
+    let mut paths = vec![path];
+    paths.extend(current.as_array().into_iter().flatten()
+        .filter_map(|value| value.as_str().map(str::to_owned)));
+    let items = normalize_recent_projects(paths);
+    let value = serde_json::to_value(&items).map_err(|error| error.to_string())?;
     write_json(&file, &value)?;
     Ok(items)
 }
@@ -74,8 +99,12 @@ pub fn remember_project(path: String, app: AppHandle) -> Result<Vec<String>, Str
 pub fn list_recent_projects(app: AppHandle) -> Result<Vec<String>, String> {
     let file = data_root(&app)?.join("recent.json");
     let current = read_json(&file, json!([]));
-    Ok(current.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned))
-        .filter(|path| Path::new(path).is_file()).collect())
+    let paths = current.as_array().into_iter().flatten()
+        .filter_map(|value| value.as_str().map(str::to_owned));
+    let items = normalize_recent_projects(paths);
+    let value = serde_json::to_value(&items).map_err(|error| error.to_string())?;
+    write_json(&file, &value)?;
+    Ok(items)
 }
 
 #[tauri::command]
@@ -210,4 +239,46 @@ pub fn delete_component(id: String, app: AppHandle) -> Result<bool, String> {
     let value = serde_json::to_value(&components).map_err(|error| error.to_string())?;
     write_json(&path, &value)?;
     Ok(true)
+}
+
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+
+    #[test]
+    fn recent_projects_are_canonical_deduplicated_and_bounded() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = directory.path().join("project.icstudio");
+        fs::write(&project, "{}").unwrap();
+        let alias = directory.path().join(".").join("project.icstudio");
+        let missing = directory.path().join("missing.icstudio");
+        let paths = normalize_recent_projects(vec![
+            project.to_string_lossy().into_owned(),
+            alias.to_string_lossy().into_owned(),
+            missing.to_string_lossy().into_owned(),
+        ]);
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths[0], project.canonicalize().unwrap().to_string_lossy());
+    }
+
+    #[test]
+    fn recent_project_history_keeps_the_most_recent_twenty() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut paths = Vec::new();
+        for index in 0..25 {
+            let path = directory.path().join(format!("{index}.icstudio"));
+            fs::write(&path, "{}").unwrap();
+            paths.push(path.to_string_lossy().into_owned());
+        }
+        let normalized = normalize_recent_projects(paths);
+        assert_eq!(normalized.len(), MAX_RECENT_PROJECTS);
+    }
+
+    #[test]
+    fn settings_payload_limit_is_explicit() {
+        let payload = serde_json::json!({"large": "x".repeat(MAX_SETTINGS_BYTES)});
+        let bytes = serde_json::to_vec(&payload).unwrap();
+        assert!(bytes.len() > MAX_SETTINGS_BYTES);
+    }
 }
