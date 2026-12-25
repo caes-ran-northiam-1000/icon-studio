@@ -641,7 +641,8 @@ function App() {
   };
 
   const startPathNodeDrag = (event: ReactPointerEvent<SVGCircleElement>, index: number) => {
-    if (!editablePolygonPath || event.button !== 0) return;
+    const group=selectedLayer?.group_id ? documentRef.current.groups.find(item=>item.id===selectedLayer.group_id) : null;
+    if (!editablePolygonPath || !selectedLayer || selectedLayer.locked || group?.locked || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     pathDragRef.current = {
@@ -679,7 +680,8 @@ function App() {
   };
 
   const startGradientHandleDrag = (event: ReactPointerEvent<SVGCircleElement>, handle: "center" | "radius") => {
-    if (!selectedLayer?.base.fill.gradient || selectedLayer.base.fill.gradient.kind!=="radial" || event.button!==0) return;
+    const group=selectedLayer?.group_id ? documentRef.current.groups.find(item=>item.id===selectedLayer.group_id) : null;
+    if (!selectedLayer || selectedLayer.locked || group?.locked || !selectedLayer.base.fill.gradient || selectedLayer.base.fill.gradient.kind!=="radial" || event.button!==0) return;
     event.preventDefault();event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     gradientDragRef.current={
