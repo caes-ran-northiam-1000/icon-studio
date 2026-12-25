@@ -1,7 +1,7 @@
 use crate::{model::{Group, IconDocument, Layer}, storage, AppState};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashSet, fs, path::{Path, PathBuf}};
+use std::{collections::HashSet, fs, io::Read, path::{Path, PathBuf}};
 use tauri::{AppHandle, Manager, State};
 
 const MAX_SETTINGS_BYTES: usize = 256 * 1024;
@@ -35,11 +35,14 @@ fn read_json(path: &Path, fallback: Value) -> Value {
 }
 
 fn read_settings(path: &Path) -> Result<Value, String> {
-    let bytes = match fs::read(path) {
-        Ok(bytes) => bytes,
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
         Err(error) => return Err(format!("Could not read application settings: {error}")),
     };
+    let mut bytes = Vec::with_capacity(MAX_SETTINGS_BYTES.min(16 * 1024));
+    file.take((MAX_SETTINGS_BYTES + 1) as u64).read_to_end(&mut bytes)
+        .map_err(|error| format!("Could not read application settings: {error}"))?;
     if bytes.len() > MAX_SETTINGS_BYTES {
         return Err("Application settings exceed the 256 KB safety limit; the original file was left untouched".into());
     }
