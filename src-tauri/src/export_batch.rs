@@ -194,7 +194,7 @@ pub async fn export_batch(
                     continue;
                 }
                 for size in &unique_sizes {
-                    let supported=supported_size(format,size);
+                    let supported=supported_size(format,*size);
                     if !supported{
                         if index==0{report.failed.push(format!("Unsupported {format} size: {size}px"));}
                         continue;
