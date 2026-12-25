@@ -5,7 +5,7 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
 };
 use thiserror::Error;
 
@@ -287,12 +287,12 @@ pub fn render_svg(document:&IconDocument,asset_root:Option<&Path>,resource_root:
         esc(&document.document.name))
 }
 
-fn system_font_database() -> &'static resvg::usvg::fontdb::Database {
-    static FONT_DB: OnceLock<resvg::usvg::fontdb::Database> = OnceLock::new();
+fn system_font_database() -> &'static Arc<resvg::usvg::fontdb::Database> {
+    static FONT_DB: OnceLock<Arc<resvg::usvg::fontdb::Database>> = OnceLock::new();
     FONT_DB.get_or_init(|| {
         let mut database = resvg::usvg::fontdb::Database::new();
         database.load_system_fonts();
-        database
+        Arc::new(database)
     })
 }
 
