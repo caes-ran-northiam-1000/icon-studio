@@ -8,6 +8,7 @@ import {
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
+import BatchExportWidget from "./features/export/BatchExportWidget";
 import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-editor";
 import { linearGradientAngleFromHandle, linearGradientEndpoints } from "./lib/gradient-editor";
 import type { PathNode } from "./lib/path-editor";
@@ -1269,6 +1270,7 @@ function App() {
           <footer className="preferences-footer"><span><span className="status-dot"/> Saved locally</span><button className="primary-button" onClick={()=>setShowPreferences(false)}>Done</button></footer>
         </section>
       </div>}
+      {desktop && <BatchExportWidget document={document}/>}
       <footer className="app-footer">
         <div className="footer-left"><span className="status-dot"/><span>{error ? "Needs attention" : desktop ? appInfo?.engine || "Rust backend" : "Interactive preview"}</span>{error && <span className="error-inline" title={error}>{error}</span>}</div>
         <div className="footer-right"><button onClick={newProject}><Plus size={13}/> New</button><button onClick={openProject}><FolderOpen size={13}/> Open</button><span className="footer-divider"/><span>{filePath ? filePath.split(/[\\/]/).pop() : "Unsaved project"}</span></div>

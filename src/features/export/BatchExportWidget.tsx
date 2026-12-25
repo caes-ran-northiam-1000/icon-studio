@@ -2,9 +2,10 @@ import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { AlertTriangle, Archive, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
 import { api, isDesktop } from "../../lib/bridge";
+import type { IconDocument } from "../../contracts";
 import { EXPORT_PROFILES, getExportProfile } from "./profiles";
 
-export default function BatchExportWidget() {
+export default function BatchExportWidget({ document }: { document: IconDocument }) {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [messageKind,setMessageKind]=useState<"success"|"warning"|"error">("success");
@@ -24,20 +25,21 @@ export default function BatchExportWidget() {
       const profile=getExportProfile(profileId);
       setMessageKind("success");
       setMessage(`Preparing ${profile.name.toLowerCase()}…`);
-      const document=await api.getDocument();
       const result=await api.exportBatch(document,directory,document.document.name,
         profile.formats,profile.sizes,conflict,includeAllArtboards);
       const parts=[`Created ${result.written.length} files`];
       if(result.skipped.length)parts.push(`skipped ${result.skipped.length}`);
       if(result.failed.length)parts.push(`${result.failed.length} failed`);
-      setMessageKind(result.failed.length || !result.written.length ? "warning" : "success");
-      setMessageDetails(result.failed.join("\n"));
+      setMessageKind(result.failed.length || result.skipped.length || !result.written.length ? "warning" : "success");
+      setMessageDetails([...result.failed.map(item=>`Failed: ${item}`),...result.skipped.map(item=>`Skipped: ${item}`)].join("\n"));
       setMessage(parts.join(", "));
     }catch(error){setMessageKind("error");setMessageDetails("");setMessage(error instanceof Error?error.message:String(error));}
     finally{setBusy(false);}
   };
 
-  return <div className="batch-export-widget">
+  if(!isDesktop())return null;
+
+  return <div className="batch-export-widget" aria-label="Batch export">
     <label className="batch-export-select">
       <span>Profile</span>
       <select value={profileId} onChange={event=>setProfileId(event.target.value)} disabled={busy}>
