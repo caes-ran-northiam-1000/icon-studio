@@ -90,7 +90,6 @@ pub fn save_user_preset(name: String, document: IconDocument, app: AppHandle) ->
     }));
     let presets = pack.get_mut("presets").and_then(Value::as_array_mut)
         .ok_or_else(|| "User preset library is not a valid preset pack".to_owned())?;
-    let slug = clean.to_ascii_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect::<String>();
     let mut preset = json!({
         "name": clean, "description": "User-created design", "tags": [],
         "canvas_size": document.document.canvas_size,
@@ -101,7 +100,6 @@ pub fn save_user_preset(name: String, document: IconDocument, app: AppHandle) ->
     if let Some(existing) = presets.iter_mut().find(|v| v.get("name").and_then(Value::as_str) == Some(clean)) {
         *existing = preset;
     } else { presets.push(preset.take()); }
-    let _ = slug;
     write_json(&path, &pack)
 }
 
