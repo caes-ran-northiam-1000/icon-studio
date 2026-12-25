@@ -78,8 +78,18 @@ fn valid_identifier(value: &str) -> bool {
         value.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+const MAX_ICONIFY_SVG_BYTES: usize = 1024 * 1024;
+
+fn append_bounded_chunk(buffer: &mut Vec<u8>, chunk: &[u8], limit: usize) -> Result<(), String> {
+    if buffer.len().saturating_add(chunk.len()) > limit {
+        return Err(format!("Iconify SVG exceeds the {} MB import limit", limit / (1024 * 1024)));
+    }
+    buffer.extend_from_slice(chunk);
+    Ok(())
+}
+
 fn safe_svg(source: &str) -> Result<(), String> {
-    crate::svg_sanitizer::validate_svg(source,1024*1024)
+    crate::svg_sanitizer::validate_svg(source, MAX_ICONIFY_SVG_BYTES)
         .map_err(|message| IconifyError::Response(message).to_string())
 }
 
@@ -168,13 +178,18 @@ pub async fn import_iconify_icon(icon_id: String, app: AppHandle) -> Result<Icon
     let license_url = license.get("url").and_then(Value::as_str).unwrap_or("").to_owned();
 
     let source_url = format!("https://api.iconify.design/{prefix}/{name}.svg");
-    let response = client.get(&source_url).send().await.map_err(|error| error.to_string())?
+    let mut response = client.get(&source_url).send().await.map_err(|error| error.to_string())?
         .error_for_status().map_err(|error| error.to_string())?;
-    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
-    if bytes.len() > 1024 * 1024 {
+    if response.content_length().is_some_and(|length| length > MAX_ICONIFY_SVG_BYTES as u64) {
         return Err("Iconify SVG exceeds the 1 MB import limit".into());
     }
-    let svg = String::from_utf8(bytes.to_vec()).map_err(|error| format!("Iconify returned invalid UTF-8: {error}"))?;
+    let capacity = response.content_length().unwrap_or(16 * 1024)
+        .min(MAX_ICONIFY_SVG_BYTES as u64) as usize;
+    let mut bytes = Vec::with_capacity(capacity);
+    while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+        append_bounded_chunk(&mut bytes, &chunk, MAX_ICONIFY_SVG_BYTES)?;
+    }
+    let svg = String::from_utf8(bytes).map_err(|error| format!("Iconify returned invalid UTF-8: {error}"))?;
     safe_svg(&svg)?;
 
     let data_root = app.path().app_data_dir().map_err(|error| IconifyError::AppPath(error.to_string()).to_string())?;
@@ -280,5 +295,14 @@ mod tests {
         let bytes = updated_attribution_ledger(Some(b"[]"), &attribution("test:one", "user/one.svg")).unwrap();
         let records: Vec<IconifyAttribution> = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(records.len(), 1);
+    }
+
+    #[test]
+    fn iconify_download_limit_is_enforced_incrementally() {
+        let mut bytes = Vec::new();
+        assert!(append_bounded_chunk(&mut bytes, b"1234", 8).is_ok());
+        assert!(append_bounded_chunk(&mut bytes, b"5678", 8).is_ok());
+        assert!(append_bounded_chunk(&mut bytes, b"9", 8).is_err());
+        assert_eq!(bytes, b"12345678");
     }
 }
