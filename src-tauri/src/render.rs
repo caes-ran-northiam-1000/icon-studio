@@ -1,6 +1,6 @@
 use crate::model::{Fill, IconDocument, Layer};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use std::{fs, path::{Path, PathBuf}};
+use std::{fs, io::Write, path::{Path, PathBuf}};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -211,9 +211,13 @@ pub fn write_export(document:&IconDocument,path:&Path,format:&str,size:u32,asset
         "icns"=>build_icns(render_png(document,size,asset_root,resource_root)?,size)?,
         other=>return Err(RenderError::Format(other.to_owned()))
     };
-    if let Some(parent)=path.parent(){fs::create_dir_all(parent)?;}
-    let temp=path.with_extension(format!("{}.part",uuid::Uuid::new_v4()));
-    fs::write(&temp,bytes)?;fs::rename(&temp,path)?;Ok(())
+    let parent=path.parent().unwrap_or_else(||Path::new("."));
+    fs::create_dir_all(parent)?;
+    let mut temporary=tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(&bytes)?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(path).map_err(|error|error.error)?;
+    Ok(())
 }
 
 fn build_ico(png:Vec<u8>,size:u32)->Result<Vec<u8>,RenderError>{

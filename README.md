@@ -34,9 +34,10 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
 ```
 
-Create a native application bundle:
+Generate platform app icons and create a native application bundle:
 
 ```bash
+npm run icons
 npm run tauri -- build
 ```
 
