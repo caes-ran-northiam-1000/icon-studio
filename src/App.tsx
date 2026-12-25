@@ -9,12 +9,14 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
 import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-editor";
+import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
 import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
 
 type Panel = "layers" | "presets" | "assets" | "iconify";
 type ExportFormat = "png" | "svg" | "ico" | "icns";
 type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; mode: "move" | "resize"; before: IconDocument; groupId: string | null };
+type PathDragState = { pointerId: number; index: number; points: PathNode[]; closed: boolean; before: IconDocument; moved: boolean };
 const SHAPES: Shape[] = ["rounded", "squircle", "square", "circle", "diamond", "hexagon", "star", "badge", "path", "none"];
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -79,6 +81,7 @@ function App() {
   const commandQueue = useRef<Promise<void>>(Promise.resolve());
   const revision = useRef(0);
   const dragRef = useRef<DragState | null>(null);
+  const pathDragRef = useRef<PathDragState | null>(null);
   documentRef.current = document;
   const selectedLayer = document.selected === null ? null : document.layers[document.selected] ?? null;
   const editablePolygonPath = selectedLayer?.base.shape === "path" ? parsePolygonPath(selectedLayer.base.custom_path) : null;
@@ -620,6 +623,44 @@ function App() {
     next.selected = to; commit(next, "Reordered layer");
   };
 
+  const startPathNodeDrag = (event: ReactPointerEvent<SVGCircleElement>, index: number) => {
+    if (!editablePolygonPath || event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pathDragRef.current = {
+      pointerId:event.pointerId,index,
+      points:editablePolygonPath.points.map(point=>({...point})),
+      closed:editablePolygonPath.closed,before:clone(documentRef.current),moved:false,
+    };
+  };
+  const movePathNodeDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const drag=pathDragRef.current;
+    if (!drag || drag.pointerId!==event.pointerId) return;
+    const rect=event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const size=documentRef.current.document.canvas_size;
+    const points=drag.points.map(point=>({...point}));
+    points[drag.index]={
+      x:Math.max(-size,Math.min(size*2,(event.clientX-rect.left)/rect.width*size)),
+      y:Math.max(-size,Math.min(size*2,(event.clientY-rect.top)/rect.height*size)),
+    };
+    const next=clone(documentRef.current);
+    if(next.selected===null || !next.layers[next.selected]) return;
+    next.layers[next.selected].base.custom_path=formatPolygonPath(points,drag.closed);
+    drag.moved=true;
+    documentRef.current=next;setDocument(next);setPreview(localPreview(next));
+  };
+  const finishPathNodeDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const drag=pathDragRef.current;
+    if(!drag || drag.pointerId!==event.pointerId) return;
+    pathDragRef.current=null;
+    if(!drag.moved) return;
+    undoStack.current.push(drag.before);
+    if(undoStack.current.length>150)undoStack.current.shift();
+    redoStack.current=[];
+    commit(clone(documentRef.current),"Moved vector node",false,drag.before);
+  };
+
   const handleCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = documentRef.current;
     if (current.selected === null || !current.layers[current.selected] || event.button !== 0) return;
@@ -674,6 +715,7 @@ function App() {
       if (event.key === "Escape") {
         setShowRecent(false);
         setShowPreferences(false);
+        setShowShortcuts(false);
       }
       if (modifier && key === "k") {
         event.preventDefault();
@@ -689,6 +731,14 @@ function App() {
       if (modifier && key === "n") { event.preventDefault(); newProject(); }
       if (modifier && key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
       if (modifier && (key === "y" || (key === "z" && event.shiftKey))) { event.preventDefault(); redo(); }
+      if (modifier && key === "e") { event.preventDefault(); void exportProject(); }
+      if (modifier && key === "d") { event.preventDefault(); duplicateLayer(); }
+      if (modifier && key === "g") { event.preventDefault(); groupWithPrevious(); }
+      if (modifier && key === "0") { event.preventDefault(); setZoom(1); }
+      if (modifier && (key === "=" || key === "+")) { event.preventDefault(); setZoom(value=>Math.min(2.5,Number((value+0.1).toFixed(2)))); }
+      if (modifier && key === "-") { event.preventDefault(); setZoom(value=>Math.max(0.25,Number((value-0.1).toFixed(2)))); }
+      if (event.altKey && event.key === "ArrowUp") { event.preventDefault(); moveLayer(-1); }
+      if (event.altKey && event.key === "ArrowDown") { event.preventDefault(); moveLayer(1); }
       if (event.key === "Backspace" || event.key === "Delete") { event.preventDefault(); removeLayer(); }
     };
     window.addEventListener("keydown", handler);
@@ -706,54 +756,6 @@ function App() {
     : exportFormat === "icns"
       ? [16,32,64,128,256,512,1024]
       : [16,32,48,64,128,256,512,1024];
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const editing = Boolean(target && (target.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target.tagName)));
-      if (event.key === "Escape") {
-        if (showPreferences) setShowPreferences(false);
-        if (showShortcuts) setShowShortcuts(false);
-        if (showRecent) setShowRecent(false);
-        return;
-      }
-      if (editing) return;
-      const key = event.key.toLowerCase();
-      const mod = event.metaKey || event.ctrlKey;
-      if (mod && key === "z") {
-        event.preventDefault();
-        if (event.shiftKey) redo(); else undo();
-      } else if (mod && key === "y") {
-        event.preventDefault(); redo();
-      } else if (mod && key === "s") {
-        event.preventDefault(); void saveProject();
-      } else if (mod && key === "o") {
-        event.preventDefault(); void openProject();
-      } else if (mod && key === "n") {
-        event.preventDefault(); newProject();
-      } else if (mod && key === "e") {
-        event.preventDefault(); void exportProject();
-      } else if (mod && key === "d") {
-        event.preventDefault(); duplicateLayer();
-      } else if (mod && key === "g") {
-        event.preventDefault(); groupWithPrevious();
-      } else if (mod && key === "0") {
-        event.preventDefault(); setZoom(1);
-      } else if (mod && (key === "=" || key === "+")) {
-        event.preventDefault(); setZoom(value => Math.min(2.5,Number((value+0.1).toFixed(2))));
-      } else if (mod && key === "-") {
-        event.preventDefault(); setZoom(value => Math.max(0.25,Number((value-0.1).toFixed(2))));
-      } else if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault(); removeLayer();
-      } else if (event.altKey && event.key === "ArrowUp") {
-        event.preventDefault(); moveLayer(-1);
-      } else if (event.altKey && event.key === "ArrowDown") {
-        event.preventDefault(); moveLayer(1);
-      }
-    };
-    window.addEventListener("keydown",onKeyDown);
-    return () => window.removeEventListener("keydown",onKeyDown);
-  }, [showPreferences,showShortcuts,showRecent,undo,redo,saveProject,openProject,newProject,exportProject,duplicateLayer,groupWithPrevious,removeLayer,moveLayer]);
 
   return (
     <div className="app-shell">
@@ -876,6 +878,19 @@ function App() {
                 onPointerUp={finishCanvasPointer} onPointerCancel={finishCanvasPointer}>
                 {preview ? <div className="artboard-svg" dangerouslySetInnerHTML={{ __html: preview }}/> : <div className="loading-canvas"><Activity size={20}/> Rendering…</div>}
                 {showGrid && <div className="pixel-grid"/>}
+                {editablePolygonPath && selectedLayer?.base.shape==="path" && <svg
+                  className="path-node-overlay"
+                  viewBox={`0 0 ${document.document.canvas_size} ${document.document.canvas_size}`}
+                  onPointerMove={movePathNodeDrag}
+                  onPointerUp={finishPathNodeDrag}
+                  onPointerCancel={finishPathNodeDrag}
+                  aria-label="Vector path nodes"
+                >
+                  {editablePolygonPath.points.map((point,index)=><circle
+                    key={index} cx={point.x} cy={point.y} r={Math.max(5,document.document.canvas_size/70)}
+                    className="path-node-handle" onPointerDown={event=>startPathNodeDrag(event,index)}
+                  />)}
+                </svg>}
                 {selectedLayer && <div className="selection-outline"><i/><i/><i/><i className="resize-handle"/></div>}
               </div>
               <div className="artboard-label">{document.active_artboard_name} <span>{document.document.canvas_size}px</span></div>

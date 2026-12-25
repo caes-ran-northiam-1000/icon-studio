@@ -100,3 +100,8 @@
 .asset-row-managed .asset-row-button b,.asset-row-managed .asset-row-button small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .asset-row-managed .icon-button{opacity:.55;flex:0 0 auto}
 .asset-row-managed:hover .icon-button,.asset-row-managed .icon-button:focus-visible{opacity:1}
+
+.path-node-overlay{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:8;touch-action:none}
+.path-node-handle{fill:#f4f6ff;stroke:#617ff3;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:all;cursor:grab;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+.path-node-handle:hover{fill:#a9b9ff;stroke:#fff;stroke-width:3.5}
+.path-node-handle:active{cursor:grabbing;fill:#fff}
