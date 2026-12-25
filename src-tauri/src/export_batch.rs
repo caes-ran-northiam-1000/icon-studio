@@ -1,7 +1,7 @@
 use crate::{model::IconDocument,render};
 use serde::Serialize;
 use std::{collections::HashSet,fs,io::Write,path::{Path,PathBuf}};
-use serde_json::Value;
+use serde_json::{json,Value};
 use tauri::{AppHandle,Manager};
 
 #[derive(Debug,Serialize)]
@@ -19,6 +19,32 @@ fn safe_name(raw:&str)->String{
     if reserved{name.push_str("_icon");}
     name.chars().take(120).collect()
 }
+fn export_stem(base:&str,label:Option<&str>,index:usize,used:&mut HashSet<String>)->String{
+    let candidate=match label{
+        Some(value)=>format!("{}_{}",base,safe_name(value)),
+        None=>base.to_owned(),
+    };
+    let mut stem=candidate.clone();
+    if !used.insert(stem.to_ascii_lowercase()){
+        stem=format!("{candidate}_artboard_{}",index+1);
+        let mut suffix=2;
+        while !used.insert(stem.to_ascii_lowercase()){
+            stem=format!("{candidate}_artboard_{}_{}",index+1,suffix);
+            suffix+=1;
+        }
+    }
+    stem
+}
+
+fn supported_size(format:&str,size:u32)->bool{
+    match format{
+        "png"=>(16..=4096).contains(&size),
+        "ico"=>[16,24,32,48,64,128,256].contains(&size),
+        "icns"=>[16,32,64,128,256,512,1024].contains(&size),
+        _=>false
+    }
+}
+
 fn export_documents(document:&IconDocument,include_all_artboards:bool)->Vec<(Option<String>,IconDocument)> {
     let mut documents=vec![(None,document.clone())];
     if include_all_artboards {
@@ -149,19 +175,7 @@ pub async fn export_batch(
             .map(|layer|layer.overlay.file_path.clone()).collect();
         let mut used_stems=HashSet::new();
         for (index,(artboard_label,artboard_document)) in documents.into_iter().enumerate() {
-            let candidate=match artboard_label {
-                Some(label)=>format!("{}_{}",name,safe_name(&label)),
-                None=>name.clone(),
-            };
-            let mut stem=candidate.clone();
-            if !used_stems.insert(stem.to_ascii_lowercase()){
-                stem=format!("{candidate}_artboard_{}",index+1);
-                let mut suffix=2;
-                while !used_stems.insert(stem.to_ascii_lowercase()){
-                    stem=format!("{candidate}_artboard_{}_{}",index+1,suffix);
-                    suffix+=1;
-                }
-            }
+            let stem=export_stem(&name,artboard_label.as_deref(),index,&mut used_stems);
             for format in &unique {
                 if format=="svg" {
                     let requested=dir.join(format!("{stem}.svg"));
@@ -180,12 +194,7 @@ pub async fn export_batch(
                     continue;
                 }
                 for size in &unique_sizes {
-                    let supported=match format.as_str() {
-                        "png"=>(16..=4096).contains(size),
-                        "ico"=>[16,24,32,48,64,128,256].contains(size),
-                        "icns"=>[16,32,64,128,256,512,1024].contains(size),
-                        _=>false
-                    };
+                    let supported=supported_size(format,size);
                     if !supported{
                         if index==0{report.failed.push(format!("Unsupported {format} size: {size}px"));}
                         continue;
@@ -234,6 +243,28 @@ pub async fn export_batch(
 mod tests {
     use super::*;
     use crate::model::{Artboard,IconDocument,Layer};
+
+    #[test]
+    fn duplicate_artboard_names_get_distinct_export_stems() {
+        let mut used=HashSet::new();
+        let first=export_stem("App",Some("Store / Home"),0,&mut used);
+        let second=export_stem("App",Some("Store : Home"),1,&mut used);
+        let third=export_stem("App",Some("Store / Home"),2,&mut used);
+        assert_ne!(first.to_ascii_lowercase(),second.to_ascii_lowercase());
+        assert_ne!(second.to_ascii_lowercase(),third.to_ascii_lowercase());
+        assert_ne!(first.to_ascii_lowercase(),third.to_ascii_lowercase());
+    }
+
+    #[test]
+    fn unsupported_export_sizes_are_detected_instead_of_silently_ignored() {
+        assert!(supported_size("png",4096));
+        assert!(!supported_size("png",8192));
+        assert!(supported_size("ico",256));
+        assert!(!supported_size("ico",512));
+        assert!(supported_size("icns",1024));
+        assert!(!supported_size("icns",24));
+        assert!(!supported_size("jpeg",512));
+    }
 
     #[test]
     fn export_selection_can_include_each_artboard() {
