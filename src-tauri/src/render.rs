@@ -297,7 +297,7 @@ fn system_font_database() -> &'static resvg::usvg::fontdb::Database {
 }
 
 pub fn system_font_families() -> Vec<String> {
-    let mut families = system_font_database().faces().iter()
+    let mut families = system_font_database().faces()
         .flat_map(|face| face.families.iter().map(|family| family.0.clone()))
         .collect::<Vec<_>>();
     families.sort_by_key(|family| family.to_lowercase());
