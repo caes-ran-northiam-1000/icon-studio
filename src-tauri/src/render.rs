@@ -364,8 +364,9 @@ mod tests{
         doc.groups.push(Group{id:group_id,name:"Test group".into(),visible:true,locked:false,opacity:0.4,
             transform:Transform::default(),layer_ids:doc.layers.iter().map(|l|l.id.clone()).collect()});
         let svg=render_svg(&doc,None,None);
-        assert!(svg.contains("opacity=\"0.4\""));
-        assert_eq!(svg.matches("</g>").count(),1);
+        assert!(svg.contains("<g opacity=\"0.4\" transform="));
+        assert_eq!(svg.matches("<g opacity=\"0.4\"").count(),1);
+        assert!(svg.contains("</g></g>"));
     }
     #[test]fn ico_and_icns_headers_are_correct(){
         let ico=build_ico(vec![1,2,3],256).unwrap();assert_eq!(&ico[0..6],&[0,0,1,0,1,0]);assert_eq!(&ico[6..8],&[0,0]);
