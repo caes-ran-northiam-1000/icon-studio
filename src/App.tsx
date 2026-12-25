@@ -6,6 +6,7 @@ import {
   Settings2, Shapes, Sparkles, Square, Trash2, Type, Undo2, Upload, WandSparkles, ChevronDown,
 } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
 import BatchExportWidget from "./features/export/BatchExportWidget";
@@ -88,10 +89,13 @@ function App() {
   const commandQueue = useRef<Promise<void>>(Promise.resolve());
   const revision = useRef(0);
   const autosaveInFlight = useRef<Promise<void> | null>(null);
+  const dirtyRef = useRef(isDirty);
+  const allowCloseRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
   const pathDragRef = useRef<PathDragState | null>(null);
   const gradientDragRef = useRef<GradientDragState | null>(null);
   documentRef.current = document;
+  dirtyRef.current = isDirty;
   const selectedLayer = document.selected === null ? null : document.layers[document.selected] ?? null;
   const editablePolygonPath = selectedLayer?.base.shape === "path" ? parsePolygonPath(selectedLayer.base.custom_path) : null;
 
@@ -246,6 +250,38 @@ function App() {
     if (!next) return;
     undoStack.current.push(clone(documentRef.current)); commit(next, "Redo", false);
   };
+  useEffect(() => {
+    if (!desktop) return;
+    let unlisten: (() => void) | undefined;
+    let active = true;
+    void getCurrentWindow().onCloseRequested(async event => {
+      if (allowCloseRef.current || !dirtyRef.current) return;
+      event.preventDefault();
+      const shouldClose = window.confirm(
+        "This document has unsaved changes. Close Icon Studio and keep a recovery snapshot?"
+      );
+      if (!shouldClose) return;
+      try {
+        await autosaveInFlight.current?.catch(() => undefined);
+        await api.autosave(clone(documentRef.current));
+        allowCloseRef.current = true;
+        await getCurrentWindow().close();
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+        setStatus("Could not preserve recovery data; the app remains open");
+      }
+    }).then(dispose => {
+      if (active) unlisten = dispose;
+      else dispose();
+    }).catch(reason => {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [desktop]);
+
   const newProject = async () => {
     if (confirmBeforeNew && isDirty && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
     if (desktop) {
