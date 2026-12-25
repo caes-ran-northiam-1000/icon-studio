@@ -650,6 +650,11 @@ function App() {
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
   const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
   const reversedLayers = document.layers.map((layer, index) => ({ layer, index })).reverse();
+  const exportSizes = exportFormat === "ico"
+    ? [16,24,32,48,64,128,256]
+    : exportFormat === "icns"
+      ? [16,32,64,128,256,512,1024]
+      : [16,32,48,64,128,256,512,1024];
 
   return (
     <div className="app-shell">
@@ -876,8 +881,13 @@ function App() {
             </>}
             <section className="inspector-section">
               <div className="inspector-section-title">Export target <ChevronDown size={14}/></div>
-              <label className="field-label">Format<select value={exportFormat} onChange={e => setExportFormat(e.target.value as ExportFormat)}>{["png","svg","ico","icns"].map(f=><option key={f}>{f}</option>)}</select></label>
-              {exportFormat !== "svg" && <label className="field-label">Size<select value={exportSize} onChange={e => setExportSize(Number(e.target.value))}>{[16,32,48,64,128,256,512,1024].map(n=><option key={n} value={n}>{n} × {n}</option>)}</select></label>}
+              <label className="field-label">Format<select value={exportFormat} onChange={e => {
+                const format=e.target.value as ExportFormat;
+                setExportFormat(format);
+                const allowed=format==="ico"?[16,24,32,48,64,128,256]:format==="icns"?[16,32,64,128,256,512,1024]:[16,32,48,64,128,256,512,1024];
+                setExportSize(current=>allowed.includes(current)?current:allowed[allowed.length-1]);
+              }}>{["png","svg","ico","icns"].map(f=><option key={f}>{f}</option>)}</select></label>
+              {exportFormat !== "svg" && <label className="field-label">Size<select value={exportSize} onChange={e => setExportSize(Number(e.target.value))}>{exportSizes.map(n=><option key={n} value={n}>{n} × {n}</option>)}</select></label>}
               <button className="export-button export-wide" onClick={exportProject}><Download size={14}/> Export selected target</button>
             </section>
             {!selectedLayer && <div className="empty-inspector">Select a layer to edit its appearance, geometry and effects.</div>}
