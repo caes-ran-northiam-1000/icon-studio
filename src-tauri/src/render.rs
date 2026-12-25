@@ -309,7 +309,7 @@ pub fn render_png(document:&IconDocument,size:u32,asset_root:Option<&Path>,resou
     if !(16..=4096).contains(&size){return Err(RenderError::Format("PNG size must be between 16 and 4096 pixels".into()));}
     let svg=render_svg(document,asset_root,resource_root);
     let mut options=resvg::usvg::Options::default();
-    *options.fontdb_mut()=system_font_database().clone();
+    options.fontdb=system_font_database().clone();
     let tree=resvg::usvg::Tree::from_str(&svg,&options).map_err(|e|RenderError::Svg(e.to_string()))?;
     let mut pixmap=tiny_skia::Pixmap::new(size,size).ok_or(RenderError::ImageAllocation)?;
     let transform=tiny_skia::Transform::from_scale(size as f32/document.document.canvas_size as f32,size as f32/document.document.canvas_size as f32);
