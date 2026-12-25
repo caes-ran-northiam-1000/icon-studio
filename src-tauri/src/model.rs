@@ -354,13 +354,19 @@ impl IconDocument {
 
     pub fn repair_duplicate_ids(&mut self) {
         repair_stack_ids(&mut self.layers, &mut self.groups);
-        let mut board_ids = HashSet::new();
+        if self.active_artboard_id.trim().is_empty() { self.active_artboard_id = default_artboard_id(); }
+        if self.active_artboard_name.trim().is_empty() { self.active_artboard_name = default_artboard_name(); }
+        // The active artboard is part of the same identity namespace as the
+        // saved inactive artboards. Seed it first so a stale/corrupt snapshot
+        // cannot keep the active ID and make the entire project unopenable.
+        let mut board_ids = HashSet::from([self.active_artboard_id.clone()]);
         for board in &mut self.artboards {
-            if board.id.is_empty() || !board_ids.insert(board.id.clone()) { board.id = new_id(); }
+            if board.id.is_empty() || !board_ids.insert(board.id.clone()) {
+                board.id = new_id();
+                board_ids.insert(board.id.clone());
+            }
             repair_stack_ids(&mut board.layers, &mut board.groups);
         }
-        if self.active_artboard_id.is_empty() { self.active_artboard_id = default_artboard_id(); }
-        if self.active_artboard_name.trim().is_empty() { self.active_artboard_name = default_artboard_name(); }
     }
 
     pub fn validate(&self) -> Result<(), ModelError> {
@@ -691,6 +697,18 @@ mod tests {
         assert!(doc.validate().is_ok());
         doc.artboards[0].canvas_size=8;
         assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn duplicate_active_and_saved_artboard_ids_are_repaired() {
+        let mut doc=IconDocument::starter();
+        doc.artboards.push(Artboard{
+            id:doc.active_artboard_id.clone(),name:"Duplicate snapshot".into(),canvas_size:512,
+            background:None,selected:None,layers:Vec::new(),groups:Vec::new(),
+        });
+        doc.repair_duplicate_ids();
+        assert_ne!(doc.active_artboard_id,doc.artboards[0].id);
+        assert!(doc.validate().is_ok());
     }
 
     #[test]
