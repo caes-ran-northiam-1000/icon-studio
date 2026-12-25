@@ -372,4 +372,9 @@ mod tests{
         let ico=build_ico(vec![1,2,3],256).unwrap();assert_eq!(&ico[0..6],&[0,0,1,0,1,0]);assert_eq!(&ico[6..8],&[0,0]);
         let icns=build_icns(vec![1,2,3],512).unwrap();assert_eq!(&icns[0..4],b"icns");assert_eq!(&icns[8..12],b"ic09");
     }
+    #[test]fn starter_document_rasterizes_to_a_valid_png(){
+        let png=render_png(&IconDocument::starter(),128,None,None).unwrap();
+        assert!(png.len()>64);
+        assert_eq!(&png[..8],b"\\x89PNG\\r\\n\\x1a\\n");
+    }
 }
