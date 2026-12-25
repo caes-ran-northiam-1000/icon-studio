@@ -108,6 +108,7 @@ pub fn list_presets(app:AppHandle)->Result<Vec<PresetEntry>,String>{
                         description:preset.get("description").and_then(|v|v.as_str()).unwrap_or("").to_owned(),
                         tags:preset.get("tags").and_then(|v|v.as_array()).map(|a|a.iter().filter_map(|v|v.as_str().map(str::to_owned)).collect()).unwrap_or_default(),
                         layers:preset.get("layers").and_then(|v|v.as_array()).cloned().unwrap_or_default(),
+                        groups:preset.get("groups").and_then(|v|v.as_array()).cloned(),
                         canvas_size:preset.get("canvas_size").and_then(|v|v.as_u64()).map(|v|v as u32),
                         background:preset.get("background").cloned(),
                     });

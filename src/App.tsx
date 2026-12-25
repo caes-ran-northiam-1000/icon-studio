@@ -497,7 +497,7 @@ function App() {
     const next = clone(documentRef.current);
     next.document.name = preset.name;
     next.layers = preset.layers.map((item, index) => mergeLayer(item, index));
-    next.groups = [];
+    next.groups = clone(preset.groups ?? []);
     if (preset.canvas_size) next.document.canvas_size = preset.canvas_size;
     if (preset.background !== undefined) next.document.background = preset.background;
     next.selected = next.layers.length ? 0 : null;

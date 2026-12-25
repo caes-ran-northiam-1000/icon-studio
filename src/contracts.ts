@@ -50,7 +50,7 @@ export interface IconDocument {
 }
 export interface PresetEntry {
   id: string; pack: string; category: string; name: string; description: string;
-  tags: string[]; layers: Array<Partial<Layer>>; canvas_size?: number; background?: Fill | null;
+  tags: string[]; layers: Array<Partial<Layer>>; groups?: Group[]; canvas_size?: number; background?: Fill | null;
 }
 export interface AssetEntry { name: string; path: string; kind: string; size_bytes: number }
 export interface AppInfo { name: string; version: string; engine: string; project_format: number }

@@ -95,7 +95,8 @@ pub fn save_user_preset(name: String, document: IconDocument, app: AppHandle) ->
         "name": clean, "description": "User-created design", "tags": [],
         "canvas_size": document.document.canvas_size,
         "background": document.document.background,
-        "layers": document.layers
+        "layers": document.layers,
+        "groups": document.groups
     });
     if let Some(existing) = presets.iter_mut().find(|v| v.get("name").and_then(Value::as_str) == Some(clean)) {
         *existing = preset;
@@ -133,6 +134,7 @@ pub fn list_user_presets(app: AppHandle) -> Result<Vec<Value>, String> {
             "description": p.get("description").and_then(Value::as_str).unwrap_or(""),
             "tags": p.get("tags").cloned().unwrap_or_else(|| json!([])),
             "layers": p.get("layers").cloned().unwrap_or_else(|| json!([])),
+            "groups": p.get("groups").cloned().unwrap_or_else(|| json!([])),
             "canvas_size": p.get("canvas_size").cloned(),
             "background": p.get("background").cloned()
         })
