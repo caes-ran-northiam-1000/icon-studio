@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{fs, time::Duration};
+use std::{fs, sync::Mutex, time::Duration};
+
+// Serialize attribution read-modify-write transactions so simultaneous imports
+// cannot overwrite one another's ledger updates.
+static ATTRIBUTION_LOCK: Mutex<()> = Mutex::new(());
 use tauri::{AppHandle, Manager};
 use thiserror::Error;
 
@@ -193,6 +197,8 @@ pub async fn import_iconify_icon(icon_id: String, app: AppHandle) -> Result<Icon
         asset_path: format!("user/{target_name}"), imported_at: chrono::Utc::now().to_rfc3339(),
     };
     let attribution_path = data_root.join("iconify-attributions.json");
+    let _ledger_guard = ATTRIBUTION_LOCK.lock()
+        .map_err(|_| "Iconify attribution ledger is unavailable because its lock was poisoned".to_owned())?;
     let existing_ledger = match fs::read(&attribution_path) {
         Ok(bytes) => Some(bytes),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -225,6 +231,8 @@ pub fn list_iconify_attributions(app: AppHandle) -> Result<Vec<IconifyAttributio
     let root = app.path().app_data_dir().map_err(|error| error.to_string())?;
     let path = root.join("iconify-attributions.json");
     if !path.is_file() { return Ok(Vec::new()); }
+    let _ledger_guard = ATTRIBUTION_LOCK.lock()
+        .map_err(|_| "Iconify attribution ledger is unavailable because its lock was poisoned".to_owned())?;
     let bytes = fs::read(path).map_err(|error| error.to_string())?;
     serde_json::from_slice(&bytes).map_err(|error| error.to_string())
 }

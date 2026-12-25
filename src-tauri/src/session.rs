@@ -34,9 +34,24 @@ fn read_json(path: &Path, fallback: Value) -> Value {
     fs::read(path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or(fallback)
 }
 
+fn read_settings(path: &Path) -> Result<Value, String> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(json!({})),
+        Err(error) => return Err(format!("Could not read application settings: {error}")),
+    };
+    if bytes.len() > MAX_SETTINGS_BYTES {
+        return Err("Application settings exceed the 256 KB safety limit; the original file was left untouched".into());
+    }
+    let settings: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("Application settings are invalid and were left untouched: {error}"))?;
+    validate_settings(&settings)?;
+    Ok(settings)
+}
+
 #[tauri::command]
 pub fn get_settings(app: AppHandle) -> Result<Value, String> {
-    Ok(read_json(&data_root(&app)?.join("settings.json"), json!({})))
+    read_settings(&data_root(&app)?.join("settings.json"))
 }
 
 #[tauri::command]
@@ -289,5 +304,16 @@ mod session_tests {
         assert!(validate_settings(&serde_json::json!(["not", "an", "object"])).is_err());
         let oversized = serde_json::json!({"large": "x".repeat(MAX_SETTINGS_BYTES)});
         assert!(validate_settings(&oversized).unwrap_err().contains("256 KB"));
+    }
+
+    #[test]
+    fn missing_settings_use_defaults_but_corrupt_settings_are_not_silently_reset() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.json");
+        assert_eq!(read_settings(&path).unwrap(), json!({}));
+        fs::write(&path, b"{broken").unwrap();
+        assert!(read_settings(&path).unwrap_err().contains("left untouched"));
+        fs::write(&path, br#"{"theme":"dark"}"#).unwrap();
+        assert_eq!(read_settings(&path).unwrap(), json!({"theme":"dark"}));
     }
 }
