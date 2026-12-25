@@ -76,7 +76,7 @@ fn valid_identifier(value: &str) -> bool {
 
 fn safe_svg(source: &str) -> Result<(), String> {
     crate::svg_sanitizer::validate_svg(source,1024*1024)
-        .map_err(IconifyError::Response)
+        .map_err(|message| IconifyError::Response(message).to_string())
 }
 
 fn write_json_atomic(path: &std::path::Path, value: &Value) -> Result<(), String> {

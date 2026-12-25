@@ -63,6 +63,11 @@ function App() {
   const [exportSize, setExportSize] = useState(512);
   const [zoom, setZoom] = useState(1);
   const [showGrid, setShowGrid] = useState(false);
+  const [autosaveIntervalMinutes, setAutosaveIntervalMinutes] = useState(2);
+  const [confirmBeforeNew, setConfirmBeforeNew] = useState(true);
+  const [askBeforeRecovery, setAskBeforeRecovery] = useState(true);
+  const [showPreferences, setShowPreferences] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
   const undoStack = useRef<IconDocument[]>([]);
   const redoStack = useRef<IconDocument[]>([]);
   const documentRef = useRef(document);
@@ -90,25 +95,30 @@ function App() {
     let alive = true;
     (async () => {
       try {
+        const storedSettings = await api.getSettings();
         let doc = await api.getDocument();
         const recovery = await api.restoreAutosave();
         if (recovery) {
-          if (window.confirm("Icon Studio found a recovery copy from an earlier session. Restore it?")) {
+          if (storedSettings.askBeforeRecovery === false || window.confirm("Icon Studio found a recovery copy from an earlier session. Restore it?")) {
             doc = recovery;
           } else {
             await api.clearAutosave();
             await api.updateDocument(doc);
           }
         }
-        const [builtins, userPresets, assetList, glyphList, symbolList, attributionList, componentList, info, settings, recentProjects] = await Promise.all([
+        const [builtins, userPresets, assetList, glyphList, symbolList, attributionList, componentList, info, recentProjects] = await Promise.all([
           api.listPresets(), api.listUserPresets(), api.listAssets(), api.listGlyphs(), api.listSymbols(),
-          api.listIconifyAttributions(), api.listComponents(), api.appInfo(), api.getSettings(), api.listRecentProjects(),
+          api.listIconifyAttributions(), api.listComponents(), api.appInfo(), api.listRecentProjects(),
         ]);
         if (!alive) return;
         setDocument(doc); setPresets([...userPresets, ...builtins]); setAssets(assetList);
         setGlyphs(glyphList); setSymbols(symbolList); setIconifyAttributions(attributionList); setComponents(componentList);
         setAppInfo(info); setRecent(recentProjects);
-        if (typeof settings.showGrid === "boolean") setShowGrid(settings.showGrid);
+        if (typeof storedSettings.showGrid === "boolean") setShowGrid(storedSettings.showGrid);
+        if (typeof storedSettings.autosaveIntervalMinutes === "number") setAutosaveIntervalMinutes(Math.min(30,Math.max(1,storedSettings.autosaveIntervalMinutes)));
+        if (typeof storedSettings.confirmBeforeNew === "boolean") setConfirmBeforeNew(storedSettings.confirmBeforeNew);
+        if (typeof storedSettings.askBeforeRecovery === "boolean") setAskBeforeRecovery(storedSettings.askBeforeRecovery);
+        setSettingsReady(true);
         await refreshPreview(doc);
         setStatus(recovery ? "Recovered unsaved work" : `Rust engine ${info.version} · Ready`);
       } catch (reason) {
@@ -121,16 +131,18 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!desktop) return;
+    if (!desktop || !settingsReady) return;
     const timer = window.setInterval(() => {
       void api.autosave(documentRef.current).then(() => setStatus("Recovery snapshot saved"))
         .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
-    }, 120_000);
+    }, autosaveIntervalMinutes * 60_000);
     return () => window.clearInterval(timer);
-  }, [desktop]);
+  }, [desktop, settingsReady, autosaveIntervalMinutes]);
   useEffect(() => {
-    if (desktop) void api.setSettings({ showGrid }).catch(() => undefined);
-  }, [showGrid, desktop]);
+    if (desktop && settingsReady) void api.setSettings({
+      showGrid, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery,
+    }).catch(() => undefined);
+  }, [showGrid, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, desktop, settingsReady]);
 
   const commit = useCallback((next: IconDocument, label = "Updated document", history = true, previous?: IconDocument) => {
     if (history) {
@@ -180,7 +192,7 @@ function App() {
     undoStack.current.push(clone(documentRef.current)); commit(next, "Redo", false);
   };
   const newProject = () => {
-    if (documentRef.current.layers.length && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
+    if (confirmBeforeNew && documentRef.current.layers.length && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
     setFilePath(null); undoStack.current = []; redoStack.current = [];
     if (desktop) void api.clearAutosave();
     commit(starterDocument(), "New document");
@@ -658,7 +670,7 @@ function App() {
             <button className="tool" title="Asset library" onClick={() => setPanel("assets")}><Grid2X2 size={18}/></button>
             <button className="tool" title="Iconify library" onClick={() => setPanel("iconify")}><CloudDownload size={18}/></button>
           </div>
-          <div className="rail-bottom"><button className="tool" title="Preferences"><Settings2 size={18}/></button><button className="tool" title="Help"><CircleHelp size={18}/></button></div>
+          <div className="rail-bottom"><button className="tool" title="Preferences" onClick={()=>setShowPreferences(true)}><Settings2 size={18}/></button><button className="tool" title="Help" onClick={()=>setStatus("Help and documentation are available in the repository README.")}><CircleHelp size={18}/></button></div>
         </nav>
 
         <aside className="left-panel">
@@ -749,7 +761,7 @@ function App() {
         </main>
 
         <aside className="inspector">
-          <div className="panel-heading inspector-heading"><div><div className="eyebrow">PROPERTIES</div><h2>{selectedLayer ? selectedLayer.name : "Document"}</h2></div><IconButton icon={Settings2} label="Inspector settings" onClick={() => setStatus("Inspector settings")}/></div>
+          <div className="panel-heading inspector-heading"><div><div className="eyebrow">PROPERTIES</div><h2>{selectedLayer ? selectedLayer.name : "Document"}</h2></div><IconButton icon={Settings2} label="Preferences" onClick={() => setShowPreferences(true)}/></div>
           <div className="inspector-scroll">
             <section className="inspector-section">
               <div className="inspector-section-title">Document <ChevronDown size={14}/></div>
@@ -834,6 +846,27 @@ function App() {
           <div className="inspector-footer"><span className="status-dot"/>{status}</div>
         </aside>
       </div>
+      {showPreferences && <div className="preferences-overlay" onMouseDown={event=>{if(event.target===event.currentTarget)setShowPreferences(false);}}>
+        <section className="preferences-dialog" role="dialog" aria-modal="true" aria-labelledby="preferences-title">
+          <header className="preferences-header"><div><div className="eyebrow">APPLICATION</div><h2 id="preferences-title">Preferences</h2></div><button className="icon-button" onClick={()=>setShowPreferences(false)} aria-label="Close preferences">×</button></header>
+          <div className="preferences-body">
+            <section className="preferences-section">
+              <div className="inspector-section-title">Canvas <span className="preferences-value">DISPLAY</span></div>
+              <label className="preference-row"><span><b>Show canvas grid</b><small>Display an alignment grid over the artboard.</small></span><input type="checkbox" checked={showGrid} onChange={event=>setShowGrid(event.target.checked)}/></label>
+            </section>
+            <section className="preferences-section">
+              <div className="inspector-section-title">Recovery <span className="preferences-value">LOCAL</span></div>
+              <label className="field-label">Autosave interval<select value={autosaveIntervalMinutes} onChange={event=>setAutosaveIntervalMinutes(Number(event.target.value))}><option value={1}>Every minute</option><option value={2}>Every 2 minutes</option><option value={5}>Every 5 minutes</option><option value={10}>Every 10 minutes</option><option value={15}>Every 15 minutes</option><option value={30}>Every 30 minutes</option></select></label>
+              <label className="preference-row"><span><b>Ask before restoring</b><small>Show a confirmation when a recovery snapshot is found.</small></span><input type="checkbox" checked={askBeforeRecovery} onChange={event=>setAskBeforeRecovery(event.target.checked)}/></label>
+            </section>
+            <section className="preferences-section">
+              <div className="inspector-section-title">Documents <span className="preferences-value">WORKFLOW</span></div>
+              <label className="preference-row"><span><b>Confirm before creating a new document</b><small>Warn when the current document may contain unsaved work.</small></span><input type="checkbox" checked={confirmBeforeNew} onChange={event=>setConfirmBeforeNew(event.target.checked)}/></label>
+            </section>
+          </div>
+          <footer className="preferences-footer"><span><span className="status-dot"/> Saved locally</span><button className="primary-button" onClick={()=>setShowPreferences(false)}>Done</button></footer>
+        </section>
+      </div>}
       <footer className="app-footer">
         <div className="footer-left"><span className="status-dot"/><span>{error ? "Needs attention" : desktop ? appInfo?.engine || "Rust backend" : "Interactive preview"}</span>{error && <span className="error-inline" title={error}>{error}</span>}</div>
         <div className="footer-right"><button onClick={newProject}><Plus size={13}/> New</button><button onClick={openProject}><FolderOpen size={13}/> Open</button><span className="footer-divider"/><span>{filePath ? filePath.split(/[\\/]/).pop() : "Unsaved project"}</span></div>

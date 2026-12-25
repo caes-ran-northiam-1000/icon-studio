@@ -143,8 +143,8 @@ fn data_image(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Path>
     let bytes = fs::read(path).ok()?;
     if bytes.len() > 5 * 1024 * 1024 { return None; }
     if extension == "svg" {
-        let source = String::from_utf8(bytes).ok()?;
-        crate::svg_sanitizer::validate_svg(&source,5*1024*1024).ok()?;
+        let source = std::str::from_utf8(&bytes).ok()?;
+        crate::svg_sanitizer::validate_svg(source,5*1024*1024).ok()?;
     }
     Some(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
 }
@@ -199,7 +199,7 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
                 "minus"=>format!("M{},{} h{}",cx-s,cy,s*2.0),
                 "cross"=>format!("M{},{} l{},{} M{},{} l{},{}",cx-s,cy-s,s*2.0,s*2.0,cx+s,cy-s,-s*2.0,s*2.0),
                 "dot"=>String::new(),
-                _=>format!("M{cx},{} L{},{} L{cx},{} L{},{} Z",cy-s,cx+s,cy,cy+s,cx-s),
+                _=>format!("M{cx},{} L{},{} L{cx},{} L{},{} Z",cy-s,cx+s,cy,cy+s,cx-s,cy),
             };
             if overlay.symbol=="dot" {
                 body.push_str(&format!("<circle cx=\"{cx}\" cy=\"{cy}\" r=\"{s}\" fill=\"{}\" fill-opacity=\"{opacity:.4}\"/>",color.0));
