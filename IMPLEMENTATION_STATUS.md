@@ -26,7 +26,7 @@
 
 ### Editor and content
 - Redesigned workspace with canvas preview, layer list, inspector, zoom, grid and native project actions.
-- Layer add, duplicate, delete, lock, visibility, ordering and group operations.
+- Layer add, duplicate, copy/cut/paste (including intact groups), delete, lock, visibility, ordering and group operations.
 - Group duplication and movement preserve group membership and remap IDs.
 - Artboard create, switch, rename and delete.
 - Custom path text editor with draggable polygon nodes, precision coordinate controls, node insertion/removal and open/close path controls; gradient editor, richer stroke and typography controls.

@@ -31,6 +31,6 @@ Unknown JSON fields are tolerated by the Rust deserializer. The migration intent
 
 ## Asset references
 
-Legacy absolute file references can still resolve when accessible on the current machine. The new managed asset importer stores copied files under application data and uses relative user/ references. Packaged symbol references use @symbols/... and bundled asset references use @bundled/....
+Legacy absolute file references are not resolved by the renderer after the asset-path security hardening. Re-import those files through the managed asset importer; it copies them under application data and stores relative user/ references. Packaged symbol references use @symbols/... and bundled asset references use @bundled/.... The renderer canonicalizes all relative paths and rejects traversal and symlink escapes, so a project cannot ask the app to read arbitrary absolute files.
 
 For true cross-machine portability, projects still need a future archive/package format that embeds linked assets and records stable relative paths. The current v2 JSON document format does not yet guarantee that an absolute external path will be available on another computer.
