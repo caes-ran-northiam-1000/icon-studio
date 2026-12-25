@@ -1,6 +1,6 @@
 use crate::{model::IconDocument,render};
 use serde::Serialize;
-use std::{fs,io::Write,path::{Path,PathBuf}};
+use std::{collections::HashSet,fs,io::Write,path::{Path,PathBuf}};
 use serde_json::Value;
 use tauri::{AppHandle,Manager};
 
@@ -51,12 +51,19 @@ fn export_iconify_credits(
     data_root:&Path,
     output_dir:&Path,
     conflict:&str,
+    referenced_assets:&HashSet<String>,
     report:&mut BatchExportReport
 )->Result<(),String>{
     let source=data_root.join("iconify-attributions.json");
     if !source.is_file(){return Ok(());}
     let bytes=fs::read(&source).map_err(|error|error.to_string())?;
     let records:Vec<Value>=serde_json::from_slice(&bytes).map_err(|error|format!("Iconify attribution ledger is invalid: {error}"))?;
+    // An export should carry notices only for Iconify assets actually referenced
+    // by the exported artboards, not the user's entire historical import ledger.
+    let records:Vec<Value>=records.into_iter().filter(|record|{
+        record.get("asset_path").and_then(Value::as_str)
+            .is_some_and(|path|referenced_assets.contains(path))
+    }).collect();
     if records.is_empty(){return Ok(());}
     let json_path=output_dir.join("ICONIFY_ATTRIBUTIONS.json");
     match available_path(&json_path,conflict){
@@ -117,6 +124,8 @@ pub async fn export_batch(
     document.validate().map_err(|e|e.to_string())?;
     if formats.is_empty(){return Err("Choose at least one export format".into());}
     if !["rename","overwrite","skip"].contains(&conflict.as_str()){return Err("Unsupported conflict policy".into());}
+    if directory.trim().is_empty(){return Err("Choose an export destination".into());}
+    if sizes.len()>32{return Err("Choose no more than 32 export sizes".into());}
     let data_root=app.path().app_data_dir().map_err(|e|e.to_string())?;
     let assets=data_root.join("assets");
     let resources=app.path().resource_dir().unwrap_or(std::env::current_dir().map_err(|e|e.to_string())?);
@@ -124,18 +133,35 @@ pub async fn export_batch(
     let name=safe_name(&base_name);
     let include_all_artboards=include_all_artboards.unwrap_or(false);
     let mut unique=Vec::new();
-    for format in formats.into_iter().map(|f|f.to_ascii_lowercase()){
-        if !unique.contains(&format){unique.push(format);}
+    for format in formats.into_iter().map(|f|f.trim().to_ascii_lowercase()){
+        if !format.is_empty()&&!unique.contains(&format){unique.push(format);}
     }
+    if unique.is_empty(){return Err("Choose at least one export format".into());}
+    let mut unique_sizes=Vec::new();
+    for size in sizes{if !unique_sizes.contains(&size){unique_sizes.push(size);}}
+    if unique_sizes.is_empty(){unique_sizes.push(512);}
     tauri::async_runtime::spawn_blocking(move||{
         fs::create_dir_all(&dir)?;
         let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new()};
         let documents=export_documents(&document,include_all_artboards);
-        for (artboard_label,artboard_document) in documents {
-            let stem=match artboard_label {
+        let referenced_assets:HashSet<String>=documents.iter().flat_map(|(_,doc)|doc.layers.iter())
+            .filter(|layer|layer.overlay.kind=="file")
+            .map(|layer|layer.overlay.file_path.clone()).collect();
+        let mut used_stems=HashSet::new();
+        for (index,(artboard_label,artboard_document)) in documents.into_iter().enumerate() {
+            let candidate=match artboard_label {
                 Some(label)=>format!("{}_{}",name,safe_name(&label)),
                 None=>name.clone(),
             };
+            let mut stem=candidate.clone();
+            if !used_stems.insert(stem.to_ascii_lowercase()){
+                stem=format!("{candidate}_artboard_{}",index+1);
+                let mut suffix=2;
+                while !used_stems.insert(stem.to_ascii_lowercase()){
+                    stem=format!("{candidate}_artboard_{}_{}",index+1,suffix);
+                    suffix+=1;
+                }
+            }
             for format in &unique {
                 if format=="svg" {
                     let requested=dir.join(format!("{stem}.svg"));
@@ -148,18 +174,25 @@ pub async fn export_batch(
                     }
                     continue;
                 }
-                let candidates=if sizes.is_empty(){vec![512]}else{sizes.clone()};
-                for size in candidates {
+                let supported_format=matches!(format.as_str(),"png"|"ico"|"icns");
+                if !supported_format{
+                    if index==0{report.failed.push(format!("Unsupported export format: {format}"));}
+                    continue;
+                }
+                for size in &unique_sizes {
                     let supported=match format.as_str() {
-                        "png"=>(16..=4096).contains(&size),
-                        "ico"=>[16,24,32,48,64,128,256].contains(&size),
-                        "icns"=>[16,32,64,128,256,512,1024].contains(&size),
-                        _=>{report.failed.push(format!("Unsupported format: {format}"));false}
+                        "png"=>(16..=4096).contains(size),
+                        "ico"=>[16,24,32,48,64,128,256].contains(size),
+                        "icns"=>[16,32,64,128,256,512,1024].contains(size),
+                        _=>false
                     };
-                    if !supported{continue;}
+                    if !supported{
+                        if index==0{report.failed.push(format!("Unsupported {format} size: {size}px"));}
+                        continue;
+                    }
                     let requested=dir.join(format!("{stem}_{size}.{format}"));
                     match available_path(&requested,&conflict) {
-                        Some(path)=>match render::write_export(&artboard_document,&path,format,size,Some(&assets),Some(&resources)) {
+                        Some(path)=>match render::write_export(&artboard_document,&path,format,*size,Some(&assets),Some(&resources)) {
                             Ok(())=>report.written.push(path.to_string_lossy().to_string()),
                             Err(e)=>report.failed.push(format!("{}: {e}",path.display()))
                         },
@@ -168,8 +201,29 @@ pub async fn export_batch(
                 }
             }
         }
-        if let Err(error)=export_iconify_credits(&data_root,&dir,&conflict,&mut report){
+        if let Err(error)=export_iconify_credits(&data_root,&dir,&conflict,&referenced_assets,&mut report){
             report.failed.push(format!("Iconify attribution export: {error}"));
+        }
+        if !report.written.is_empty(){
+            let manifest=json!({
+                "format":"icon-studio-export-manifest",
+                "version":1,
+                "generated_at":chrono::Utc::now().to_rfc3339(),
+                "document":{"name":document.document.name,"author":document.document.author},
+                "export":{"formats":unique,"sizes":unique_sizes,"include_all_artboards":include_all_artboards,"conflict_policy":conflict},
+                "files":report.written,
+                "skipped":report.skipped,
+                "failed":report.failed
+            });
+            let requested=dir.join("EXPORT_MANIFEST.json");
+            match available_path(&requested,&conflict){
+                Some(path)=>match serde_json::to_vec_pretty(&manifest).map_err(|e|e.to_string())
+                    .and_then(|bytes|write_atomic(&path,&bytes).map_err(|e|e.to_string())){
+                    Ok(())=>report.written.push(path.to_string_lossy().to_string()),
+                    Err(error)=>report.failed.push(format!("Export manifest: {error}"))
+                },
+                None=>report.skipped.push(requested.to_string_lossy().to_string())
+            }
         }
         Ok::<BatchExportReport,std::io::Error>(report)
     }).await.map_err(|e|e.to_string())?
@@ -216,7 +270,8 @@ mod naming_and_attribution_tests {
     fn bundle_contains_structured_iconify_attribution_and_notices() {
         let data=tempfile::tempdir().unwrap();
         let output=tempfile::tempdir().unwrap();
-        let records=serde_json::json!([{
+        let records=serde_json::json!([
+        {
             "icon_id":"mdi:home",
             "author_name":"Material Design Icons",
             "collection_name":"Material Design Icons",
@@ -226,13 +281,23 @@ mod naming_and_attribution_tests {
             "source_url":"https://api.iconify.design/mdi/home.svg",
             "asset_path":"user/iconify-mdi-home.svg",
             "imported_at":"2026-12-25T00:00:00Z"
+        },
+        {
+            "icon_id":"mdi:camera",
+            "author_name":"Material Design Icons",
+            "collection_name":"Material Design Icons",
+            "license_title":"Apache License 2.0",
+            "license_spdx":"Apache-2.0",
+            "asset_path":"user/iconify-mdi-camera.svg"
         }]);
         fs::write(data.path().join("iconify-attributions.json"),serde_json::to_vec(&records).unwrap()).unwrap();
         let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new()};
-        export_iconify_credits(data.path(),output.path(),"rename",&mut report).unwrap();
+        let referenced=HashSet::from(["user/iconify-mdi-home.svg".to_owned()]);
+        export_iconify_credits(data.path(),output.path(),"rename",&referenced,&mut report).unwrap();
         let json=fs::read_to_string(output.path().join("ICONIFY_ATTRIBUTIONS.json")).unwrap();
         let notice=fs::read_to_string(output.path().join("THIRD_PARTY_NOTICES.md")).unwrap();
         assert!(json.contains("mdi:home"));
+        assert!(!json.contains("mdi:camera"));
         assert!(notice.contains("Apache-2.0"));
         assert!(notice.contains("Material Design Icons"));
         assert_eq!(report.written.len(),2);
