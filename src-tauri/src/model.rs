@@ -369,8 +369,14 @@ impl IconDocument {
         if !(16..=2048).contains(&self.document.canvas_size) {
             return Err(ModelError::Invalid("Canvas size must be between 16 and 2048 pixels".into()));
         }
-        if self.document.name.chars().count() > 120 {
-            return Err(ModelError::Invalid("Document name cannot exceed 120 characters".into()));
+        if self.document.name.trim().is_empty() || self.document.name.chars().count() > 120 {
+            return Err(ModelError::Invalid("Document name must contain 1–120 characters".into()));
+        }
+        if self.document.author.chars().count() > 120 {
+            return Err(ModelError::Invalid("Document author cannot exceed 120 characters".into()));
+        }
+        if self.active_artboard_id.trim().is_empty() {
+            return Err(ModelError::Invalid("The active artboard needs a stable ID".into()));
         }
         if self.active_artboard_name.chars().count() > 80 {
             return Err(ModelError::Invalid("Artboard name cannot exceed 80 characters".into()));
@@ -441,6 +447,9 @@ fn validate_stack(layers: &[Layer], selected: Option<usize>, groups: &[Group], l
             return Err(ModelError::Invalid(format!("{field} has unsupported shape: {}", layer.base.shape)));
         }
         if layer.base.shape == "path" { validate_path(&layer.base.custom_path, &field)?; }
+        if layer.name.trim().is_empty() || layer.name.chars().count() > 80 {
+            return Err(ModelError::Invalid(format!("{field}.name must contain 1–80 characters")));
+        }
         if !["none","text","glyph","symbol","file"].contains(&layer.overlay.kind.as_str()) {
             return Err(ModelError::Invalid(format!("{field} has an unsupported overlay kind")));
         }
@@ -474,6 +483,12 @@ fn validate_stack(layers: &[Layer], selected: Option<usize>, groups: &[Group], l
         }
         if layer.overlay.kind == "text" && layer.overlay.text.chars().count() > 128 {
             return Err(ModelError::Invalid(format!("{field} text overlay exceeds 128 characters")));
+        }
+        if layer.overlay.font_family.chars().count() > 128 || layer.overlay.glyph.chars().count() > 8 {
+            return Err(ModelError::Invalid(format!("{field} font family or glyph is too long")));
+        }
+        if layer.overlay.file_path.len() > 1024 {
+            return Err(ModelError::Invalid(format!("{field}.overlay.file_path exceeds 1024 bytes")));
         }
         if layer.overlay.kind == "file" && layer.overlay.file_path.trim().is_empty() {
             return Err(ModelError::Invalid(format!("{field} file overlay has no asset path")));
@@ -534,12 +549,25 @@ fn validate_stack(layers: &[Layer], selected: Option<usize>, groups: &[Group], l
 }
 
 fn validate_path(path: &str, label: &str) -> Result<(), ModelError> {
-    if path.is_empty() || path.len() > 8192 || !(path.contains('M') || path.contains('m')) {
+    if path.trim().is_empty() || path.len() > 8192 {
         return Err(ModelError::Invalid(format!("{label}.base.custom_path must be a non-empty SVG path up to 8192 bytes")));
     }
-    let allowed = "MmLlHhVvCcSsQqTtAaZz0123456789eE+-. ,\t\r\n";
-    if !path.chars().all(|character| allowed.contains(character)) {
-        return Err(ModelError::Invalid(format!("{label}.base.custom_path contains unsupported characters")));
+    let mut parser = svgtypes::PathParser::from(path);
+    let mut has_move = false;
+    let mut segments = 0usize;
+    while let Some(segment) = parser.next() {
+        let segment = segment.map_err(|_| ModelError::Invalid(format!("{label}.base.custom_path is not valid SVG path data")))?;
+        if segments == 0 && !matches!(segment, svgtypes::PathSegment::MoveTo { .. }) {
+            return Err(ModelError::Invalid(format!("{label}.base.custom_path must begin with a move command")));
+        }
+        if matches!(segment, svgtypes::PathSegment::MoveTo { .. }) { has_move = true; }
+        segments += 1;
+        if segments > 2048 {
+            return Err(ModelError::Invalid(format!("{label}.base.custom_path contains too many path segments")));
+        }
+    }
+    if !has_move || segments == 0 {
+        return Err(ModelError::Invalid(format!("{label}.base.custom_path must contain a move command")));
     }
     Ok(())
 }
@@ -572,8 +600,13 @@ fn validate_fill(fill: &Fill, label: &str) -> Result<(), ModelError> {
         check_range(gradient.center_x,0.0,1.0,"gradient center x")?;
         check_range(gradient.center_y,0.0,1.0,"gradient center y")?;
         check_range(gradient.radius,0.01,1.0,"gradient radius")?;
+        let mut previous = -1.0_f32;
         for stop in &gradient.stops {
             check_range(stop.position,0.0,1.0,"gradient stop position")?;
+            if stop.position < previous {
+                return Err(ModelError::Invalid(format!("{label} gradient stops must be ordered from left to right")));
+            }
+            previous = stop.position;
             check_color(&stop.color)?;
         }
     }
@@ -668,6 +701,38 @@ mod tests {
     fn malformed_color_is_rejected() {
         let mut doc=IconDocument::starter(); doc.layers[0].base.fill.color="not-a-color".into(); assert!(doc.validate().is_err());
     }
+
+    #[test]
+    fn path_parser_rejects_incomplete_and_non_path_data() {
+        let mut doc=IconDocument::starter();
+        doc.layers[0].base.shape="path".into();
+        doc.layers[0].base.custom_path="M 10 10 L".into();
+        assert!(doc.validate().is_err());
+        doc.layers[0].base.custom_path="L 10 10".into();
+        assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn gradient_stops_must_be_ordered() {
+        let mut doc=IconDocument::starter();
+        let gradient=doc.layers[0].base.fill.gradient.as_mut().unwrap();
+        gradient.stops=vec![
+            GradientStop{position:0.8,color:"#FFFFFF".into()},
+            GradientStop{position:0.2,color:"#000000".into()},
+        ];
+        assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn document_metadata_has_bounded_lengths() {
+        let mut doc=IconDocument::starter();
+        doc.document.author="x".repeat(121);
+        assert!(doc.validate().is_err());
+        doc.document.author.clear();
+        doc.document.name="   ".into();
+        assert!(doc.validate().is_err());
+    }
+
     #[test]
     fn duplicate_legacy_ids_are_repaired() {
         let mut doc=IconDocument::starter(); doc.layers.push(doc.layers[0].clone());

@@ -87,3 +87,9 @@
 .path-node-row input{width:100%;min-width:0;height:25px;padding:0 5px;border:1px solid #3a424f;border-radius:5px;background:#151a21;color:#d9e0ea;font-size:9px;font-variant-numeric:tabular-nums}
 .path-node-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
 .path-node-actions .quiet-button{height:25px;padding:0 7px;font-size:9px}
+
+.shortcuts-body{padding-top:10px;padding-bottom:16px}
+.shortcuts-group{padding:12px 0;border-bottom:1px solid var(--line)}
+.shortcuts-group:last-child{border-bottom:0}
+.shortcut-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;color:#c5ccd7;font-size:10px}
+.shortcut-row kbd{min-width:48px;text-align:center;padding:4px 7px;border:1px solid #566071;border-radius:5px;background:#303743;color:#e5e9f0;font:600 9px ui-monospace,SFMono-Regular,monospace;box-shadow:0 1px 0 #151a22}

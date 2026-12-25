@@ -17,6 +17,7 @@
 ### Document and rendering engine
 - Version 2 Rust document model with tolerant v1 JSON deserialization and v1-to-v2 migration on load.
 - Metadata, layer validation, duplicate-ID recovery and atomic project saving.
+- Strict model validation for path syntax, gradient-stop order, bounded metadata, transforms, color values and layer/group relationships.
 - Artboards with independent dimensions, background, layers, groups and selection.
 - Adjacent layer grouping, group transform, visibility, lock and opacity.
 - Custom SVG path data, solid/linear/radial fills, gradient stops, stroke cap/join/dashes and expanded typography.
@@ -32,7 +33,9 @@
 - Local asset import and browsing of packaged glyph/symbol catalogs.
 - Iconify search/import with local SVG storage and collection author/license attribution.
 - Reusable component save, insert and delete.
-- Undo/redo and periodic autosave/recovery.
+- Undo/redo, configurable periodic autosave/recovery and persistent preferences.
+- Global keyboard shortcuts for document actions, editing, grouping, deletion and canvas zoom.
+- Accurate unsaved-change indicator with save-race protection.
 
 ### Export and packaging
 - Single-target SVG, PNG, ICO and ICNS exports.
@@ -45,7 +48,7 @@
 
 ## Verification status
 
-The previous CI run confirmed the React tests and TypeScript production build passed on all three runners. Rust tests then stopped during Tauri resource glob resolution; the resource configuration has since been changed to explicit source-to-destination directory mappings. The current expanded source set has not yet completed a fresh cross-platform CI run.
+The earlier revision passed the full Ubuntu, Windows and macOS CI matrix. A later renderer test exposed an incorrectly escaped expected PNG signature; the assertion has been corrected to compare the eight actual PNG signature bytes. The latest commit must complete a fresh cross-platform run before the current source can be considered verified.
 
 Do not treat the application as release-ready until the latest CI completes successfully, all legacy project fixtures and preset packs have been exercised, renderer visual snapshots are compared with v1, and native installers are tested on macOS, Windows and Linux.
 

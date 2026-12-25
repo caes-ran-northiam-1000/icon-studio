@@ -69,6 +69,9 @@ function App() {
   const [confirmBeforeNew, setConfirmBeforeNew] = useState(true);
   const [askBeforeRecovery, setAskBeforeRecovery] = useState(true);
   const [showPreferences, setShowPreferences] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [isDirty, setIsDirty] = useState(true);
+  const editVersion = useRef(0);
   const [settingsReady, setSettingsReady] = useState(false);
   const undoStack = useRef<IconDocument[]>([]);
   const redoStack = useRef<IconDocument[]>([]);
@@ -114,7 +117,7 @@ function App() {
           api.listIconifyAttributions(), api.listComponents(), api.appInfo(), api.listRecentProjects(),
         ]);
         if (!alive) return;
-        setDocument(doc); setPresets([...userPresets, ...builtins]); setAssets(assetList);
+        setDocument(doc); setIsDirty(false); editVersion.current = 0; setPresets([...userPresets, ...builtins]); setAssets(assetList);
         setGlyphs(glyphList); setSymbols(symbolList); setIconifyAttributions(attributionList); setComponents(componentList);
         setAppInfo(info); setRecent(recentProjects);
         if (typeof storedSettings.showGrid === "boolean") setShowGrid(storedSettings.showGrid);
@@ -154,6 +157,7 @@ function App() {
       redoStack.current = [];
     }
     next.document.modified_at = new Date().toISOString();
+    editVersion.current += 1; setIsDirty(true);
     documentRef.current = next; setDocument(next); setStatus(label); setError(null);
     if (isDesktop()) {
       const currentRevision = ++revision.current;
@@ -233,7 +237,7 @@ function App() {
       const path = await open({ multiple: false, filters: [{ name: "Icon Studio project", extensions: ["icstudio", "json"] }] });
       if (typeof path !== "string") return;
       const doc = await api.openProject(path);
-      documentRef.current = doc; setDocument(doc); setFilePath(path); undoStack.current = []; redoStack.current = [];
+      documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0; undoStack.current = []; redoStack.current = [];
       await api.clearAutosave(); setRecent(await api.rememberProject(path));
       await refreshPreview(doc); setStatus(`Opened ${path.split(/[\\/]/).pop()}`); setError(null);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
@@ -242,7 +246,7 @@ function App() {
     if (!isDesktop()) return;
     try {
       const doc = await api.openProject(path);
-      documentRef.current = doc; setDocument(doc); setFilePath(path);
+      documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0;
       undoStack.current = []; redoStack.current = [];
       await api.clearAutosave();
       setRecent(await api.rememberProject(path));
@@ -258,9 +262,12 @@ function App() {
       const path = filePath || await save({ defaultPath: `${documentRef.current.document.name.replace(/[^a-z0-9-_ ]/gi, "-")}.icstudio`,
         filters: [{ name: "Icon Studio project", extensions: ["icstudio"] }] });
       if (typeof path !== "string") return;
-      const written = await api.saveProject(path, documentRef.current);
+      const versionAtSave = editVersion.current;
+      const snapshot = clone(documentRef.current);
+      const written = await api.saveProject(path, snapshot);
       setFilePath(written); setRecent(await api.rememberProject(written)); await api.clearAutosave();
-      setStatus("Project saved"); setError(null);
+      if (editVersion.current === versionAtSave) setIsDirty(false);
+      setStatus(editVersion.current === versionAtSave ? "Project saved" : "Saved · newer edits remain unsaved"); setError(null);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
   const exportProject = async () => {
@@ -685,11 +692,59 @@ function App() {
       ? [16,32,64,128,256,512,1024]
       : [16,32,48,64,128,256,512,1024];
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const editing = Boolean(target && (target.isContentEditable || ["INPUT","TEXTAREA","SELECT"].includes(target.tagName)));
+      if (event.key === "Escape") {
+        if (showPreferences) setShowPreferences(false);
+        if (showShortcuts) setShowShortcuts(false);
+        if (showRecent) setShowRecent(false);
+        return;
+      }
+      if (editing) return;
+      const key = event.key.toLowerCase();
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+      } else if (mod && key === "y") {
+        event.preventDefault(); redo();
+      } else if (mod && key === "s") {
+        event.preventDefault(); void saveProject();
+      } else if (mod && key === "o") {
+        event.preventDefault(); void openProject();
+      } else if (mod && key === "n") {
+        event.preventDefault(); newProject();
+      } else if (mod && key === "e") {
+        event.preventDefault(); void exportProject();
+      } else if (mod && key === "d") {
+        event.preventDefault(); duplicateLayer();
+      } else if (mod && key === "g") {
+        event.preventDefault(); groupWithPrevious();
+      } else if (mod && key === "0") {
+        event.preventDefault(); setZoom(1);
+      } else if (mod && (key === "=" || key === "+")) {
+        event.preventDefault(); setZoom(value => Math.min(2.5,Number((value+0.1).toFixed(2))));
+      } else if (mod && key === "-") {
+        event.preventDefault(); setZoom(value => Math.max(0.25,Number((value-0.1).toFixed(2))));
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault(); removeLayer();
+      } else if (event.altKey && event.key === "ArrowUp") {
+        event.preventDefault(); moveLayer(-1);
+      } else if (event.altKey && event.key === "ArrowDown") {
+        event.preventDefault(); moveLayer(1);
+      }
+    };
+    window.addEventListener("keydown",onKeyDown);
+    return () => window.removeEventListener("keydown",onKeyDown);
+  }, [showPreferences,showShortcuts,showRecent,undo,redo,saveProject,openProject,newProject,exportProject,duplicateLayer,groupWithPrevious,removeLayer,moveLayer]);
+
   return (
     <div className="app-shell">
       <header className="titlebar">
         <div className="brand"><div className="brand-mark"><Shapes size={17}/></div><span>Icon Studio</span><span className="version">2.0</span></div>
-        <div className="document-tab"><span className="tab-dot"/><span>{document.document.name}</span><span className="tab-dirty">●</span></div>
+        <div className="document-tab"><span className="tab-dot"/><span>{document.document.name}</span>{isDirty && <span className="tab-dirty" title="Unsaved changes">●</span>}</div>
         <div className="title-actions">
           <IconButton icon={Undo2} label="Undo (⌘Z)" onClick={undo} disabled={!undoStack.current.length}/>
           <IconButton icon={Redo2} label="Redo (⇧⌘Z)" onClick={redo} disabled={!redoStack.current.length}/>
@@ -725,7 +780,7 @@ function App() {
             <button className="tool" title="Asset library" onClick={() => setPanel("assets")}><Grid2X2 size={18}/></button>
             <button className="tool" title="Iconify library" onClick={() => setPanel("iconify")}><CloudDownload size={18}/></button>
           </div>
-          <div className="rail-bottom"><button className="tool" title="Preferences" onClick={()=>setShowPreferences(true)}><Settings2 size={18}/></button><button className="tool" title="Help" onClick={()=>setStatus("Help and documentation are available in the repository README.")}><CircleHelp size={18}/></button></div>
+          <div className="rail-bottom"><button className="tool" title="Preferences" onClick={()=>setShowPreferences(true)}><Settings2 size={18}/></button><button className="tool" title="Keyboard shortcuts" onClick={()=>setShowShortcuts(true)}><CircleHelp size={18}/></button></div>
         </nav>
 
         <aside className="left-panel">
@@ -939,6 +994,23 @@ function App() {
           <div className="inspector-footer"><span className="status-dot"/>{status}</div>
         </aside>
       </div>
+      {showShortcuts && <div className="preferences-overlay" onMouseDown={event=>{if(event.target===event.currentTarget)setShowShortcuts(false);}}>
+        <section className="preferences-dialog shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+          <header className="preferences-header"><div><div className="eyebrow">QUICK REFERENCE</div><h2 id="shortcuts-title">Keyboard shortcuts</h2></div><button className="icon-button" onClick={()=>setShowShortcuts(false)} aria-label="Close shortcuts">×</button></header>
+          <div className="preferences-body shortcuts-body">
+            <div className="shortcuts-group"><div className="inspector-section-title">DOCUMENT</div>
+              {[[ "New document","⌘ N" ],["Open project","⌘ O"],["Save project","⌘ S"],["Export","⌘ E"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+            </div>
+            <div className="shortcuts-group"><div className="inspector-section-title">EDIT</div>
+              {[[ "Undo","⌘ Z" ],["Redo","⇧ ⌘ Z"],["Duplicate layer","⌘ D"],["Group with previous","⌘ G"],["Delete selected layer","Delete"],["Move layer up/down","⌥ ↑ / ↓"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+            </div>
+            <div className="shortcuts-group"><div className="inspector-section-title">CANVAS</div>
+              {[[ "Zoom in","⌘ +" ],["Zoom out","⌘ −"],["Reset zoom","⌘ 0"],["Close dialog/menu","Esc"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+            </div>
+          </div>
+          <footer className="preferences-footer"><span>Shortcuts adapt to your platform</span><button className="primary-button" onClick={()=>setShowShortcuts(false)}>Done</button></footer>
+        </section>
+      </div>}
       {showPreferences && <div className="preferences-overlay" onMouseDown={event=>{if(event.target===event.currentTarget)setShowPreferences(false);}}>
         <section className="preferences-dialog" role="dialog" aria-modal="true" aria-labelledby="preferences-title">
           <header className="preferences-header"><div><div className="eyebrow">APPLICATION</div><h2 id="preferences-title">Preferences</h2></div><button className="icon-button" onClick={()=>setShowPreferences(false)} aria-label="Close preferences">×</button></header>
