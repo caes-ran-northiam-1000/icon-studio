@@ -83,12 +83,32 @@ fn write_json_atomic(path: &std::path::Path, value: &Value) -> Result<(), String
     let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
+    write_bytes_atomic(path, &bytes)
+}
+
+fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|error| error.to_string())?;
     use std::io::Write;
-    temporary.write_all(&bytes).map_err(|error| error.to_string())?;
+    temporary.write_all(bytes).map_err(|error| error.to_string())?;
     temporary.as_file().sync_all().map_err(|error| error.to_string())?;
     temporary.persist(path).map_err(|error| error.error.to_string())?;
     Ok(())
+}
+
+fn updated_attribution_ledger(
+    existing: Option<&[u8]>,
+    attribution: &IconifyAttribution,
+) -> Result<Vec<u8>, String> {
+    let mut records: Vec<IconifyAttribution> = match existing {
+        Some(bytes) => serde_json::from_slice(bytes)
+            .map_err(|error| format!("Iconify attribution ledger is invalid and was left untouched: {error}"))?,
+        None => Vec::new(),
+    };
+    records.retain(|record| record.icon_id != attribution.icon_id);
+    records.push(attribution.clone());
+    serde_json::to_vec_pretty(&records).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -156,7 +176,10 @@ pub async fn import_iconify_icon(icon_id: String, app: AppHandle) -> Result<Icon
     let data_root = app.path().app_data_dir().map_err(|error| IconifyError::AppPath(error.to_string()).to_string())?;
     let asset_root = data_root.join("assets").join("user");
     fs::create_dir_all(&asset_root).map_err(|error| IconifyError::Io(error).to_string())?;
-    let target_name = format!("iconify-{prefix}-{name}.svg");
+    // Each import gets a unique immutable asset path. This prevents a failed
+    // attribution-ledger update from destroying an earlier successfully imported
+    // asset with the same Iconify ID.
+    let target_name = format!("iconify-{prefix}-{name}-{}.svg", &uuid::Uuid::new_v4().simple().to_string()[..8]);
     let target = asset_root.join(&target_name);
     let mut temporary = tempfile::NamedTempFile::new_in(&asset_root).map_err(|error| error.to_string())?;
     use std::io::Write;
@@ -170,13 +193,25 @@ pub async fn import_iconify_icon(icon_id: String, app: AppHandle) -> Result<Icon
         asset_path: format!("user/{target_name}"), imported_at: chrono::Utc::now().to_rfc3339(),
     };
     let attribution_path = data_root.join("iconify-attributions.json");
-    let mut records = fs::read(&attribution_path).ok()
-        .and_then(|bytes| serde_json::from_slice::<Vec<IconifyAttribution>>(&bytes).ok())
-        .unwrap_or_default();
-    records.retain(|record| record.icon_id != icon_id);
-    records.push(attribution.clone());
-    let value = serde_json::to_value(records).map_err(|error| error.to_string())?;
-    write_json_atomic(&attribution_path, &value)?;
+    let existing_ledger = match fs::read(&attribution_path) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => {
+            let _ = fs::remove_file(&target);
+            return Err(format!("Could not read Iconify attribution ledger: {error}"));
+        }
+    };
+    let ledger = match updated_attribution_ledger(existing_ledger.as_deref(), &attribution) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            let _ = fs::remove_file(&target);
+            return Err(error);
+        }
+    };
+    if let Err(error) = write_bytes_atomic(&attribution_path, &ledger) {
+        let _ = fs::remove_file(&target);
+        return Err(format!("Icon was not imported because attribution could not be saved: {error}"));
+    }
 
     let metadata = target.metadata().map_err(|error| error.to_string())?;
     Ok(IconifyImportResult {
@@ -192,4 +227,50 @@ pub fn list_iconify_attributions(app: AppHandle) -> Result<Vec<IconifyAttributio
     if !path.is_file() { return Ok(Vec::new()); }
     let bytes = fs::read(path).map_err(|error| error.to_string())?;
     serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn attribution(id: &str, path: &str) -> IconifyAttribution {
+        IconifyAttribution {
+            icon_id: id.into(),
+            author_name: "Author".into(),
+            collection_name: "Collection".into(),
+            license_title: "MIT".into(),
+            license_spdx: "MIT".into(),
+            license_url: "https://example.invalid/license".into(),
+            source_url: "https://api.iconify.design/test/icon.svg".into(),
+            asset_path: path.into(),
+            imported_at: "2026-12-25T00:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn attribution_update_preserves_other_imports_and_replaces_same_icon_record() {
+        let first = attribution("test:one", "user/one.svg");
+        let second = attribution("test:two", "user/two.svg");
+        let initial = updated_attribution_ledger(None, &first).unwrap();
+        let with_second = updated_attribution_ledger(Some(&initial), &second).unwrap();
+        let replacement = attribution("test:one", "user/one-new.svg");
+        let final_bytes = updated_attribution_ledger(Some(&with_second), &replacement).unwrap();
+        let records: Vec<IconifyAttribution> = serde_json::from_slice(&final_bytes).unwrap();
+        assert_eq!(records.len(), 2);
+        assert!(records.iter().any(|record| record.asset_path == "user/one-new.svg"));
+        assert!(records.iter().any(|record| record.icon_id == "test:two"));
+    }
+
+    #[test]
+    fn corrupt_attribution_ledger_is_rejected_instead_of_silently_reset() {
+        let result = updated_attribution_ledger(Some(b"{broken"), &attribution("test:one", "user/one.svg"));
+        assert!(result.unwrap_err().contains("left untouched"));
+    }
+
+    #[test]
+    fn empty_attribution_ledger_is_valid() {
+        let bytes = updated_attribution_ledger(Some(b"[]"), &attribution("test:one", "user/one.svg")).unwrap();
+        let records: Vec<IconifyAttribution> = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(records.len(), 1);
+    }
 }
