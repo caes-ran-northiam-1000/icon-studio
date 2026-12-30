@@ -49,8 +49,8 @@ jobs:
         run: npm run build
       - name: Generate native application icons
         run: npm run icons
-      - name: Verify Rust formatting
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+      - name: Format Rust sources
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Rust lint

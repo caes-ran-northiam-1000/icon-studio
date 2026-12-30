@@ -1052,6 +1052,8 @@ function App() {
           <IconButton icon={Undo2} label="Undo (⌘Z)" onClick={undo} disabled={!undoStack.current.length}/>
           <IconButton icon={Redo2} label="Redo (⇧⌘Z)" onClick={redo} disabled={!redoStack.current.length}/>
           <span className="title-separator"/>
+          <button className="quiet-button" onClick={() => void newProject()} title="Create a new icon (⌘N)"><Plus size={15}/> New</button>
+          <button className="quiet-button" onClick={() => void openProject()} title="Open an icon project (⌘O)"><FolderOpen size={15}/> Open</button>
           <div className="recent-menu-host">
             <button className="quiet-button" onClick={() => setShowRecent(value => !value)} aria-expanded={showRecent}><History size={15}/> Recent</button>
             {showRecent && <div className="recent-menu">
