@@ -24,7 +24,7 @@ Icon Studio is a **Tauri 2 desktop application** built with React, TypeScript an
 - Unified title/action bar, tool rail, searchable workspace panel, central artboard and contextual inspector.
 - Layer creation, selection, duplication, copy/cut/paste, deletion, lock/visibility, grouping and ordering.
 - Shape, fill, stroke, geometry, overlay, typography, group and shadow controls.
-- Canvas move/scale gestures, grid, zoom, center snapping and live guides.
+- Canvas move/scale gestures, middle-button panning, cursor-anchored wheel zoom, view reset, grid, center snapping and live guides.
 - Direct polygon node and gradient handle editing.
 - Built-in/user presets, glyphs, bundled symbols, local asset library and Iconify import with attribution.
 - Project open/save, recent-project list, undo/redo, keyboard shortcuts, autosave/recovery and close-time recovery protection.

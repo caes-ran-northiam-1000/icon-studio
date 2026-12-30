@@ -10,7 +10,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, isDesktop } from "./lib/bridge";
 import { localPreview } from "./lib/preview";
 import BatchExportWidget from "./features/export/BatchExportWidget";
-import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-editor";
+import { formatBezierPath, insertBezierNode, parseBezierPath, type BezierNode } from "./lib/path-editor";
 import { linearGradientAngleFromHandle, linearGradientEndpoints } from "./lib/gradient-editor";
 import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
@@ -20,7 +20,7 @@ import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Gradient, Group, IconDo
 type Panel = "layers" | "presets" | "assets" | "iconify";
 type ExportFormat = "png" | "svg" | "ico" | "icns";
 type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; mode: "move" | "resize"; before: IconDocument; groupId: string | null };
-type PathDragState = { pointerId: number; index: number; points: PathNode[]; closed: boolean; before: IconDocument; moved: boolean };
+type PathDragState = { pointerId: number; index: number; handle: "node" | "in" | "out"; nodes: BezierNode[]; closed: boolean; before: IconDocument; moved: boolean };
 type GradientDragState = { pointerId: number; handle: "center" | "radius" | "linear-start" | "linear-end"; start: Gradient; before: IconDocument; moved: boolean };
 const SHAPES: Shape[] = ["rounded", "squircle", "square", "circle", "diamond", "hexagon", "star", "badge", "path", "none"];
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -58,6 +58,7 @@ function App() {
   const [iconifyAttributions, setIconifyAttributions] = useState<IconifyAttribution[]>([]);
   const [components, setComponents] = useState<UserComponent[]>([]);
   const [layerClipboard, setLayerClipboard] = useState<{layers:Layer[];group:Group|null}|null>(null);
+  const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [iconifyBusy, setIconifyBusy] = useState(false);
   const [platformPreview, setPlatformPreview] = useState<"neutral" | "ios" | "android" | "windows">("neutral");
   const [recent, setRecent] = useState<string[]>([]);
@@ -73,6 +74,9 @@ function App() {
   const [exportFormat, setExportFormat] = useState<ExportFormat>("png");
   const [exportSize, setExportSize] = useState(512);
   const [zoom, setZoom] = useState(1);
+  const [canvasOffset, setCanvasOffset] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panRef = useRef<{pointerId:number; lastX:number; lastY:number; offsetX:number; offsetY:number} | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [snapToCenter, setSnapToCenter] = useState(true);
   const [snapGuides, setSnapGuides] = useState({x:false,y:false});
@@ -100,7 +104,16 @@ function App() {
   documentRef.current = document;
   dirtyRef.current = isDirty;
   const selectedLayer = document.selected === null ? null : document.layers[document.selected] ?? null;
-  const editablePolygonPath = selectedLayer?.base.shape === "path" ? parsePolygonPath(selectedLayer.base.custom_path) : null;
+  useEffect(() => {
+    setSelectedLayerIds(current => {
+      const valid = current.filter(id => document.layers.some(layer => layer.id === id));
+      const active = document.selected === null ? null : document.layers[document.selected]?.id ?? null;
+      if (active && !valid.includes(active)) return [active];
+      if (valid.length) return valid;
+      return active ? [active] : [];
+    });
+  }, [document.layers, document.selected]);
+  const editableBezierPath = selectedLayer?.base.shape === "path" ? parseBezierPath(selectedLayer.base.custom_path) : null;
 
   const refreshPreview = useCallback(async (value: IconDocument) => {
     if (isDesktop()) {
@@ -264,35 +277,67 @@ function App() {
   }, [commit]);
 
   const updatePathNode = (index: number, axis: "x" | "y", value: number) => {
-    if (!Number.isFinite(value) || !editablePolygonPath) return;
-    const points = editablePolygonPath.points.map(point => ({ ...point }));
-    if (!points[index]) return;
-    points[index][axis] = Math.max(-document.document.canvas_size, Math.min(document.document.canvas_size * 2, value));
-    changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Moved vector node");
+    if (!Number.isFinite(value) || !editableBezierPath) return;
+    const nodes = editableBezierPath.nodes.map(node => ({ ...node, inHandle: { ...node.inHandle }, outHandle: { ...node.outHandle } }));
+    const node = nodes[index];
+    if (!node) return;
+    const coordinate = Math.max(-document.document.canvas_size, Math.min(document.document.canvas_size * 2, value));
+    const delta = coordinate - node[axis];
+    node[axis] = coordinate;
+    node.inHandle[axis] += delta;
+    node.outHandle[axis] += delta;
+    changeLayer(layer => { layer.base.custom_path = formatBezierPath(nodes, editableBezierPath.closed); }, "Moved vector node");
   };
   const addPathNode = () => {
-    if (!editablePolygonPath) return;
-    const points = insertPathNode(editablePolygonPath.points, editablePolygonPath.closed);
-    if (points.length === editablePolygonPath.points.length) return;
-    changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Added vector node");
+    if (!editableBezierPath) return;
+    const nodes = insertBezierNode(editableBezierPath.nodes, editableBezierPath.closed);
+    if (nodes.length === editableBezierPath.nodes.length) return;
+    changeLayer(layer => { layer.base.custom_path = formatBezierPath(nodes, editableBezierPath.closed); }, "Added vector node");
   };
   const removePathNode = (index: number) => {
-    if (!editablePolygonPath) return;
-    const minimum = editablePolygonPath.closed ? 3 : 2;
-    if (editablePolygonPath.points.length <= minimum) return;
-    const points = editablePolygonPath.points.filter((_, pointIndex) => pointIndex !== index);
-    changeLayer(layer => { layer.base.custom_path = formatPolygonPath(points, editablePolygonPath.closed); }, "Removed vector node");
+    if (!editableBezierPath) return;
+    const minimum = editableBezierPath.closed ? 3 : 2;
+    if (editableBezierPath.nodes.length <= minimum) return;
+    const nodes = editableBezierPath.nodes.filter((_, nodeIndex) => nodeIndex !== index);
+    changeLayer(layer => { layer.base.custom_path = formatBezierPath(nodes, editableBezierPath.closed); }, "Removed vector node");
   };
   const togglePathClosure = () => {
-    if (!editablePolygonPath) return;
+    if (!editableBezierPath) return;
     changeLayer(layer => {
-      layer.base.custom_path = formatPolygonPath(editablePolygonPath.points, !editablePolygonPath.closed);
-    }, editablePolygonPath.closed ? "Opened vector path" : "Closed vector path");
+      layer.base.custom_path = formatBezierPath(editableBezierPath.nodes, !editableBezierPath.closed);
+    }, editableBezierPath.closed ? "Opened vector path" : "Closed vector path");
   };
 
-  const selectLayer = (index: number | null) => {
-    const next = clone(documentRef.current); next.selected = index;
-    documentRef.current = next; setDocument(next);
+  const selectLayer = (index: number | null, event?: React.MouseEvent<HTMLButtonElement>) => {
+    const current = documentRef.current;
+    if (index === null) {
+      const next = clone(current);
+      next.selected = null;
+      documentRef.current = next;
+      setDocument(next);
+      setSelectedLayerIds([]);
+      return;
+    }
+    const clicked = current.layers[index];
+    if (!clicked) return;
+    let ids = [...selectedLayerIds];
+    if (event?.shiftKey) {
+      const anchorId = ids[ids.length - 1];
+      const anchor = current.layers.findIndex(layer => layer.id === anchorId);
+      const start = anchor < 0 ? index : Math.min(anchor, index);
+      const end = anchor < 0 ? index : Math.max(anchor, index);
+      ids = [...new Set([...ids, ...current.layers.slice(start, end + 1).map(layer => layer.id)])];
+    } else if (event?.metaKey || event?.ctrlKey) {
+      ids = ids.includes(clicked.id) ? ids.filter(id => id !== clicked.id) : [...ids, clicked.id];
+    } else {
+      ids = [clicked.id];
+    }
+    const activeId = ids.includes(clicked.id) ? clicked.id : ids[ids.length - 1] ?? null;
+    const next = clone(current);
+    next.selected = activeId === null ? null : next.layers.findIndex(layer => layer.id === activeId);
+    documentRef.current = next;
+    setDocument(next);
+    setSelectedLayerIds(ids);
   };
   const undo = () => {
     const previous = undoStack.current.pop();
@@ -554,6 +599,27 @@ function App() {
     commit(next, "Deleted artboard");
   };
 
+  const groupSelectedLayers = () => {
+    const current = documentRef.current;
+    const indices = selectedLayerIds.map(id => current.layers.findIndex(layer => layer.id === id)).filter(index => index >= 0).sort((a,b) => a-b);
+    if (indices.length < 2) return;
+    if (indices.some((index, position) => position > 0 && index !== indices[position - 1] + 1)) {
+      setError("Group selection must be a contiguous range in the layer stack."); return;
+    }
+    const members = indices.map(index => current.layers[index]);
+    if (members.some(layer => layer.locked || layer.group_id)) {
+      setError("Unlock the selected layers and ungroup existing members before grouping them together."); return;
+    }
+    const next = clone(current), id = crypto.randomUUID();
+    const layerIds = indices.map(index => next.layers[index].id);
+    for (const index of indices) next.layers[index].group_id = id;
+    next.groups.push({ id, name: "Group", visible: true, locked: false, opacity: 1,
+      transform: { rotation: 0, scale: 1, offset_x: 0, offset_y: 0 }, layer_ids: layerIds });
+    next.selected = indices[indices.length - 1];
+    commit(next, `Grouped ${indices.length} layers`);
+    setSelectedLayerIds(layerIds);
+  };
+
   const groupWithPrevious = () => {
     const next = clone(documentRef.current);
     const index = next.selected;
@@ -782,6 +848,97 @@ function App() {
     next.selected = next.layers.length ? Math.min(index, next.layers.length - 1) : null;
     commit(next, "Deleted layer");
   };
+  const removeSelectedLayers = () => {
+    const current = documentRef.current;
+    const ids = new Set(selectedLayerIds);
+    if (ids.size < 2) { removeLayer(); return; }
+    const selected = current.layers.filter(layer => ids.has(layer.id));
+    if (selected.some(layer => layer.locked || (layer.group_id && current.groups.find(group => group.id === layer.group_id)?.locked))) {
+      setError("Unlock all selected layers and groups before deleting the selection."); return;
+    }
+    const indices = current.layers.map((layer,index) => ids.has(layer.id) ? index : -1).filter(index => index >= 0);
+    if (!indices.length) return;
+    const next = clone(current);
+    next.layers = next.layers.filter(layer => !ids.has(layer.id));
+    for (const group of [...next.groups]) {
+      group.layer_ids = group.layer_ids.filter(id => !ids.has(id));
+      if (group.layer_ids.length < 2) {
+        for (const id of group.layer_ids) {
+          const remaining = next.layers.find(layer => layer.id === id);
+          if (remaining) remaining.group_id = null;
+        }
+        next.groups = next.groups.filter(item => item.id !== group.id);
+      }
+    }
+    const first = indices[0];
+    next.selected = next.layers.length ? Math.min(first, next.layers.length - 1) : null;
+    commit(next, `Deleted ${ids.size} layers`);
+    setSelectedLayerIds(next.selected === null ? [] : [next.layers[next.selected].id]);
+  };
+
+  const duplicateSelectedLayers = () => {
+    const current = documentRef.current;
+    const indices = selectedLayerIds.map(id => current.layers.findIndex(layer => layer.id === id)).filter(index => index >= 0).sort((a,b) => a-b);
+    if (indices.length < 2) { duplicateLayer(); return; }
+    if (indices.some((index, position) => position > 0 && index !== indices[position - 1] + 1)) {
+      setError("Duplicate selection must be a contiguous range in the layer stack."); return;
+    }
+    if (current.layers.length + indices.length > 200) { setError("A document can contain at most 200 layers."); return; }
+    const selected = new Set(indices.map(index => current.layers[index].id));
+    const selectedLayers = indices.map(index => current.layers[index]);
+    if (selectedLayers.some(layer => layer.locked || (layer.group_id && current.groups.find(group => group.id === layer.group_id)?.locked))) {
+      setError("Unlock all selected layers and groups before duplicating the selection."); return;
+    }
+    const groups = current.groups.filter(group => group.layer_ids.some(id => selected.has(id)));
+    if (groups.some(group => group.layer_ids.some(id => !selected.has(id)))) {
+      setError("Select every member of a group before duplicating the selection."); return;
+    }
+    const idMap = new Map<string,string>(), groupMap = new Map<string,string>();
+    indices.forEach(index => idMap.set(current.layers[index].id, crypto.randomUUID()));
+    groups.forEach(group => groupMap.set(group.id, crypto.randomUUID()));
+    const copies = indices.map(index => {
+      const original = current.layers[index], copy = clone(original);
+      copy.id = idMap.get(original.id)!;
+      copy.name = `${original.name} copy`;
+      copy.group_id = original.group_id ? groupMap.get(original.group_id) ?? null : null;
+      return copy;
+    });
+    const next = clone(current), last = indices[indices.length - 1];
+    next.layers.splice(last + 1, 0, ...copies);
+    for (const group of groups) {
+      const duplicate = clone(group);
+      duplicate.id = groupMap.get(group.id)!;
+      duplicate.name = `${group.name} copy`;
+      duplicate.layer_ids = group.layer_ids.map(id => idMap.get(id)!).filter(Boolean);
+      next.groups.push(duplicate);
+    }
+    next.selected = last + 1;
+    commit(next, `Duplicated ${indices.length} layers`);
+    setSelectedLayerIds(copies.map(layer => layer.id));
+  };
+
+  const alignSelectionCenters = () => {
+    const current = documentRef.current;
+    const layers = current.layers.filter(layer => selectedLayerIds.includes(layer.id));
+    if (layers.length < 2) return;
+    const first = layers[0];
+    const reference = (first.group_id ? current.groups.find(group => group.id === first.group_id)?.transform : null) ?? first.effects.transform;
+    const next = clone(current), transformedGroups = new Set<string>();
+    for (const layer of next.layers) {
+      if (!selectedLayerIds.includes(layer.id) || layer.locked) continue;
+      if (layer.group_id) {
+        if (transformedGroups.has(layer.group_id)) continue;
+        transformedGroups.add(layer.group_id);
+        const group = next.groups.find(item => item.id === layer.group_id);
+        if (group && !group.locked) { group.transform.offset_x = reference.offset_x; group.transform.offset_y = reference.offset_y; }
+      } else {
+        layer.effects.transform.offset_x = reference.offset_x;
+        layer.effects.transform.offset_y = reference.offset_y;
+      }
+    }
+    commit(next, "Aligned selection centers");
+  };
+
   const toggleLayerLock = () => {
     const current = documentRef.current;
     if (current.selected === null) return;
@@ -826,15 +983,15 @@ function App() {
     next.selected = to; commit(next, "Reordered layer");
   };
 
-  const startPathNodeDrag = (event: ReactPointerEvent<SVGCircleElement>, index: number) => {
+  const startPathNodeDrag = (event: ReactPointerEvent<SVGCircleElement>, index: number, handle: "node" | "in" | "out" = "node") => {
     const group=selectedLayer?.group_id ? documentRef.current.groups.find(item=>item.id===selectedLayer.group_id) : null;
-    if (!editablePolygonPath || !selectedLayer || selectedLayer.locked || group?.locked || event.button !== 0) return;
+    if (!editableBezierPath || !selectedLayer || selectedLayer.locked || group?.locked || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     pathDragRef.current = {
-      pointerId:event.pointerId,index,
-      points:editablePolygonPath.points.map(point=>({...point})),
-      closed:editablePolygonPath.closed,before:clone(documentRef.current),moved:false,
+      pointerId:event.pointerId,index,handle,
+      nodes:editableBezierPath.nodes.map(node=>({ ...node, inHandle:{...node.inHandle}, outHandle:{...node.outHandle} })),
+      closed:editableBezierPath.closed,before:clone(documentRef.current),moved:false,
     };
   };
   const movePathNodeDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
@@ -843,14 +1000,25 @@ function App() {
     const rect=event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const size=documentRef.current.document.canvas_size;
-    const points=drag.points.map(point=>({...point}));
-    points[drag.index]={
-      x:Math.max(-size,Math.min(size*2,(event.clientX-rect.left)/rect.width*size)),
-      y:Math.max(-size,Math.min(size*2,(event.clientY-rect.top)/rect.height*size)),
-    };
+    const x=Math.max(-size,Math.min(size*2,(event.clientX-rect.left)/rect.width*size));
+    const y=Math.max(-size,Math.min(size*2,(event.clientY-rect.top)/rect.height*size));
+    const nodes=drag.nodes.map(node=>({ ...node, inHandle:{...node.inHandle}, outHandle:{...node.outHandle} }));
+    const node=nodes[drag.index];
+    if(!node)return;
+    if(drag.handle==="node"){
+      const dx=x-node.x,dy=y-node.y;
+      node.x=x;node.y=y;
+      node.inHandle.x+=dx;node.inHandle.y+=dy;
+      node.outHandle.x+=dx;node.outHandle.y+=dy;
+    }else{
+      const active=drag.handle==="in"?"inHandle":"outHandle";
+      const opposite=drag.handle==="in"?"outHandle":"inHandle";
+      node[active]={x,y};
+      node[opposite]={x:2*node.x-x,y:2*node.y-y};
+    }
     const next=clone(documentRef.current);
     if(next.selected===null || !next.layers[next.selected]) return;
-    next.layers[next.selected].base.custom_path=formatPolygonPath(points,drag.closed);
+    next.layers[next.selected].base.custom_path=formatBezierPath(nodes,drag.closed);
     drag.moved=true;
     documentRef.current=next;setDocument(next);setPreview(localPreview(next));
   };
@@ -922,6 +1090,70 @@ function App() {
     commit(clone(documentRef.current),label,false,drag.before);
   };
 
+  const nudgeSelection = (dx: number, dy: number) => {
+    const current = documentRef.current, ids = new Set(selectedLayerIds);
+    if (!ids.size) return;
+    const next = clone(current), movedGroups = new Set<string>();
+    let changed = false;
+    for (const layer of next.layers) {
+      if (!ids.has(layer.id) || layer.locked) continue;
+      if (layer.group_id) {
+        if (movedGroups.has(layer.group_id)) continue;
+        const group = next.groups.find(item => item.id === layer.group_id);
+        if (!group || group.locked) continue;
+        group.transform.offset_x = Math.max(-.5, Math.min(.5, group.transform.offset_x + dx));
+        group.transform.offset_y = Math.max(-.5, Math.min(.5, group.transform.offset_y + dy));
+        movedGroups.add(group.id);
+      } else {
+        layer.effects.transform.offset_x = Math.max(-.5, Math.min(.5, layer.effects.transform.offset_x + dx));
+        layer.effects.transform.offset_y = Math.max(-.5, Math.min(.5, layer.effects.transform.offset_y + dy));
+      }
+      changed = true;
+    }
+    if (changed) commit(next, "Nudged selection");
+  };
+
+  const handleStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    panRef.current = {
+      pointerId:event.pointerId,lastX:event.clientX,lastY:event.clientY,
+      offsetX:canvasOffset.x,offsetY:canvasOffset.y,
+    };
+    setIsPanning(true);
+  };
+  const handleStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan=panRef.current;
+    if(!pan || pan.pointerId!==event.pointerId) return;
+    setCanvasOffset({
+      x:pan.offsetX+event.clientX-pan.lastX,
+      y:pan.offsetY+event.clientY-pan.lastY,
+    });
+  };
+  const finishStagePan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan=panRef.current;
+    if(!pan || pan.pointerId!==event.pointerId) return;
+    panRef.current=null;
+    setIsPanning(false);
+  };
+  const handleStageWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const rect=event.currentTarget.getBoundingClientRect();
+    if(!rect.width || !rect.height) return;
+    const previous=zoom;
+    const next=Math.max(.25,Math.min(2.5,previous*Math.exp(-event.deltaY*.0015)));
+    if(next===previous) return;
+    const anchorX=event.clientX-(rect.left+rect.width/2);
+    const anchorY=event.clientY-(rect.top+rect.height/2);
+    const ratio=next/previous;
+    setCanvasOffset({
+      x:anchorX+(canvasOffset.x-anchorX)*ratio,
+      y:anchorY+(canvasOffset.y-anchorY)*ratio,
+    });
+    setZoom(next);
+  };
+
   const handleCanvasPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const current = documentRef.current;
     if (current.selected === null || !current.layers[current.selected] || event.button !== 0) return;
@@ -983,6 +1215,8 @@ function App() {
         setShowRecent(false);
         setShowPreferences(false);
         setShowShortcuts(false);
+        const active = documentRef.current.selected === null ? null : documentRef.current.layers[documentRef.current.selected]?.id ?? null;
+        setSelectedLayerIds(active ? [active] : []);
       }
       if (modifier && key === "k") {
         event.preventDefault();
@@ -993,6 +1227,21 @@ function App() {
       }
       if (editing) return;
 
+      if (modifier && key === "a") {
+        event.preventDefault();
+        setSelectedLayerIds(documentRef.current.layers.map(layer => layer.id));
+        return;
+      }
+      if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        const pixels = event.shiftKey ? 10 : 1;
+        const step = pixels / Math.max(1, documentRef.current.document.canvas_size);
+        nudgeSelection(
+          event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0,
+          event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0,
+        );
+        return;
+      }
       if (modifier && key === "s") { event.preventDefault(); void saveProject(); }
       if (modifier && key === "c") { event.preventDefault(); copySelectedLayers(); }
       if (modifier && key === "v") { event.preventDefault(); pasteCopiedLayers(); }
@@ -1004,7 +1253,7 @@ function App() {
       if (modifier && key === "e") { event.preventDefault(); void exportProject(); }
       if (modifier && key === "d") { event.preventDefault(); duplicateLayer(); }
       if (modifier && key === "g") { event.preventDefault(); groupWithPrevious(); }
-      if (modifier && key === "0") { event.preventDefault(); setZoom(1); }
+      if (modifier && key === "0") { event.preventDefault(); setZoom(1); setCanvasOffset({x:0,y:0}); }
       if (modifier && (key === "=" || key === "+")) { event.preventDefault(); setZoom(value=>Math.min(2.5,Number((value+0.1).toFixed(2)))); }
       if (modifier && key === "-") { event.preventDefault(); setZoom(value=>Math.max(0.25,Number((value-0.1).toFixed(2)))); }
       if (event.altKey && event.key === "ArrowUp") { event.preventDefault(); moveLayer(-1); }
@@ -1099,7 +1348,7 @@ function App() {
           <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : "Find a layer…"}/><kbd>⌘ K</kbd></div>
           {panel === "layers" && <div className="panel-content layer-list">
             <div className="section-caption">OBJECTS <span>{search.trim() ? `${reversedLayers.length}/${document.layers.length}` : document.layers.length}</span></div>
-            {reversedLayers.map(({layer,index}) => <button key={layer.id} className={`layer-row ${document.selected === index ? "selected" : ""}`} onClick={() => selectLayer(index)}>
+            {reversedLayers.map(({layer,index}) => <button key={layer.id} className={`layer-row ${selectedLayerIds.includes(layer.id) ? "selected" : ""}`} aria-pressed={selectedLayerIds.includes(layer.id)} onClick={event => selectLayer(index,event)}>
               <span className="layer-thumb"><span style={{ background: layer.base.fill.color, borderRadius: layer.base.shape === "circle" ? "50%" : "5px" }}/></span>
               <span className="layer-label">{layer.group_id ? "↳ " : ""}{layer.name}</span>{layer.locked && <span className="layer-state">L</span>}
               <span className="layer-eye" onClick={e => {
@@ -1112,7 +1361,7 @@ function App() {
             </button>)}
             {document.layers.length === 0 && <div className="empty-note">Your document is empty.<br/>Add a layer to begin.</div>}
             {document.layers.length > 0 && reversedLayers.length === 0 && <div className="empty-note">No layers match “{search}”.<br/>Try another name, shape or overlay.</div>}
-            <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={ClipboardCopy} label="Copy layer or group (⌘C)" onClick={copySelectedLayers} disabled={!selectedLayer}/><IconButton icon={ClipboardPaste} label="Paste layer or group (⌘V)" onClick={pasteCopiedLayers} disabled={!layerClipboard}/><IconButton icon={Copy} label="Duplicate layer or group" onClick={duplicateLayer} disabled={!selectedLayer}/><IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/><IconButton icon={Layers2} label="Group with previous layer" onClick={groupWithPrevious} disabled={!selectedLayer || document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked)}/><IconButton icon={Layers3} label="Ungroup" onClick={ungroupSelected} disabled={!selectedGroup}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label="Delete layer" onClick={removeLayer} disabled={!selectedLayer}/></div>
+            <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={ClipboardCopy} label="Copy layer or group (⌘C)" onClick={copySelectedLayers} disabled={!selectedLayer}/><IconButton icon={ClipboardPaste} label="Paste layer or group (⌘V)" onClick={pasteCopiedLayers} disabled={!layerClipboard}/><IconButton icon={Copy} label={selectedLayerIds.length > 1 ? "Duplicate selected layers" : "Duplicate layer or group"} onClick={duplicateSelectedLayers} disabled={!selectedLayer}/><IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/><IconButton icon={Layers2} label={selectedLayerIds.length > 1 ? "Group selected layers" : "Group with previous layer"} onClick={selectedLayerIds.length > 1 ? groupSelectedLayers : groupWithPrevious} disabled={!selectedLayer || (selectedLayerIds.length < 2 && (document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked))}/><IconButton icon={Layers3} label="Ungroup" onClick={ungroupSelected} disabled={!selectedGroup}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label={selectedLayerIds.length > 1 ? "Delete selected layers" : "Delete layer"} onClick={removeSelectedLayers} disabled={!selectedLayer}/></div>
           </div>}
           {panel === "presets" && <div className="panel-content preset-list">
             <div className="section-caption">DESIGN STARTERS <span>{filteredPresets.length}</span></div>
@@ -1150,7 +1399,7 @@ function App() {
         <main className="canvas-workspace">
           <div className="canvas-toolbar">
             <div className="canvas-breadcrumb"><span>{document.document.name}</span><span>/</span><b>{document.active_artboard_name}</b></div>
-            <div className="canvas-tools"><span className="canvas-dimensions">{document.document.canvas_size} × {document.document.canvas_size}</span><select className="platform-preview-select" value={platformPreview} onChange={e=>setPlatformPreview(e.target.value as typeof platformPreview)}><option value="neutral">Preview</option><option value="ios">iOS mask</option><option value="android">Android mask</option><option value="windows">Windows tile</option></select><span className="toolbar-divider"/><button className="zoom-control" onClick={() => setZoom(v => Math.max(.25, Number((v-.1).toFixed(2))))}>−</button><span>{Math.round(zoom*100)}%</span><button className="zoom-control" onClick={() => setZoom(v => Math.min(2.5, Number((v+.1).toFixed(2))))}>+</button></div>
+            <div className="canvas-tools"><span className="canvas-dimensions">{document.document.canvas_size} × {document.document.canvas_size}</span><select className="platform-preview-select" value={platformPreview} onChange={e=>setPlatformPreview(e.target.value as typeof platformPreview)}><option value="neutral">Preview</option><option value="ios">iOS mask</option><option value="android">Android mask</option><option value="windows">Windows tile</option></select><span className="toolbar-divider"/><button className="zoom-control" onClick={() => setZoom(v => Math.max(.25, Number((v-.1).toFixed(2))))}>−</button><button className="zoom-control zoom-readout" title="Reset canvas view" onClick={()=>{setZoom(1);setCanvasOffset({x:0,y:0});}}>{Math.round(zoom*100)}%</button><button className="zoom-control" onClick={() => setZoom(v => Math.min(2.5, Number((v+.1).toFixed(2))))}>+</button></div>
           </div>
           <div className="artboard-tabs">
             {document.artboards.map(board=><button key={board.id} className={`artboard-tab ${board.id===document.active_artboard_id?"active":""}`} onClick={()=>switchArtboard(board.id)}>{board.name}</button>)}
@@ -1158,10 +1407,13 @@ function App() {
             <IconButton icon={Plus} label="Add artboard" onClick={addArtboard} disabled={document.artboards.length>=24}/>
             <IconButton icon={Trash2} label="Delete active artboard" onClick={deleteArtboard} disabled={!document.artboards.length}/>
           </div>
-          <div className={`canvas-stage ${showGrid ? "with-grid" : ""}`}>
+          <div className={`canvas-stage ${showGrid ? "with-grid" : ""} ${isPanning ? "panning" : ""}`}
+            onPointerDown={handleStagePointerDown} onPointerMove={handleStagePointerMove}
+            onPointerUp={finishStagePan} onPointerCancel={finishStagePan} onWheel={handleStageWheel}
+            onAuxClick={event=>event.preventDefault()}>
             <div className="canvas-ruler ruler-top"><span>0</span><span>{Math.round(document.document.canvas_size*.25)}</span><span>{Math.round(document.document.canvas_size*.5)}</span><span>{Math.round(document.document.canvas_size*.75)}</span><span>{document.document.canvas_size}</span></div>
             <div className="canvas-ruler ruler-left"><span>0</span><span>{Math.round(document.document.canvas_size*.25)}</span><span>{Math.round(document.document.canvas_size*.5)}</span><span>{Math.round(document.document.canvas_size*.75)}</span><span>{document.document.canvas_size}</span></div>
-            <div className="artboard-wrap" style={{ transform: `scale(${zoom})` }}>
+            <div className="artboard-wrap" style={{ transform: `translate3d(${canvasOffset.x}px,${canvasOffset.y}px,0) scale(${zoom})` }}>
               <div className="artboard" style={{ borderRadius: platformPreview === "ios" ? "22%" : platformPreview === "android" ? "50%" : platformPreview === "windows" ? "3%" : "0" }}
                 onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove}
                 onPointerUp={finishCanvasPointer} onPointerCancel={finishCanvasPointer}>
@@ -1188,24 +1440,27 @@ function App() {
                     <circle cx={linearGradientGeometry.x2} cy={linearGradientGeometry.y2} r={Math.max(7,document.document.canvas_size/55)} className="gradient-handle-radius" onPointerDown={event=>startGradientHandleDrag(event,"linear-end")}/>
                   </>}
                 </svg>}
-                {editablePolygonPath && selectedLayer?.base.shape==="path" && <svg
+                {editableBezierPath && selectedLayer?.base.shape==="path" && <svg
                   className="path-node-overlay"
                   viewBox={`0 0 ${document.document.canvas_size} ${document.document.canvas_size}`}
                   onPointerMove={movePathNodeDrag}
                   onPointerUp={finishPathNodeDrag}
                   onPointerCancel={finishPathNodeDrag}
-                  aria-label="Vector path nodes"
+                  aria-label="Cubic Bezier path anchors and control handles"
                 >
-                  {editablePolygonPath.points.map((point,index)=><circle
-                    key={index} cx={point.x} cy={point.y} r={Math.max(5,document.document.canvas_size/70)}
-                    className="path-node-handle" onPointerDown={event=>startPathNodeDrag(event,index)}
-                  />)}
+                  {editableBezierPath.nodes.map((node,index)=><g key={index}>
+                    <line x1={node.x} y1={node.y} x2={node.inHandle.x} y2={node.inHandle.y} className="path-handle-line"/>
+                    <line x1={node.x} y1={node.y} x2={node.outHandle.x} y2={node.outHandle.y} className="path-handle-line"/>
+                    <circle cx={node.inHandle.x} cy={node.inHandle.y} r={Math.max(3,document.document.canvas_size/110)} className="path-control-handle" onPointerDown={event=>startPathNodeDrag(event,index,"in")}/>
+                    <circle cx={node.outHandle.x} cy={node.outHandle.y} r={Math.max(3,document.document.canvas_size/110)} className="path-control-handle" onPointerDown={event=>startPathNodeDrag(event,index,"out")}/>
+                    <circle cx={node.x} cy={node.y} r={Math.max(5,document.document.canvas_size/70)} className="path-node-handle" onPointerDown={event=>startPathNodeDrag(event,index)}/>
+                  </g>)}
                 </svg>}
                 {selectedLayer && <div className="selection-outline"><i/><i/><i/><i className="resize-handle"/></div>}
               </div>
               <div className="artboard-label">{document.active_artboard_name} <span>{document.document.canvas_size}px</span></div>
             </div>
-            <div className="canvas-hint"><MousePointer2 size={13}/> Drag to move · drag the corner handle to scale</div>
+            <div className="canvas-hint"><MousePointer2 size={13}/> Drag to move · middle-drag to pan · scroll to zoom</div>
           </div>
           <footer className="canvas-status"><span><span className="status-dot"/> All changes local</span><span>{document.layers.length} objects</span><span>RGB · 8 bit</span><span className="canvas-status-spacer"/><span>Zoom {Math.round(zoom*100)}%</span></footer>
         </main>
@@ -1228,19 +1483,20 @@ function App() {
                 <label className="field-label">Shape<select value={selectedLayer.base.shape} onChange={e => changeLayer(l => {l.base.shape=e.target.value as Shape;if(l.base.shape==="path"&&!l.base.custom_path)l.base.custom_path="M 72 72 L 440 72 L 256 440 Z";},"Changed shape")}>{SHAPES.map(s=><option key={s} value={s}>{s[0].toUpperCase()+s.slice(1)}</option>)}</select></label>
                 {selectedLayer.base.shape === "path" && <>
                   <label className="field-label path-field">SVG path data<textarea rows={4} value={selectedLayer.base.custom_path} onChange={e=>changeLayer(l=>l.base.custom_path=e.target.value,"Edited vector path")} placeholder="M 72 72 L 440 72 L 256 440 Z"/></label>
-                  {editablePolygonPath ? <div className="path-node-editor">
-                    <div className="section-caption">PATH NODES <span>{editablePolygonPath.points.length}/32</span></div>
-                    {editablePolygonPath.points.map((point,index)=><div className="path-node-row" key={index}>
+                  {editableBezierPath ? <div className="path-node-editor">
+                    <div className="section-caption">BEZIER NODES <span>{editableBezierPath.nodes.length}/32</span></div>
+                    <div className="field-help">Drag blue anchors to move points. Drag orange handles to bend curves; the opposite handle mirrors automatically.</div>
+                    {editableBezierPath.nodes.map((node,index)=><div className="path-node-row" key={index}>
                       <b>{index+1}</b>
-                      <label>X<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(point.x.toFixed(2))} onChange={event=>updatePathNode(index,"x",Number(event.target.value))}/></label>
-                      <label>Y<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(point.y.toFixed(2))} onChange={event=>updatePathNode(index,"y",Number(event.target.value))}/></label>
-                      <IconButton icon={Trash2} label={`Remove node ${index+1}`} onClick={()=>removePathNode(index)} disabled={editablePolygonPath.points.length<=(editablePolygonPath.closed?3:2)}/>
+                      <label>X<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(node.x.toFixed(2))} onChange={event=>updatePathNode(index,"x",Number(event.target.value))}/></label>
+                      <label>Y<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(node.y.toFixed(2))} onChange={event=>updatePathNode(index,"y",Number(event.target.value))}/></label>
+                      <IconButton icon={Trash2} label={`Remove node ${index+1}`} onClick={()=>removePathNode(index)} disabled={editableBezierPath.nodes.length<=(editableBezierPath.closed?3:2)}/>
                     </div>)}
                     <div className="path-node-actions">
-                      <button className="quiet-button" onClick={addPathNode} disabled={editablePolygonPath.points.length>=32}><Plus size={13}/> Add node</button>
-                      <button className="quiet-button" onClick={togglePathClosure}>{editablePolygonPath.closed?"Open path":"Close path"}</button>
+                      <button className="quiet-button" onClick={addPathNode} disabled={editableBezierPath.nodes.length>=32}><Plus size={13}/> Split segment</button>
+                      <button className="quiet-button" onClick={togglePathClosure}>{editableBezierPath.closed?"Open path":"Close path"}</button>
                     </div>
-                  </div> : <div className="field-help">This path uses curves or compound commands. Edit its SVG path data directly; node editing currently supports simple absolute M/L polygon paths.</div>}
+                  </div> : <div className="field-help">Interactive editing supports absolute SVG M, L, C and Z commands. Other path commands and compound subpaths remain editable through the SVG path data field.</div>}
                 </>}
                 <label className="field-label color-field">Solid fill <span className="color-control"><input type="color" value={selectedLayer.base.fill.color.slice(0,7)} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/><input value={selectedLayer.base.fill.color} onChange={e => changeLayer(l => {l.base.fill.color=e.target.value;l.base.fill.gradient=null;},"Changed fill")}/></span></label>
                 <label className="field-label">Fill type<select value={selectedLayer.base.fill.gradient?.kind ?? "solid"} onChange={e=>setGradientKind(e.target.value as "solid"|"linear"|"radial")}><option value="solid">Solid</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option></select></label>
@@ -1318,6 +1574,16 @@ function App() {
                 <label className="field-label">Shadow Y <span className="field-value">{Math.round(selectedLayer.effects.shadow.offset_y*100)}%</span><input type="range" min="-50" max="50" value={selectedLayer.effects.shadow.offset_y*100} onChange={e=>changeLayer(l=>l.effects.shadow.offset_y=Number(e.target.value)/100,"Moved shadow vertically")}/></label>
               </section>
             </>}
+            {selectedLayerIds.length > 1 && <section className="inspector-section multi-selection-section">
+              <div className="inspector-section-title">Selection <span className="field-value">{selectedLayerIds.length} layers</span></div>
+              <div className="field-help">Shift-click to extend a range. Command/Ctrl-click to toggle layers. Arrow keys move the selection; hold Shift for 10 px.</div>
+              <div className="component-actions">
+                <button className="quiet-button" onClick={groupSelectedLayers}><Layers2 size={13}/> Group selection</button>
+                <button className="quiet-button" onClick={alignSelectionCenters}>Align centers</button>
+                <button className="quiet-button" onClick={duplicateSelectedLayers}><Copy size={13}/> Duplicate</button>
+                <button className="quiet-button" onClick={removeSelectedLayers}><Trash2 size={13}/> Delete</button>
+              </div>
+            </section>}
             <section className="inspector-section">
               <div className="inspector-section-title">Export target <ChevronDown size={14}/></div>
               <label className="field-label">Format<select value={exportFormat} onChange={e => {
@@ -1341,11 +1607,14 @@ function App() {
             <div className="shortcuts-group"><div className="inspector-section-title">DOCUMENT</div>
               {[[ "New document","⌘ N" ],["Open project","⌘ O"],["Save project","⌘ S"],["Export","⌘ E"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
             </div>
+            <div className="shortcuts-group"><div className="inspector-section-title">SELECTION</div>
+              {[[ "Select all layers","⌘ A" ],["Extend range","Shift-click"],["Toggle layer","⌘ / Ctrl-click"],["Nudge selection","← ↑ ↓ →"],["Nudge by 10 px","Shift + arrows"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+            </div>
             <div className="shortcuts-group"><div className="inspector-section-title">EDIT</div>
-              {[[ "Undo","⌘ Z" ],["Redo","⇧ ⌘ Z"],["Copy layer or group","⌘ C"],["Paste layer or group","⌘ V"],["Cut layer or group","⌘ X"],["Duplicate layer","⌘ D"],["Group with previous","⌘ G"],["Delete selected layer","Delete"],["Move layer up/down","⌥ ↑ / ↓"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+              {[[ "Undo","⌘ Z" ],["Redo","⇧ ⌘ Z"],["Copy layer or group","⌘ C"],["Paste layer or group","⌘ V"],["Cut layer or group","⌘ X"],["Duplicate layer or selection","⌘ D"],["Group selection","⌘ G"],["Delete selection","Delete"],["Move layer up/down","⌥ ↑ / ↓"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
             </div>
             <div className="shortcuts-group"><div className="inspector-section-title">CANVAS</div>
-              {[[ "Zoom in","⌘ +" ],["Zoom out","⌘ −"],["Reset zoom","⌘ 0"],["Close dialog/menu","Esc"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
+              {[[ "Zoom in","⌘ +" ],["Zoom out","⌘ −"],["Scroll to zoom","Mouse wheel"],["Pan canvas","Middle-drag"],["Reset view","⌘ 0"],["Close dialog/menu","Esc"]].map(([label,key])=><div className="shortcut-row" key={label}><span>{label}</span><kbd>{key}</kbd></div>)}
             </div>
           </div>
           <footer className="preferences-footer"><span>Shortcuts adapt to your platform</span><button className="primary-button" onClick={()=>setShowShortcuts(false)}>Done</button></footer>
