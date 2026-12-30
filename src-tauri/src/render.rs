@@ -130,7 +130,7 @@ fn safe_relative(root: &Path, relative: &str) -> Option<PathBuf> {
     if candidate.starts_with(base) && candidate.is_file() { Some(candidate) } else { None }
 }
 
-fn resolve_asset(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn resolve_asset(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Path>) -> Option<PathBuf> {
     if let Some(relative) = raw.strip_prefix("@symbols/") {
         return safe_relative(&resource_root?.join("data/symbols"), relative);
     }
@@ -142,7 +142,7 @@ fn resolve_asset(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Pa
     safe_relative(asset_root?, raw)
 }
 
-fn data_image(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Path>) -> Option<String> {
+pub(crate) fn data_image(raw: &str, asset_root: Option<&Path>, resource_root: Option<&Path>) -> Option<String> {
     let path = resolve_asset(raw, asset_root, resource_root)?;
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     let mime = match extension.as_str() {
@@ -177,7 +177,12 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
             )
         } else { String::new() };
         let filter = if layer.effects.shadow.enabled { format!(" filter=\"url(#shadow-{index})\"") } else { String::new() };
-        body.push_str(&format!("<path d=\"{path}\" fill=\"{paint}\" fill-opacity=\"{opacity:.4}\"{border}{filter}/>"));
+        let clip = if layer.base.clip_path.is_empty() { String::new() } else {
+            format!("<clipPath id=\"clip-{index}\"><path d=\"{}\" clip-rule=\"evenodd\"/></clipPath>", esc(&layer.base.clip_path))
+        };
+        let clip_attr = if clip.is_empty() { String::new() } else { format!(" clip-path=\"url(#clip-{index})\"") };
+        body.push_str(&clip);
+        body.push_str(&format!("<path d=\"{path}\" fill=\"{paint}\" fill-rule=\"evenodd\" fill-opacity=\"{opacity:.4}\"{border}{filter}{clip_attr}/>"));
     }
     let overlay = &layer.overlay;
     let overlay_size = w.min(h)*overlay.scale.clamp(0.05,1.0);
@@ -294,6 +299,17 @@ fn system_font_database() -> &'static Arc<resvg::usvg::fontdb::Database> {
         database.load_system_fonts();
         Arc::new(database)
     })
+}
+
+pub fn system_font_weights(family: &str) -> Vec<u16> {
+    let mut weights = system_font_database().faces()
+        .filter(|face| face.style == resvg::usvg::fontdb::Style::Normal
+            && face.families.iter().any(|name| name.0.eq_ignore_ascii_case(family)))
+        .map(|face| face.weight.0)
+        .collect::<Vec<_>>();
+    weights.sort_unstable();
+    weights.dedup();
+    weights
 }
 
 pub fn system_font_families() -> Vec<String> {

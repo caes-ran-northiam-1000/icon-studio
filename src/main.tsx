@@ -7,3 +7,8 @@ import "./styles-overrides.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode><App /></React.StrictMode>,
 );
+import "./studio-ui.css";
+
+import "./reference-theme.css";
+
+import "./studio-workbench.css";

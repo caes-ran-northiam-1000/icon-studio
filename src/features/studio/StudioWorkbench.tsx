@@ -1,0 +1,236 @@
+import { useEffect, useMemo, useState } from "react";
+import { AlignCenter, Archive, Box, Check, ChevronRight, Circle, Copy, Download, FileClock, FolderOpen,
+  Layers3, Link2, Package, PenTool, RefreshCw, Save, Shapes, Sparkles, X } from "lucide-react";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
+import type { AssetEntry, FamilyVariant, IconDocument, PresetEntry, SymbolEntry, UserComponent } from "../../contracts";
+import { api, isDesktop } from "../../lib/bridge";
+import { downloadBlob } from "../../lib/browser-files";
+import { allBoards, createFamily, syncFamily } from "../../lib/icon-family";
+import { exportBrowserBundle, boardDocument } from "../../lib/studio-export";
+import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../lib/studio-storage";
+import { localPreview } from "../../lib/preview";
+import { starterDocument } from "../../contracts";
+import { browserAssetImage } from "../../lib/browser-assets";
+import { makeBrowserPackage } from "../../lib/browser-assets";
+import type { ReactNode } from "react";
+import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
+import type { BooleanOperation } from "../../lib/vector-geometry";
+
+type Section = "vector"|"families"|"projects"|"library"|"export";
+const sections = [
+  ["vector",PenTool,"Vector tools"],["families",Layers3,"Icon families"],["projects",FileClock,"Projects"],
+  ["library",Box,"Library"],["export",Package,"Export studio"]
+] as const;
+const thumbnailCache=new Map<string,Promise<string|null>>();
+function AssetThumb({path}:{path:string}) {
+  const [src,setSrc]=useState<string|undefined>(()=>browserAssetImage(path));
+  useEffect(()=>{
+    let alive=true;
+    const bundled=browserAssetImage(path);
+    if(bundled){setSrc(bundled);return;}
+    if(isDesktop()){
+      if(!thumbnailCache.has(path)) thumbnailCache.set(path,api.assetThumbnail(path).catch(()=>null));
+      void thumbnailCache.get(path)!.then(value=>{if(alive && value)setSrc(value);});
+    }
+    return ()=>{alive=false;};
+  },[path]);
+  return src?<img className="studio-thumb" src={src} alt=""/>:<Box size={16}/>;
+}
+function SceneThumb({document,className,width,height}:{document:IconDocument;className?:string;width?:number;height?:number}) {
+  const [svg,setSvg]=useState(()=>localPreview(document));
+  useEffect(()=>{
+    let alive=true;
+    setSvg(localPreview(document));
+    if(isDesktop()) void api.renderDocumentPreview(document).then(value=>{if(alive)setSvg(value);}).catch(()=>undefined);
+    return ()=>{alive=false;};
+  },[document]);
+  return <img className={className} width={width} height={height}
+    src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)} alt=""/>;
+}
+function ComponentThumb({component}:{component:UserComponent}) {
+  const doc=useMemo(()=>{
+    const value=starterDocument();value.layers=component.layers;value.groups=component.group?[component.group]:[];
+    value.selected=component.layers.length?0:null;return value;
+  },[component]);
+  return <SceneThumb document={doc} className="studio-thumb"/>;
+}
+interface Props {
+  initialSection?:Section; presetThumbnail:(preset:PresetEntry)=>ReactNode;
+  doc:IconDocument; selectedIds:string[]; components:UserComponent[]; presets:PresetEntry[]; assets:AssetEntry[]; symbols:SymbolEntry[];
+  close:()=>void; update:(doc:IconDocument,label:string)=>void; combine:(op:BooleanOperation|"clip"|"unclip"|"align")=>Promise<void>;
+  switchBoard:(id:string)=>void; insertComponent:(component:UserComponent)=>void; saveComponent:()=>void;
+  refreshComponents:()=>void; applyPreset:(preset:PresetEntry)=>void; applyAsset:(asset:AssetEntry)=>void;
+  applySymbol:(symbol:SymbolEntry)=>void; importAsset:()=>void; report:(message:string,error?:boolean)=>void;
+}
+export default function StudioWorkbench(props:Props) {
+  const {doc}=props;
+  const [section,setSection]=useState<Section>(props.initialSection ?? "vector");
+  const [message,setMessage]=useState("");
+  const [sizesText,setSizesText]=useState("24, 48, 128");
+  const [styles,setStyles]=useState<FamilyVariant["style"][]>(["original"]);
+  const [versions,setVersions]=useState<VersionInfo[]>([]);
+  const [versionName,setVersionName]=useState("");
+  const [query,setQuery]=useState("");
+  const [profile,setProfile]=useState("web");
+  const [formats,setFormats]=useState<string[]>(["svg","png"]);
+  const [exportSizes,setExportSizes]=useState("128, 192, 256, 512, 1024");
+  const [all,setAll]=useState(false);
+  const [boardSize,setBoardSize]=useState(Boolean(doc.family));
+  const [busy,setBusy]=useState(false);
+  const [progress,setProgress]=useState({done:0,total:1,label:""});
+  const [conflict,setConflict]=useState<"rename"|"skip"|"overwrite">("rename");
+  const project=doc.document.id ?? doc.document.name;
+  const boards=useMemo(()=>allBoards(doc),[doc]);
+  const activeVariant=doc.family?.variants.find(v=>v.board_id===doc.active_artboard_id);
+  const selected=doc.selected===null?null:doc.layers[doc.selected];
+  const run=async(action:()=>void|Promise<void>)=>{
+    try {setMessage("");await action();} catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
+  const parseSizes=(text:string)=>{
+    const values=[...new Set(text.split(/[,\s]+/).filter(Boolean).map(Number))];
+    if(!values.length || values.length>32 || values.some(n=>!Number.isInteger(n)||n<16||n>2048))
+      throw new Error("Enter up to 32 whole sizes between 16 and 2048.");
+    return values;
+  };
+  useEffect(()=>{if(section==="projects") void listVersions(project).then(setVersions).catch(e=>setMessage(String(e)));},[section,project]);
+  useEffect(()=>{
+    const handler=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.stopImmediatePropagation();props.close();}};
+    window.addEventListener("keydown",handler,true);
+    return ()=>window.removeEventListener("keydown",handler,true);
+  },[props.close]);
+  const markOverride=()=>{
+    if(!activeVariant || !selected || !doc.family) return;
+    const next=structuredClone(doc), variant=next.family!.variants.find(v=>v.board_id===next.active_artboard_id)!;
+    variant.overrides=variant.overrides.includes(selected.id)?variant.overrides.filter(id=>id!==selected.id):[...variant.overrides,selected.id];
+    props.update(next,"Updated variant override");
+  };
+  const savePackage=async()=>{
+    if(!isDesktop()){
+      downloadBlob(await makeBrowserPackage(doc,props.components),doc.document.name+".icstudio");
+      setMessage("Portable project downloaded with linked images. Fonts remain system dependencies.");return;
+    }
+    const path=await save({defaultPath:doc.document.name+".icstudio",filters:[{name:"NorthPole Icon Studio portable project",extensions:["icstudio"]}]});
+    if(typeof path!=="string") return;
+    await api.savePackage(path,doc);setMessage("Portable project saved with linked images. Fonts are listed as dependencies.");
+  };
+  const exportBundle=async()=>{
+    const sizes=parseSizes(exportSizes);
+    if(!formats.length) throw new Error("Select at least one format.");
+    if(!isDesktop() && formats.some(f=>f==="ico"||f==="icns")) throw new Error("ICO and ICNS require the desktop app.");
+    setBusy(true);setProgress({done:0,total:1,label:"Preparing"});
+    let unlisten:(()=>void)|undefined;
+    try {
+      if(isDesktop()){
+        const directory=await open({directory:true,multiple:false,title:"Choose export folder"});
+        if(typeof directory!=="string") return;
+        unlisten=await listen<{completed:number;total:number;label:string}>("studio-export-progress",event=>
+          setProgress({done:event.payload.completed,total:event.payload.total,label:event.payload.label}));
+        const result=await api.exportBatch(doc,directory,doc.document.name,formats,sizes,conflict,all,boardSize);
+        setMessage(`Created ${result.written.length} files · ${result.skipped.length} skipped · ${result.failed.length} failed.`+
+          (result.failed.length?" "+result.failed.join("; "):""));
+      }else{
+        const blob=await exportBrowserBundle(doc,formats,sizes,all,(done,total)=>setProgress({done,total,label:"Rendering"}),boardSize);
+        downloadBlob(blob,doc.document.name+"-icons.zip");setMessage("Export bundle downloaded.");
+      }
+    }finally{unlisten?.();setBusy(false);}
+  };
+  const match=(name:string)=>name.toLowerCase().includes(query.toLowerCase());
+  const boardDocs=useMemo(()=>new Map(boards.map(b=>[b.id,boardDocument(doc,b.id)])),[doc,boards]);
+  return <div className="studio-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)props.close();}}>
+    <section className="studio-dialog" role="dialog" aria-modal="true" aria-label="Studio workspace">
+      <header className="studio-dialog-header"><div><div className="eyebrow">ICON STUDIO</div><h2>Studio workspace</h2></div>
+        <button className="icon-button" onClick={props.close} disabled={busy} aria-label="Close studio workspace"><X size={18}/></button></header>
+      <div className="studio-dialog-layout">
+        <nav className="studio-dialog-nav" aria-label="Studio tools">
+          {sections.map(([id,Icon,label])=><button key={id} className={section===id?"active":""} onClick={()=>{setSection(id);setMessage("");setQuery("");}}>
+            <Icon size={16}/>{label}<ChevronRight size={13}/></button>)}
+        </nav>
+        <main className="studio-dialog-content">
+          {section==="vector" && <>
+            <div className="studio-intro"><div className="eyebrow">GEOMETRY</div><h3>Vector operations</h3>
+              <p>Select shape layers in the layer list using Shift or Command/Ctrl. The bottom layer is the subject for subtraction.</p></div>
+            <div className="studio-note">{props.selectedIds.length} layers selected</div>
+            <div className="studio-action-grid">
+              {([["union","Union"],["difference","Subtract"],["intersection","Intersect"],["xor","Exclude"]] as const).map(([op,label])=>
+                <button key={op} disabled={props.selectedIds.length<2} onClick={()=>void run(()=>props.combine(op))}><Shapes size={16}/>{label}</button>)}
+              <button disabled={props.selectedIds.length!==2} onClick={()=>void run(()=>props.combine("clip"))}><Circle size={16}/> Clip with top shape</button>
+              <button disabled={!selected?.base.clip_path} onClick={()=>void run(()=>props.combine("unclip"))}><X size={16}/> Remove clip</button>
+              <button disabled={props.selectedIds.length<2} onClick={()=>void run(()=>props.combine("align"))}><AlignCenter size={16}/> Align centers</button>
+            </div><p className="field-help">Boolean results replace the selected shapes. Clipping keeps the original mask layer hidden. Undo restores previous edits.</p>
+          </>}
+          {section==="families" && <>
+            <div className="studio-intro"><div className="eyebrow">VARIANTS</div><h3>Icon families</h3><p>Generate size-specific artboards from a master, then sync changes while preserving marked layer overrides.</p></div>
+            {!doc.family ? <div className="studio-card">
+              <label className="field-label">Variant sizes (px)<input value={sizesText} onChange={e=>setSizesText(e.target.value)}/></label>
+              <div className="section-caption">STYLES</div>
+              <div className="studio-checks">{(["original","outline","dark"] as const).map(style=><label key={style}>
+                <input type="checkbox" checked={styles.includes(style)} onChange={e=>setStyles(e.target.checked?[...styles,style]:styles.filter(s=>s!==style))}/>
+                {style[0].toUpperCase()+style.slice(1)}</label>)}</div>
+              <button className="export-button" disabled={!styles.length} onClick={()=>void run(()=>props.update(createFamily(doc,parseSizes(sizesText),styles),"Created icon family"))}><Sparkles size={15}/> Create family</button>
+            </div> : <>
+              <div className="studio-action-grid">
+                <button onClick={()=>void run(()=>props.update(syncFamily(doc),"Synced family"))}><RefreshCw size={15}/> Sync variants</button>
+                <button disabled={!activeVariant||!selected} onClick={markOverride}><Link2 size={15}/> {activeVariant&&selected&&activeVariant.overrides.includes(selected.id)?"Remove override":"Mark layer override"}</button>
+                <button onClick={()=>{const next=structuredClone(doc);delete next.family;props.update(next,"Unlinked family");}}><Copy size={15}/> Unlink family</button>
+              </div>
+              <div className="studio-board-grid">{boards.filter(b=>b.id===doc.family?.master_id||doc.family?.variants.some(v=>v.board_id===b.id)).map(b=>
+                <button key={b.id} onClick={()=>{props.switchBoard(b.id);props.close();}}><SceneThumb document={boardDocs.get(b.id)!}/>
+                  <b>{b.name}</b><small>{b.id===doc.family?.master_id?"Master":`${b.canvas_size}px · ${doc.family?.variants.find(v=>v.board_id===b.id)?.style}`}</small></button>)}</div>
+            </>}
+          </>}
+          {section==="projects" && <>
+            <div className="studio-intro"><div className="eyebrow">PROJECT STORAGE</div><h3>Packages & versions</h3><p>Save a portable copy or keep named snapshots of this project.</p></div>
+            <div className="studio-card"><button className="quiet-button" onClick={()=>void run(savePackage)}><Package size={15}/> Save portable project</button>
+              <p className="field-help">Packages embed linked images and component definitions. Font names are recorded as dependencies.</p></div>
+            <div className="studio-card"><label className="field-label">Version name<input value={versionName} placeholder="e.g. Approved design" onChange={e=>setVersionName(e.target.value)}/></label>
+              <button className="primary-button" disabled={!versionName.trim()} onClick={()=>void run(async()=>{
+                await saveVersion(project,versionName.trim(),doc);setVersions(await listVersions(project));setVersionName("");setMessage("Version saved.");
+              })}><Save size={15}/> Save version</button></div>
+            {versions.map(v=><div className="studio-list-row" key={v.id}><FileClock size={16}/><span><b>{v.name}</b><small>{new Date(v.created_at).toLocaleString()}</small></span>
+              <button className="quiet-button" onClick={()=>void run(async()=>{if(!window.confirm("Restore this version? The current edit can be undone."))return;
+                props.update(await loadVersion(project,v.id),"Restored version");props.close();})}>Restore</button></div>)}
+          </>}
+          {section==="library" && <>
+            <div className="studio-intro"><div className="eyebrow">REUSABLE DESIGN</div><h3>Visual library</h3><p>Insert linked components, browse starters, and reuse local assets.</p></div>
+            <div className="studio-action-grid"><button disabled={!selected} onClick={props.saveComponent}><Save size={15}/> Save selection</button>
+              <button onClick={props.refreshComponents}><RefreshCw size={15}/> Update linked instances</button>
+              <button onClick={props.importAsset}><FolderOpen size={15}/> Import asset</button></div>
+            <label className="field-label">Search library<input value={query} placeholder="Name or category" onChange={e=>setQuery(e.target.value)}/></label>
+            <div className="section-caption">COMPONENTS</div>
+            {props.components.filter(c=>match(c.name)).map(c=><div className="studio-list-row" key={c.id}><ComponentThumb component={c}/><span><b>{c.name}</b><small>{c.layers.length} layers</small></span>
+              <button className="quiet-button" onClick={()=>{props.insertComponent(c);props.close();}}>Insert linked</button></div>)}
+            <div className="section-caption">STARTERS</div>
+            {props.presets.filter(p=>match(p.name+" "+p.category)).slice(0,20).map(p=><div className="studio-list-row" key={p.id}>{props.presetThumbnail(p)}<span><b>{p.name}</b><small>{p.category}</small></span>
+              <button className="quiet-button" onClick={()=>{props.applyPreset(p);props.close();}}>Apply</button></div>)}
+            <div className="section-caption">ASSETS & SYMBOLS</div>
+            {props.assets.filter(a=>match(a.name)).map(a=><div className="studio-list-row" key={a.path}><AssetThumb path={a.path}/><span><b>{a.name}</b><small>{a.kind}</small></span><button className="quiet-button" onClick={()=>{props.applyAsset(a);props.close();}}>Apply</button></div>)}
+            {props.symbols.filter(a=>match(a.name)).slice(0,20).map(a=><div className="studio-list-row" key={a.path}><AssetThumb path={a.path}/><span><b>{a.name}</b><small>{a.category}</small></span><button className="quiet-button" onClick={()=>{props.applySymbol(a);props.close();}}>Apply</button></div>)}
+          </>}
+          {section==="export" && <>
+            <div className="studio-intro"><div className="eyebrow">DELIVERY</div><h3>Export studio</h3><p>Build a size matrix and export a documented icon bundle.</p></div>
+            <div className="studio-card">
+              <label className="field-label">Platform preset<select value={profile} onChange={e=>{const p=getExportProfile(e.target.value);setProfile(p.id);
+                setFormats(isDesktop()?p.formats:p.formats.filter(f=>f==="svg"||f==="png"));setExportSizes(p.sizes.join(", "));}}>
+                {EXPORT_PROFILES.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
+              {!boardSize && <label className="field-label">Export sizes (px)<input value={exportSizes} onChange={e=>setExportSizes(e.target.value)}/></label>}
+              <div className="studio-checks">{["svg","png","ico","icns"].map(f=><label key={f}><input type="checkbox" disabled={!isDesktop()&&(f==="ico"||f==="icns")}
+                checked={formats.includes(f)} onChange={e=>setFormats(e.target.checked?[...formats,f]:formats.filter(x=>x!==f))}/>{f.toUpperCase()}</label>)}</div>
+              <div className="studio-checks">
+                <label><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/> All artboards</label>
+                <label><input type="checkbox" checked={boardSize} onChange={e=>setBoardSize(e.target.checked)}/> Use artboard size</label>
+              </div>
+              {isDesktop()&&<label className="field-label">Existing files<select value={conflict} onChange={e=>setConflict(e.target.value as typeof conflict)}>
+                <option value="rename">Keep both</option><option value="skip">Skip</option><option value="overwrite">Overwrite</option></select></label>}
+            </div>
+            <div className="section-caption">PIXEL PREVIEW</div>
+            <div className="studio-pixels">{[16,32,64,128].map(size=><div key={size}><SceneThumb width={size} height={size} document={boardDocs.get(doc.active_artboard_id)!}/><small>{size}px</small></div>)}</div>
+            <button className="export-button" disabled={busy} onClick={()=>void run(exportBundle)}><Download size={16}/>{busy?`Exporting ${progress.done}/${progress.total}`:"Export bundle"}</button>
+            {busy&&<progress value={progress.done} max={progress.total}/>}
+          </>}
+          {message&&<div className="studio-message" role="status"><Check size={14}/><span>{message}</span></div>}
+        </main>
+      </div>
+    </section>
+  </div>;
+}

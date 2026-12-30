@@ -22,8 +22,8 @@ fn lock_document<'a>(state:&'a State<'_,AppState>)->Result<MutexGuard<'a,IconDoc
 fn app_data(app:&AppHandle)->Result<PathBuf,String>{
     app.path().app_data_dir().map_err(|e|CommandError::Path(e.to_string()).to_string())
 }
-fn asset_root(app:&AppHandle)->Result<PathBuf,String>{Ok(app_data(app)?.join("assets"))}
-fn resource_root(app:&AppHandle)->Result<PathBuf,String>{
+pub(crate) fn asset_root(app:&AppHandle)->Result<PathBuf,String>{Ok(app_data(app)?.join("assets"))}
+pub(crate) fn resource_root(app:&AppHandle)->Result<PathBuf,String>{
     if let Ok(root)=app.path().resource_dir(){
         if root.join("data").is_dir() || root.join("assets").is_dir(){return Ok(root);}
     }
@@ -126,7 +126,7 @@ fn validate_raster_asset(extension: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 #[derive(Debug,Clone,Serialize)]
-pub struct AssetEntry{pub name:String,pub path:String,pub kind:String,pub size_bytes:u64}
+pub struct AssetEntry{pub name:String,pub path:String,pub kind:String,pub size_bytes:u64,pub category:String,pub tags:Vec<String>}
 #[derive(Debug,Clone,Serialize)]
 pub struct AppInfo{pub name:String,pub version:String,pub engine:String,pub project_format:u32}
 #[derive(Debug,Clone,Serialize)]
@@ -153,8 +153,11 @@ pub fn render_preview(app:AppHandle,state:State<'_,AppState>)->Result<String,Str
     Ok(render::render_svg(&document,Some(&assets),Some(&resources)))
 }
 #[tauri::command]
-pub fn open_project(path:String,state:State<'_,AppState>)->Result<IconDocument,String>{
-    let document=storage::load_project(Path::new(&path)).map_err(CommandError::from)?;
+pub fn open_project(path:String,app:AppHandle,state:State<'_,AppState>)->Result<IconDocument,String>{
+    let document=match crate::portable::load_package_if_present(Path::new(&path), &app)? {
+        Some(document) => document,
+        None => storage::load_project(Path::new(&path)).map_err(CommandError::from)?,
+    };
     *lock_document(&state)?=document.clone();
     Ok(document)
 }
@@ -224,12 +227,11 @@ pub fn list_assets(app:AppHandle)->Result<Vec<AssetEntry>,String>{
             result.push(AssetEntry{
                 name:path.file_stem().and_then(|s|s.to_str()).unwrap_or("Asset").replace('-'," ").replace('_'," "),
                 path:path.strip_prefix(&root).unwrap_or(path).to_string_lossy().replace('\\',"/"),
-                kind:ext,size_bytes:metadata.len(),
+                kind:ext,size_bytes:metadata.len(),category:"Imported".into(),tags:Vec::new(),
             });
         }
     }
-    result.sort_by(|a,b|a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-    Ok(result)
+    crate::asset_index::sync(&root,result)
 }
 
 #[tauri::command]
@@ -250,6 +252,11 @@ pub fn import_asset(source:String,app:AppHandle)->Result<AssetEntry,String>{
     let file_name=format!("{}-{}.{}",stem.trim_matches('-'),&uuid::Uuid::new_v4().simple().to_string()[..8],extension);
     let target=root.join(file_name);
     let bytes=fs::read(&source).map_err(|e|CommandError::Io(e).to_string())?;
+    // Refresh the index before checking content identity.
+    let existing=list_assets(app.clone())?;
+    if let Some(path)=crate::asset_index::duplicate(&asset_root(&app)?,&bytes)? {
+        if let Some(entry)=existing.into_iter().find(|e|e.path==path){return Ok(entry);}
+    }
     if extension=="svg"{
         let svg=String::from_utf8(bytes).map_err(|_|CommandError::Asset("SVG files must be valid UTF-8 text".into()).to_string())?;
         let clean=safe_svg(&svg)?;
@@ -261,7 +268,7 @@ pub fn import_asset(source:String,app:AppHandle)->Result<AssetEntry,String>{
     Ok(AssetEntry{
         name:target.file_stem().and_then(|s|s.to_str()).unwrap_or("Asset").to_owned(),
         path:format!("user/{}",target.file_name().and_then(|s|s.to_str()).unwrap_or("asset")),
-        kind:extension,size_bytes:target.metadata().map(|m|m.len()).unwrap_or(0),
+        kind:extension,size_bytes:target.metadata().map(|m|m.len()).unwrap_or(0),category:"Imported".into(),tags:Vec::new(),
     })
 }
 
@@ -283,8 +290,13 @@ pub fn list_fonts()->Vec<String>{
 }
 
 #[tauri::command]
+pub fn list_font_weights(family:String)->Vec<u16>{
+    render::system_font_weights(&family)
+}
+
+#[tauri::command]
 pub fn app_info()->AppInfo{
-    AppInfo{name:"Icon Studio".into(),version:env!("CARGO_PKG_VERSION").into(),engine:"Rust / resvg / Tauri 2".into(),project_format:2}
+    AppInfo{name:"NorthPole Icon Studio".into(),version:env!("CARGO_PKG_VERSION").into(),engine:"Rust / resvg / Tauri 2".into(),project_format:2}
 }
 
 #[cfg(test)]
@@ -381,4 +393,29 @@ mod user_asset_path_tests {
         assert!(user_asset_relative("user/../../outside.svg").is_err());
         assert!(user_asset_relative("user").is_err());
     }
+}
+
+#[tauri::command]
+pub fn asset_thumbnail(path:String, app:AppHandle) -> Result<Option<String>,String> {
+    let assets=asset_root(&app)?;
+    let resources=resource_root(&app)?;
+    Ok(render::data_image(&path,Some(&assets),Some(&resources)))
+}
+
+#[tauri::command]
+pub fn render_document_preview(document:IconDocument, app:AppHandle) -> Result<String,String> {
+    document.validate().map_err(|e| e.to_string())?;
+    let assets=asset_root(&app)?;
+    let resources=resource_root(&app)?;
+    Ok(render::render_svg(&document,Some(&assets),Some(&resources)))
+}
+
+#[tauri::command]
+pub fn set_asset_metadata(path:String,category:String,tags:Vec<String>,app:AppHandle)->Result<(),String>{
+    if category.trim().is_empty() || category.chars().count()>80 || tags.len()>20 ||
+       tags.iter().any(|tag|tag.is_empty() || tag.chars().count()>40) {
+        return Err("Use a category up to 80 characters and up to 20 tags of 40 characters".into());
+    }
+    let root=asset_root(&app)?;
+    crate::asset_index::metadata(&root,&path,category.trim(),&tags)
 }

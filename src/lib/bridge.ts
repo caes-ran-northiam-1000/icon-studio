@@ -9,6 +9,14 @@ async function call<T>(command:string,args?:Record<string,unknown>):Promise<T>{
 }
 export interface BatchExportReport { written:string[]; skipped:string[]; failed:string[] }
 export const api={
+  renderDocumentPreview:(document:IconDocument)=>call<string>("render_document_preview",{document}),
+  assetThumbnail:(path:string)=>call<string|null>("asset_thumbnail",{path}),
+  combineShapes:(operation:string,geometries:unknown)=>call<import("polygon-clipping").MultiPolygon>("combine_shapes",{operation,geometries}),
+  savePackage:(path:string,document:IconDocument)=>call<string>("save_package",{path,document}),
+  openPackage:(path:string)=>call<IconDocument>("open_package",{path}),
+  listVersions:(project:string)=>call<Array<{id:string;name:string;created_at:string}>>("list_versions",{project}),
+  saveVersion:(project:string,name:string,document:IconDocument)=>call<{id:string;name:string;created_at:string}>("save_version",{project,name,document}),
+  loadVersion:(project:string,id:string)=>call<IconDocument>("load_version",{project,id}),
   getDocument:()=>call<IconDocument>("get_document"),
   updateDocument:(document:IconDocument)=>call<IconDocument>("update_document",{document}),
   renderPreview:()=>call<string>("render_preview"),
@@ -24,15 +32,17 @@ export const api={
   listAssets:()=>call<AssetEntry[]>("list_assets"),
   listGlyphs:()=>call<GlyphEntry[]>("list_glyphs"),
   listSymbols:()=>call<SymbolEntry[]>("list_symbols"),
+  listFontWeights:(family:string)=>call<number[]>("list_font_weights",{family}),
   listFonts:()=>call<string[]>("list_fonts"),
   searchIconify:(query:string)=>call<IconifySearchResult[]>("search_iconify_icons",{query,limit:64}),
   importIconifyIcon:(iconId:string)=>call<IconifyImportResult>("import_iconify_icon",{iconId}),
   listIconifyAttributions:()=>call<IconifyAttribution[]>("list_iconify_attributions"),
   importAsset:(source:string)=>call<AssetEntry>("import_asset",{source}),
+  setAssetMetadata:(path:string,category:string,tags:string[])=>call<void>("set_asset_metadata",{path,category,tags}),
   deleteAsset:(path:string)=>call<boolean>("delete_asset",{path}),
   exportFile:(document:IconDocument,path:string,format:string,size:number)=>call<string>("export_file",{document,path,format,size}),
-  exportBatch:(document:IconDocument,directory:string,baseName:string,formats:string[],sizes:number[],conflict:string,includeAllArtboards=false)=>
-    call<BatchExportReport>("export_batch",{document,directory,baseName,formats,sizes,conflict,includeAllArtboards}),
+  exportBatch:(document:IconDocument,directory:string,baseName:string,formats:string[],sizes:number[],conflict:string,includeAllArtboards=false,useArtboardSize=false)=>
+    call<BatchExportReport>("export_batch",{document,directory,baseName,formats,sizes,conflict,includeAllArtboards,useArtboardSize}),
   appInfo:()=>call<AppInfo>("app_info"),
   getSettings:()=>call<Record<string,unknown>>("get_settings"),
   setSettings:(settings:Record<string,unknown>)=>call<void>("set_settings",{settings}),

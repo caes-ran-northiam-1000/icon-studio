@@ -29,13 +29,15 @@ export interface Group {
   transform: Transform; layer_ids: string[];
 }
 export interface Layer {
+  component_id?: string; component_layer_id?: string;
   id: string; name: string; visible: boolean; locked: boolean; opacity: number;
   group_id: string | null;
-  base: { shape: Shape; custom_path: string; fill: Fill; border: Border; padding: Padding };
+  base: { shape: Shape; custom_path: string; clip_path?: string; fill: Fill; border: Border; padding: Padding };
   overlay: Overlay;
   effects: { shadow: Shadow; transform: Transform };
 }
 export interface DocumentMeta {
+  id?: string;
   name: string; author: string; created_at: string; modified_at: string;
   canvas_size: number; background: Fill | null;
 }
@@ -43,7 +45,10 @@ export interface Artboard {
   id: string; name: string; canvas_size: number; background: Fill | null;
   selected: number | null; layers: Layer[]; groups: Group[];
 }
+export interface FamilyVariant { board_id: string; size: number; style: "original" | "outline" | "dark"; overrides: string[] }
+export interface IconFamily { master_id: string; variants: FamilyVariant[] }
 export interface IconDocument {
+  family?: IconFamily;
   format: "icon-studio"; version: number; document: DocumentMeta;
   selected: number | null; layers: Layer[]; groups: Group[];
   artboards: Artboard[]; active_artboard_id: string; active_artboard_name: string;
@@ -52,7 +57,7 @@ export interface PresetEntry {
   id: string; pack: string; category: string; name: string; description: string;
   tags: string[]; layers: Array<Partial<Layer>>; groups?: Group[]; canvas_size?: number; background?: Fill | null;
 }
-export interface AssetEntry { name: string; path: string; kind: string; size_bytes: number }
+export interface AssetEntry { name: string; path: string; kind: string; size_bytes: number; category?: string; tags?: string[] }
 export interface AppInfo { name: string; version: string; engine: string; project_format: number }
 export interface GlyphEntry { character: string; name: string; category: string; tags: string[] }
 export interface SymbolEntry { name: string; category: string; path: string }
@@ -90,7 +95,7 @@ export const starterDocument = (): IconDocument => {
   return {
     format: "icon-studio", version: 2,
     document: {
-      name: "New Icon", author: "", created_at: new Date().toISOString(),
+      id: crypto.randomUUID(), name: "New Icon", author: "", created_at: new Date().toISOString(),
       modified_at: new Date().toISOString(), canvas_size: 512, background: null,
     },
     selected: 0, layers: [background], groups: [], artboards: [],

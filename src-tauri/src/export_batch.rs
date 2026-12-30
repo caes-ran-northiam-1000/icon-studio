@@ -2,7 +2,7 @@ use crate::{model::IconDocument,render};
 use serde::Serialize;
 use std::{collections::HashSet,fs,io::Write,path::{Path,PathBuf}};
 use serde_json::{json,Value};
-use tauri::{AppHandle,Manager};
+use tauri::{AppHandle,Manager,Emitter};
 
 #[derive(Debug,Serialize)]
 pub struct BatchExportReport{pub written:Vec<String>,pub skipped:Vec<String>,pub failed:Vec<String>}
@@ -145,7 +145,7 @@ fn available_path(path:&Path,policy:&str)->Option<PathBuf>{
 #[tauri::command]
 pub async fn export_batch(
     document:IconDocument,directory:String,base_name:String,formats:Vec<String>,
-    sizes:Vec<u32>,conflict:String,include_all_artboards:Option<bool>,app:AppHandle
+    sizes:Vec<u32>,conflict:String,include_all_artboards:Option<bool>,use_artboard_size:Option<bool>,app:AppHandle
 )->Result<BatchExportReport,String>{
     document.validate().map_err(|e|e.to_string())?;
     if formats.is_empty(){return Err("Choose at least one export format".into());}
@@ -170,6 +170,8 @@ pub async fn export_batch(
         fs::create_dir_all(&dir)?;
         let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new()};
         let documents=export_documents(&document,include_all_artboards);
+        let total=documents.len();
+        let _=app.emit("studio-export-progress",json!({"completed":0,"total":total,"label":"Preparing"}));
         let referenced_assets:HashSet<String>=documents.iter().flat_map(|(_,doc)|doc.layers.iter())
             .filter(|layer|layer.overlay.kind=="file")
             .map(|layer|layer.overlay.file_path.clone()).collect();
@@ -193,7 +195,10 @@ pub async fn export_batch(
                     if index==0{report.failed.push(format!("Unsupported export format: {format}"));}
                     continue;
                 }
-                for size in &unique_sizes {
+                let board_sizes=if use_artboard_size.unwrap_or(false) {
+                    vec![artboard_document.document.canvas_size]
+                } else { unique_sizes.clone() };
+                for size in &board_sizes {
                     let supported=supported_size(format,*size);
                     if !supported{
                         if index==0{report.failed.push(format!("Unsupported {format} size: {size}px"));}
@@ -209,6 +214,7 @@ pub async fn export_batch(
                     }
                 }
             }
+            let _=app.emit("studio-export-progress",json!({"completed":index+1,"total":total,"label":artboard_label.unwrap_or_else(|| "Main artboard".into())}));
         }
         if let Err(error)=export_iconify_credits(&data_root,&dir,&conflict,&referenced_assets,&mut report){
             report.failed.push(format!("Iconify attribution export: {error}"));
@@ -219,7 +225,7 @@ pub async fn export_batch(
                 "version":1,
                 "generated_at":chrono::Utc::now().to_rfc3339(),
                 "document":{"name":document.document.name,"author":document.document.author},
-                "export":{"formats":unique,"sizes":unique_sizes,"include_all_artboards":include_all_artboards,"conflict_policy":conflict},
+                "export":{"formats":unique,"sizes":unique_sizes,"include_all_artboards":include_all_artboards,"use_artboard_size":use_artboard_size.unwrap_or(false),"conflict_policy":conflict},
                 "files":report.written,
                 "skipped":report.skipped,
                 "failed":report.failed

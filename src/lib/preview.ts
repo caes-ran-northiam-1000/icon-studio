@@ -1,4 +1,5 @@
 import type { IconDocument, Layer } from "../contracts";
+import { browserAssetImage } from "./browser-assets";
 
 const ENTITIES: Record<string, string> = {
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
@@ -22,7 +23,7 @@ function safeCustomPath(value: string) {
 function shape(shapeName: string, customPath: string, x: number, y: number, width: number, height: number) {
   const cx = x + width / 2, cy = y + height / 2;
   if (shapeName === "none") return "";
-  if (shapeName === "path") return customPath;
+  if (shapeName === "path") return customPath ? `<path d="${customPath}"/>` : "";
   if (shapeName === "circle") return `<ellipse cx="${cx}" cy="${cy}" rx="${width/2}" ry="${height/2}"/>`;
   if (shapeName === "square") return `<rect x="${x}" y="${y}" width="${width}" height="${height}"/>`;
   if (shapeName === "diamond") return `<path d="M ${cx} ${y} L ${x+width} ${cy} L ${cx} ${y+height} L ${x} ${cy} Z"/>`;
@@ -88,8 +89,14 @@ function layerMarkup(layer: Layer,index: number,size: number) {
     else if(overlay.symbol==="check")top=`<path d="M ${cx-r} ${cy} l ${r*.6} ${r*.6} l ${r*1.2} -${r*1.2}" fill="none" stroke="${overlayColor.color}" stroke-width="${Math.max(2,r*.25)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     else top=`<path d="M ${cx-r} ${cy} H ${cx+r}" stroke="${overlayColor.color}" stroke-width="${Math.max(2,r*.25)}" stroke-linecap="round"/>`;
   }
+  if(overlay.kind==="file"){
+    const href=browserAssetImage(overlay.file_path);
+    if(href) top=`<image href="${esc(href)}" x="${cx-box/2}" y="${cy-box/2}" width="${box}" height="${box}" opacity="${opacity}" preserveAspectRatio="xMidYMid meet"/>`;
+  }
   const t=layer.effects.transform;
-  return `<g opacity="${layer.opacity}" transform="translate(${size/2+t.offset_x*size} ${size/2+t.offset_y*size}) rotate(${t.rotation}) scale(${t.scale}) translate(${-size/2} ${-size/2})"><g fill="${fill}" fill-opacity="${fillAlpha}" ${stroke} ${shadowFilter}>${base}</g>${top}</g>`;
+  const clip=layer.base.clip_path ? `<defs><clipPath id="clip-${index}"><path d="${esc(layer.base.clip_path)}" clip-rule="evenodd"/></clipPath></defs>` : "";
+  const clipAttr=clip ? `clip-path="url(#clip-${index})"` : "";
+  return `<g opacity="${layer.opacity}" transform="translate(${size/2+t.offset_x*size} ${size/2+t.offset_y*size}) rotate(${t.rotation}) scale(${t.scale}) translate(${-size/2} ${-size/2})">${clip}<g fill="${fill}" fill-rule="evenodd" fill-opacity="${fillAlpha}" ${stroke} ${shadowFilter} ${clipAttr}>${base}</g>${top}</g>`;
 }
 
 export function localPreview(document: IconDocument) {

@@ -6,12 +6,12 @@ export interface BezierNode extends PathNode {
 }
 export interface EditableBezierPath { nodes: BezierNode[]; closed: boolean }
 
-const TOKEN_PATTERN = /[MLZ]|[+-]?(?:\\d*\\.?)\\d+(?:[eE][+-]?\\d+)?/g;
+const TOKEN_PATTERN = /[MLZ]|[+-]?(?:\d*\.?)\d+(?:[eE][+-]?\d+)?/g;
 
 export function parsePolygonPath(source: string): EditablePolygonPath | null {
   if (!source || source.length > 8192) return null;
   const tokens = source.match(TOKEN_PATTERN) ?? [];
-  if (source.replace(TOKEN_PATTERN, "").replace(/[\\s,]/g, "").length !== 0) return null;
+  if (source.replace(TOKEN_PATTERN, "").replace(/[\s,]/g, "").length !== 0) return null;
   if (tokens.length < 5 || tokens[0] !== "M") return null;
   let index = 1;
   const readPoint = (): PathNode | null => {
@@ -56,8 +56,8 @@ export function insertPathNode(points: PathNode[], closed = true): PathNode[] {
   return next;
 }
 
-const numberToken = /^[+-]?(?:\\d*\\.?)\\d+(?:[eE][+-]?\\d+)?$/;
-const bezierTokens = /[MCLZ]|[+-]?(?:\\d*\\.?)\\d+(?:[eE][+-]?\\d+)?/g;
+const numberToken = /^[+-]?(?:\d*\.?)\d+(?:[eE][+-]?\d+)?$/;
+const bezierTokens = /[MCLZ]|[+-]?(?:\d*\.?)\d+(?:[eE][+-]?\d+)?/g;
 const point = (x: number, y: number): PathNode => ({ x, y });
 const nodeAt = (p: PathNode): BezierNode => ({
   x: p.x, y: p.y, inHandle: point(p.x, p.y), outHandle: point(p.x, p.y),
@@ -69,7 +69,7 @@ const lerp = (a: PathNode, b: PathNode, t: number): PathNode => ({
 export function parseBezierPath(source: string): EditableBezierPath | null {
   if (!source || source.length > 8192) return null;
   const tokens = source.match(bezierTokens) ?? [];
-  if (source.replace(bezierTokens, "").replace(/[\\s,]/g, "").length !== 0) return null;
+  if (source.replace(bezierTokens, "").replace(/[\s,]/g, "").length !== 0) return null;
   if (tokens.length < 5 || tokens[0] !== "M") return null;
 
   let cursor = 1;
@@ -126,14 +126,14 @@ export function parseBezierPath(source: string): EditableBezierPath | null {
     } else {
       return null;
     }
-    if (nodes.length > 32) return null;
+    if (nodes.length > 512) return null;
   }
   return nodes.length >= 2 ? { nodes, closed } : null;
 }
 
 export function formatBezierPath(nodes: BezierNode[], closed = false): string {
-  if (nodes.length < 2 || nodes.length > 32) {
-    throw new Error("Bezier paths require 2–32 nodes.");
+  if (nodes.length < 2 || nodes.length > 512) {
+    throw new Error("Bezier paths require 2–512 nodes.");
   }
   const finite = (p: PathNode) => Number.isFinite(p.x) && Number.isFinite(p.y);
   if (nodes.some(node => !finite(node) || !finite(node.inHandle) || !finite(node.outHandle))) {
@@ -187,4 +187,14 @@ export function insertBezierNode(nodes: BezierNode[], closed = false): BezierNod
   if (closed) next.push(inserted);
   else next.splice(endIndex, 0, inserted);
   return next;
+}
+
+export function splitSubpaths(path:string):string[] {
+  return path.trim().split(/(?=M)/).map(p=>p.trim()).filter(Boolean);
+}
+export function replaceSubpath(path:string,index:number,replacement:string):string {
+  const parts=splitSubpaths(path);
+  if(index<0||index>=parts.length) return path;
+  parts[index]=replacement;
+  return parts.join(" ");
 }

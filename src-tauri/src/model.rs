@@ -40,6 +40,8 @@ fn default_artboard_name() -> String { "Artboard 1".to_owned() }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct IconDocument {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<IconFamily>,
     #[serde(default = "default_format")]
     pub format: String,
     #[serde(default = "default_version")]
@@ -58,6 +60,20 @@ pub struct IconDocument {
     pub active_artboard_id: String,
     #[serde(default = "default_artboard_name")]
     pub active_artboard_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct IconFamily {
+    pub master_id: String,
+    pub variants: Vec<FamilyVariant>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FamilyVariant {
+    pub board_id: String,
+    pub size: u32,
+    pub style: String,
+    #[serde(default)]
+    pub overrides: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -99,6 +115,8 @@ fn default_group_name() -> String { "Group".to_owned() }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DocumentMeta {
+    #[serde(default = "new_id")]
+    pub id: String,
     #[serde(default = "default_name")]
     pub name: String,
     #[serde(default)]
@@ -114,13 +132,17 @@ pub struct DocumentMeta {
 }
 impl Default for DocumentMeta {
     fn default() -> Self {
-        Self { name: default_name(), author: String::new(), created_at: default_now(),
+        Self { id: new_id(), name: default_name(), author: String::new(), created_at: default_now(),
             modified_at: default_now(), canvas_size: default_canvas(), background: None }
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Layer {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component_layer_id: Option<String>,
     #[serde(default = "new_id")]
     pub id: String,
     #[serde(default = "default_layer_name")]
@@ -142,7 +164,7 @@ pub struct Layer {
 }
 impl Default for Layer {
     fn default() -> Self {
-        Self { id: new_id(), name: default_layer_name(), visible: true, locked: false,
+        Self { component_id: None, component_layer_id: None, id: new_id(), name: default_layer_name(), visible: true, locked: false,
             opacity: 1.0, group_id: None, base: BaseShape::default(), overlay: Overlay::default(),
             effects: Effects::default() }
     }
@@ -150,6 +172,8 @@ impl Default for Layer {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct BaseShape {
+    #[serde(default)]
+    pub clip_path: String,
     #[serde(default = "default_shape")]
     pub shape: String,
     #[serde(default)]
@@ -163,7 +187,7 @@ pub struct BaseShape {
 }
 impl Default for BaseShape {
     fn default() -> Self {
-        Self { shape: default_shape(), custom_path: String::new(), fill: Fill::default(),
+        Self { clip_path: String::new(), shape: default_shape(), custom_path: String::new(), fill: Fill::default(),
             border: Border::default(), padding: Padding::default() }
     }
 }
@@ -344,7 +368,7 @@ impl IconDocument {
             ..Layer::default()
         };
         Self {
-            format: default_format(), version: 2,
+            format: default_format(), version: 2, family: None,
             document: DocumentMeta { name: "New Icon".into(), ..DocumentMeta::default() },
             selected: Some(0), layers: vec![background], groups: Vec::new(),
             artboards: Vec::new(), active_artboard_id: default_artboard_id(),
@@ -407,6 +431,19 @@ impl IconDocument {
             if let Some(bg) = &board.background { validate_fill(bg, &format!("{label}.background"))?; }
             validate_stack(&board.layers, board.selected, &board.groups, &label)?;
         }
+        if let Some(family) = &self.family {
+            if !board_ids.contains(family.master_id.as_str()) || family.variants.len() > 24 {
+                return Err(ModelError::Invalid("Invalid family master or variant count".into()));
+            }
+            let mut variants = HashSet::new();
+            for variant in &family.variants {
+                if !board_ids.contains(variant.board_id.as_str()) || variant.board_id == family.master_id ||
+                    !variants.insert(variant.board_id.as_str()) || !(16..=2048).contains(&variant.size) ||
+                    !["original","outline","dark"].contains(&variant.style.as_str()) {
+                    return Err(ModelError::Invalid("Invalid family variant".into()));
+                }
+            }
+        }
         if let Some(background) = &self.document.background {
             validate_fill(background, "document.background")?;
         }
@@ -453,6 +490,7 @@ fn validate_stack(layers: &[Layer], selected: Option<usize>, groups: &[Group], l
             return Err(ModelError::Invalid(format!("{field} has unsupported shape: {}", layer.base.shape)));
         }
         if layer.base.shape == "path" { validate_path(&layer.base.custom_path, &field)?; }
+        if !layer.base.clip_path.is_empty() { validate_path(&layer.base.clip_path, &field)?; }
         if layer.name.trim().is_empty() || layer.name.chars().count() > 80 {
             return Err(ModelError::Invalid(format!("{field}.name must contain 1–80 characters")));
         }

@@ -1,8 +1,8 @@
 [package]
 name = "icon-studio"
-version = "2.0.0"
+version = "1.0.0"
 description = "A professional icon design studio"
-authors = ["Icon Studio contributors"]
+authors = ["NorthPole Icon Studio contributors"]
 edition = "2021"
 rust-version = "1.78"
 
@@ -28,5 +28,8 @@ tiny-skia = "0.11"
 uuid = { version = "1", features = ["v4", "serde"] }
 walkdir = "2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+geo = "0.29.3"
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+sha2 = "0.10.9"
 
 [dev-dependencies]

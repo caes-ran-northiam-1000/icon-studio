@@ -320,3 +320,14 @@ mod session_tests {
         assert_eq!(read_settings(&path).unwrap(), json!({"theme":"dark"}));
     }
 }
+
+// Import package definitions without replacing existing local library entries.
+pub(crate) fn import_components(app: &AppHandle, incoming: Vec<UserComponent>) -> Result<(),String> {
+    if incoming.is_empty() { return Ok(()); }
+    let mut components=list_components(app.clone())?;
+    for item in incoming {
+        if !components.iter().any(|existing| existing.id==item.id) { components.push(item); }
+    }
+    let value=serde_json::to_value(components).map_err(|e| e.to_string())?;
+    write_json(&components_path(app)?, &value)
+}

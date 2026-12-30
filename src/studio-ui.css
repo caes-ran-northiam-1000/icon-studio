@@ -1,0 +1,278 @@
+/* Studio workspace */
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+}
+body { min-width: 0; }
+.app-shell {
+  --surface: #fff;
+  --surface-soft: #f6f6f8;
+  --canvas: #eeeff2;
+  --ink: #252630;
+  --secondary: #656774;
+  --subtle: #838592;
+  --stroke: #e3e4e9;
+  --accent: #5546d8;
+  --accent-soft: #efedff;
+  --bg: var(--surface);
+  --panel: var(--surface);
+  --text: var(--ink);
+  --muted: var(--secondary);
+  --line: var(--stroke);
+  --line-strong: var(--stroke);
+  --green: #359771;
+  --red: #c44356;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--surface);
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-shell.night-mode {
+  --surface: #20212a;
+  --surface-soft: #292b36;
+  --canvas: #191a22;
+  --ink: #f0eff6;
+  --secondary: #b4b4c4;
+  --subtle: #9394a6;
+  --stroke: #393b48;
+  --accent: #a99dff;
+  --accent-soft: #353052;
+  color-scheme: dark;
+}
+.app-shell .titlebar {
+  height: 64px; flex: 0 0 64px; padding: 0 20px;
+  gap: 18px; background: var(--surface); border-bottom: 1px solid var(--stroke);
+}
+.app-shell .brand { min-width: 0; gap: 10px; font-size: 16px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 320), 900); letter-spacing: -.65px; white-space: nowrap; color: var(--ink); }
+.app-shell .brand-mark, .app-shell .settings-header .brand-mark {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  color: white; background: #5546d8; box-shadow: none;
+}
+.app-shell .document-tab {
+  min-width: 0; max-width: 230px; align-self: center; height: 34px;
+  border: 0; border-left: 1px solid var(--stroke); border-radius: 0;
+  background: transparent; color: var(--secondary); padding: 0 0 0 18px;
+  font-size: 13px; gap: 7px;
+}
+.document-tab span:not(.tab-dot):not(.tab-dirty) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .tab-dot { width: 6px; height: 6px; background: var(--accent); }
+.app-shell .title-actions { gap: 6px; }
+.app-shell .icon-button, .app-shell .quiet-button, .app-shell .primary-button, .app-shell .export-button {
+  height: 34px; border-radius: 8px; font-size: 12px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 200), 900); box-shadow: none;
+}
+.app-shell .icon-button { width: 34px; color: var(--secondary); }
+.app-shell .quiet-button { color: var(--secondary); }
+.app-shell .icon-button:hover:not(:disabled), .app-shell .quiet-button:hover {
+  background: var(--surface-soft); color: var(--ink); border-color: var(--stroke);
+}
+.app-shell .primary-button { background: var(--surface-soft); border: 1px solid var(--stroke); color: var(--ink); padding: 0 13px; }
+.app-shell .export-button { background: #5546d8; border: 1px solid #5546d8; color: white; padding: 0 15px; }
+.app-shell .export-button:hover { background: #4435c1; }
+.app-shell .title-separator, .app-shell .toolbar-divider { background: var(--stroke); }
+.app-shell .recent-menu { top: 42px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 12px; box-shadow: 0 10px 32px #22213b20; }
+.app-shell .recent-menu-item { color: var(--ink); font-size: 12px; height: 34px; }
+.app-shell .recent-menu-item:hover { background: var(--surface-soft); color: var(--ink); }
+.app-shell .recent-menu-heading, .app-shell .recent-empty { color: var(--secondary); }
+.app-shell .workspace {
+  display: grid; grid-template-columns: 238px minmax(0, 1fr) 282px;
+  flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden;
+}
+.app-shell .left-panel, .app-shell .right-panel {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; max-width: none;
+  background: var(--surface); border-color: var(--stroke); overflow: hidden;
+}
+.library-nav {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 2px; padding: 12px 8px 9px; border-bottom: 1px solid var(--stroke);
+}
+.library-nav button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; padding: 7px 1px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--secondary); font-size: 10px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 150), 900); cursor: pointer;
+}
+.library-nav button:hover, .inspector-tabs button:hover { background: var(--surface-soft); color: var(--ink); }
+.library-nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900); }
+.app-shell .panel-heading { height: 65px; flex: 0 0 65px; padding: 0 15px; border-color: var(--stroke); }
+.app-shell .left-panel .panel-heading { border-bottom: 0; }
+.app-shell .eyebrow { font-size: 9px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900); letter-spacing: 1.05px; color: var(--subtle); margin: 0 0 4px; }
+.app-shell .panel-heading h2 { margin: 0; font-size: 17px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 280), 900); letter-spacing: -.55px; color: var(--ink); }
+.app-shell .search-box {
+  height: 34px; margin: 0 13px 15px; padding: 0 9px; gap: 7px; border-radius: 8px;
+  background: var(--surface-soft); color: var(--secondary); border: 1px solid var(--stroke);
+}
+.app-shell .search-box input { color: var(--ink); font-size: 12px; }
+.app-shell .search-box kbd { border: 0; background: transparent; color: var(--subtle); font-size: 10px; padding: 0; }
+.app-shell .panel-content { padding: 0 11px 14px; scrollbar-color: var(--stroke) transparent; }
+.app-shell .section-caption { color: var(--subtle); font-size: 9px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 300), 900); letter-spacing: 1px; padding: 4px 4px 9px; }
+.app-shell .section-caption span { color: var(--secondary); }
+.insert-tools { margin: 0 2px 19px; }
+.insert-tool-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.insert-tool-grid button {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0 7px;
+  border: 1px solid var(--stroke); border-radius: 8px; background: var(--surface);
+  color: var(--secondary); cursor: pointer; font-size: 10px;
+}
+.insert-tool-grid button:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.app-shell .layer-row { height: 39px; color: var(--ink); border-radius: 8px; gap: 9px; }
+.app-shell .layer-row:hover { background: var(--surface-soft); }
+.app-shell .layer-row.selected { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.app-shell .layer-label { color: inherit; font-size: 12px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 150), 900); }
+.app-shell .layer-thumb { background: var(--surface-soft); width: 26px; height: 26px; border-radius: 6px; }
+.app-shell .layer-eye { color: var(--subtle); }
+.app-shell .layer-actions { flex-wrap: wrap; border-color: var(--stroke); gap: 3px; }
+.app-shell .panel-footer, .app-shell .right-panel-footer {
+  height: 36px; flex: 0 0 36px; background: var(--surface); border-color: var(--stroke);
+  color: var(--secondary); font-size: 11px;
+}
+.app-shell .canvas-workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--canvas); overflow: hidden; }
+.app-shell .canvas-toolbar, .app-shell .artboard-tabs, .app-shell .canvas-status {
+  background: var(--surface); border-color: var(--stroke); color: var(--secondary);
+}
+.app-shell .canvas-toolbar { height: 49px; flex: 0 0 49px; padding: 0 15px; gap: 8px; }
+.app-shell .canvas-breadcrumb { gap: 8px; min-width: 0; font-size: 12px; color: var(--secondary); white-space: nowrap; overflow: hidden; }
+.app-shell .canvas-breadcrumb b { color: var(--ink); font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900); }
+.canvas-indicator { width: 11px; height: 11px; flex: 0 0 11px; border: 1.5px solid var(--accent); border-radius: 3px; }
+.breadcrumb-divider { color: var(--subtle); }
+.app-shell .canvas-tools { gap: 5px; color: var(--secondary); }
+.app-shell .canvas-dimensions { font-size: 11px; color: var(--secondary); white-space: nowrap; }
+.app-shell .platform-preview-select, .app-shell .zoom-control, .grid-toggle {
+  background: var(--surface-soft); border: 1px solid var(--stroke); color: var(--secondary); border-radius: 7px;
+  height: 28px; font-size: 11px; cursor: pointer;
+}
+.app-shell .platform-preview-select { max-width: 100px; padding: 0 5px; }
+.app-shell .zoom-control { width: 26px; }
+.app-shell .zoom-readout { width: 43px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.grid-toggle { display: grid; place-items: center; width: 28px; padding: 0; }
+.grid-toggle.active { background: var(--accent-soft); color: var(--accent); }
+.app-shell .artboard-tabs { height: 39px; flex: 0 0 39px; padding: 0 13px; }
+.app-shell .artboard-tab { color: var(--secondary); font-size: 11px; border-radius: 6px; }
+.app-shell .artboard-tab.active { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.app-shell .canvas-stage {
+  position: relative; display: flex; flex: 1 1 0; min-height: 0; overflow: hidden; isolation: isolate;
+  background: var(--canvas); background-image: radial-gradient(var(--stroke) 1px, transparent 1px);
+  background-size: 20px 20px; container-type: size;
+}
+.app-shell .canvas-stage.with-grid {
+  background-image: linear-gradient(var(--stroke) 1px,transparent 1px),linear-gradient(90deg,var(--stroke) 1px,transparent 1px);
+  background-size: 24px 24px;
+}
+.app-shell .artboard-wrap { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; }
+.app-shell .artboard {
+  width: min(76cqw, 70cqh, 480px); height: auto; aspect-ratio: 1; max-width: none; max-height: none;
+  flex: none; background-color: var(--surface); background-image: conic-gradient(var(--surface-soft) 25%,transparent 0 50%,var(--surface-soft) 0 75%,transparent 0);
+  background-size: 16px 16px; box-shadow: 0 8px 24px #25243a16, 0 1px 3px #25243a20;
+}
+.app-shell .artboard::before { display: none; }
+.app-shell .artboard-svg { position: absolute; inset: 0; }
+.app-shell .artboard-label { position: absolute; top: 100%; padding-top: 10px; white-space: nowrap; font-size: 11px; color: var(--secondary); }
+.app-shell .artboard-label span { color: var(--subtle); }
+.app-shell .canvas-ruler { display: none; }
+.app-shell .canvas-hint { color: var(--secondary); font-size: 10px; bottom: 12px; }
+.app-shell .canvas-status { height: 30px; flex: 0 0 30px; font-size: 10px; gap: 13px; padding: 0 12px; }
+.app-shell .inspector-tabs { display: flex; padding: 0 12px 9px; gap: 3px; border-bottom: 1px solid var(--stroke); }
+.inspector-tabs button { flex: 1; padding: 7px 3px; border: 0; border-radius: 7px; background: transparent; color: var(--secondary); font-size: 12px; cursor: pointer; }
+.inspector-tabs button.active { background: var(--accent-soft); color: var(--accent); font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900); }
+.app-shell .right-panel-scroll { scrollbar-color: var(--stroke) transparent; }
+.app-shell .inspector-section { padding: 15px; border-bottom: 1px solid var(--stroke); }
+.app-shell details.inspector-section { padding: 0; }
+.app-shell details .inspector-section-title {
+  list-style: none; display: flex; cursor: pointer; margin: 0; padding: 15px;
+  color: var(--ink); font-size: 13px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900);
+}
+details .inspector-section-title::-webkit-details-marker { display: none; }
+details:not([open]) .inspector-section-title svg { transform: rotate(-90deg); }
+.app-shell .inspector-section-body { padding: 0 15px 15px; }
+.app-shell .inspector-section-title { color: var(--ink); font-size: 13px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900); }
+.app-shell .inspector-section-title svg { color: var(--subtle); }
+.app-shell .field-label { color: var(--secondary); font-size: 12px; gap: 7px; margin-bottom: 14px; }
+.app-shell .field-label input:not([type=range]):not([type=color]), .app-shell .field-label select, .app-shell .path-field textarea {
+  height: 34px; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--stroke);
+  border-radius: 7px; font-size: 12px; padding: 0 9px;
+}
+.app-shell .path-field textarea { height: auto; padding: 8px; }
+.app-shell .field-label input[type=range] { accent-color: var(--accent); height: 5px; margin: 5px 0; }
+.app-shell .field-value { color: var(--secondary); font-size: 11px; }
+.app-shell .color-control input[type=color], .app-shell .gradient-stop-row input[type=color] {
+  width: 30px; height: 30px; border: 1px solid var(--stroke); background: var(--surface-soft); border-radius: 6px; padding: 3px;
+}
+.app-shell .switch-row, .app-shell .field-help, .app-shell .empty-note, .app-shell .empty-inspector { color: var(--secondary); font-size: 12px; }
+.app-shell input[type=checkbox] { accent-color: var(--accent); }
+.app-shell .app-footer { height: 30px; flex: 0 0 30px; border-color: var(--stroke); background: var(--surface); color: var(--secondary); font-size: 10px; }
+.app-shell .footer-right button { color: var(--secondary); }
+.app-shell .settings-page, .app-shell .settings-content { background: var(--surface); color: var(--ink); }
+.app-shell .settings-header, .app-shell .preferences-dialog, .app-shell .preferences-body, .app-shell .preferences-header, .app-shell .preferences-footer {
+  background: var(--surface); border-color: var(--stroke); color: var(--ink);
+}
+.app-shell .settings-title h1, .app-shell .settings-header .brand span, .app-shell .preferences-header h2, .app-shell .preference-row b { color: var(--ink); }
+.app-shell .preference-row small, .app-shell .preference-row, .app-shell .preferences-footer>span { color: var(--secondary); }
+.app-shell .preferences-dialog { border-radius: 14px; }
+.app-shell .preset-copy b, .app-shell .asset-row b, .app-shell .import-card b, .app-shell .component-insert b, .app-shell .iconify-result-copy b { color: var(--ink); }
+.app-shell .preset-row:hover, .app-shell .component-insert:hover { background: var(--surface-soft); }
+.app-shell .import-card { background: var(--accent-soft); color: var(--accent); border-color: var(--stroke); }
+.app-shell .batch-export-trigger, .app-shell .batch-export-select, .app-shell .batch-export-message { background: var(--surface); color: var(--ink); border-color: var(--stroke); }
+.app-shell .batch-export-widget { right: 295px; bottom: 43px; }
+.app-shell .batch-export-select select { color: var(--ink); }
+@media (max-width: 1100px) {
+  .app-shell .workspace { grid-template-columns: 204px minmax(0,1fr) 248px; }
+  .app-shell .titlebar { gap: 12px; padding: 0 13px; }
+  .app-shell .canvas-dimensions { display: none; }
+  .app-shell .canvas-toolbar { padding: 0 9px; }
+  .app-shell .batch-export-widget { right: 260px; }
+}
+@media (max-width: 760px) {
+  .app-shell .workspace { grid-template-columns: 155px minmax(0,1fr) 190px; }
+  .app-shell .titlebar { height: 54px; flex-basis: 54px; gap: 8px; }
+  .app-shell .document-tab, .app-shell .canvas-hint, .app-shell .canvas-status span:nth-child(2), .app-shell .canvas-status span:nth-child(3) { display: none; }
+  .app-shell .canvas-toolbar { flex-wrap: wrap; height: auto; flex-basis: auto; padding: 6px; }
+  .app-shell .library-nav button { font-size: 8px; }
+  .app-shell .insert-tool-grid { grid-template-columns: repeat(2,1fr); }
+  .app-shell .search-box kbd { display: none; }
+}
+.app-shell .panel-footer, .app-shell .right-panel-footer, .app-shell .canvas-status { display: none; }
+.app-shell .app-footer { flex-basis: 32px; }
+.app-shell .layer-actions .icon-button { width: 28px; height: 28px; }
+.app-shell .layer-actions { gap: 4px; }
+.preset-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.preset-card {
+  display: flex; flex-direction: column; align-items: stretch; min-width: 0; text-align: left;
+  padding: 5px 5px 8px; gap: 3px; border: 1px solid var(--stroke); border-radius: 10px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.preset-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.preset-art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--surface-soft); overflow: hidden; }
+.preset-art img { width: 85%; height: 85%; object-fit: contain; }
+.preset-card b, .preset-card small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 3px; }
+.preset-card b { font-size: 11px; font-weight: clamp(100, calc(var(--ui-font-weight, 400) + 250), 900); }
+.preset-card small { font-size: 10px; color: var(--secondary); }
+.app-shell .gradient-edit-button { margin: 0 0 12px; height: 28px; padding: 0 4px; color: var(--accent); font-size: 11px; }
+.app-shell .gradient-edit-button.active { background: var(--accent-soft); }
+
+/* The editing surface extends across the entire workspace. */
+.app-shell .canvas-stage {
+  background: #fff;
+  touch-action: none;
+  cursor: grab;
+}
+.app-shell .canvas-stage.with-grid {
+  background-color: #fff;
+  background-image: linear-gradient(#e8e8ed 1px, transparent 1px),
+    linear-gradient(90deg, #e8e8ed 1px, transparent 1px);
+}
+.app-shell .canvas-stage:active, .app-shell .canvas-stage.panning { cursor: grabbing; }
+.app-shell .artboard {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  overflow: visible;
+  cursor: inherit;
+}
+.app-shell .artboard-svg, .app-shell .artboard-svg svg { overflow: visible; }
+.app-shell .canvas-hint { pointer-events: none; color: #747581; }
+
+/* Interface typography is scoped to the shell; artwork keeps its document fonts. */
+.app-shell { font-family: var(--ui-font-family, system-ui, sans-serif); font-weight: var(--ui-font-weight, 400); }
+.app-shell button, .app-shell input, .app-shell select, .app-shell textarea {
+  font-family: inherit;
+}
