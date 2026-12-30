@@ -322,7 +322,7 @@ function App() {
     if (!clicked) return;
     let ids = [...selectedLayerIds];
     if (event?.shiftKey) {
-      const anchorId = ids[ids.length - 1];
+      const anchorId = current.selected === null ? undefined : current.layers[current.selected]?.id;
       const anchor = current.layers.findIndex(layer => layer.id === anchorId);
       const start = anchor < 0 ? index : Math.min(anchor, index);
       const end = anchor < 0 ? index : Math.max(anchor, index);
@@ -1251,14 +1251,14 @@ function App() {
       if (modifier && key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
       if (modifier && (key === "y" || (key === "z" && event.shiftKey))) { event.preventDefault(); redo(); }
       if (modifier && key === "e") { event.preventDefault(); void exportProject(); }
-      if (modifier && key === "d") { event.preventDefault(); duplicateLayer(); }
-      if (modifier && key === "g") { event.preventDefault(); groupWithPrevious(); }
+      if (modifier && key === "d") { event.preventDefault(); duplicateSelectedLayers(); }
+      if (modifier && key === "g") { event.preventDefault(); selectedLayerIds.length > 1 ? groupSelectedLayers() : groupWithPrevious(); }
       if (modifier && key === "0") { event.preventDefault(); setZoom(1); setCanvasOffset({x:0,y:0}); }
       if (modifier && (key === "=" || key === "+")) { event.preventDefault(); setZoom(value=>Math.min(2.5,Number((value+0.1).toFixed(2)))); }
       if (modifier && key === "-") { event.preventDefault(); setZoom(value=>Math.max(0.25,Number((value-0.1).toFixed(2)))); }
       if (event.altKey && event.key === "ArrowUp") { event.preventDefault(); moveLayer(-1); }
       if (event.altKey && event.key === "ArrowDown") { event.preventDefault(); moveLayer(1); }
-      if (event.key === "Backspace" || event.key === "Delete") { event.preventDefault(); removeLayer(); }
+      if (event.key === "Backspace" || event.key === "Delete") { event.preventDefault(); removeSelectedLayers(); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
