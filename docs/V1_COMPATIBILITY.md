@@ -27,10 +27,10 @@ New v2 fields—custom path data, radial gradient metadata, stroke style, text s
 - Existing user project files are not rewritten merely by opening them; they are upgraded when saved from the Tauri application.
 - Project saves use a temporary file and an atomic replacement strategy.
 
-Unknown JSON fields are tolerated by the Rust deserializer. The migration intentionally does not perform a destructive rewrite of the original Python source or its files.
+Unknown JSON fields are tolerated by the Rust deserializer. Migration is performed in memory and does not rewrite the source file until the user saves the opened project from Icon Studio.
 
 ## Asset references
 
-Legacy absolute file references are not resolved by the renderer after the asset-path security hardening. Re-import those files through the managed asset importer; it copies them under application data and stores relative user/ references. Packaged symbol references use @symbols/... and bundled asset references use @bundled/.... The renderer canonicalizes all relative paths and rejects traversal and symlink escapes, so a project cannot ask the app to read arbitrary absolute files.
+Legacy absolute file references are not resolved by the renderer after asset-path security hardening. Re-import those files through the managed asset importer; it copies them under application data and stores relative user/ references. Packaged symbol references use @symbols/... and bundled asset references use @bundled/.... The renderer canonicalizes relative paths and rejects traversal and symlink escapes, so a project cannot ask the app to read arbitrary absolute files.
 
-For true cross-machine portability, projects still need a future archive/package format that embeds linked assets and records stable relative paths. The current v2 JSON document format does not yet guarantee that an absolute external path will be available on another computer.
+For true cross-machine portability, projects still need an archive/package format that embeds linked assets and records stable relative paths. The current v2 JSON document format does not guarantee that an absolute external path will be available on another computer.

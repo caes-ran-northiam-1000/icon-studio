@@ -14,6 +14,7 @@ import { formatPolygonPath, insertPathNode, parsePolygonPath } from "./lib/path-
 import { linearGradientAngleFromHandle, linearGradientEndpoints } from "./lib/gradient-editor";
 import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
+import { filterLayers } from "./lib/layer-filter";
 import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
 
 type Panel = "layers" | "presets" | "assets" | "iconify";
@@ -87,6 +88,8 @@ function App() {
   const redoStack = useRef<IconDocument[]>([]);
   const documentRef = useRef(document);
   const commandQueue = useRef<Promise<void>>(Promise.resolve());
+  const syncTimer = useRef<number | null>(null);
+  const syncPending = useRef<IconDocument | null>(null);
   const revision = useRef(0);
   const autosaveInFlight = useRef<Promise<void> | null>(null);
   const dirtyRef = useRef(isDirty);
@@ -104,6 +107,64 @@ function App() {
       try { setPreview(await api.renderPreview()); return; } catch { /* local fallback keeps edits available */ }
     }
     setPreview(localPreview(value));
+  }, []);
+
+  // Coalesce fast inspector edits so one gesture does not enqueue dozens of
+  // redundant IPC writes. React and the local preview remain immediate.
+  const scheduleNativeSync = useCallback((value: IconDocument) => {
+    syncPending.current = clone(value);
+    if (syncTimer.current !== null) window.clearTimeout(syncTimer.current);
+    syncTimer.current = window.setTimeout(() => {
+      syncTimer.current = null;
+      const snapshot = syncPending.current;
+      syncPending.current = null;
+      if (!snapshot) return;
+      const scheduledRevision = revision.current;
+      const pending = commandQueue.current.then(async () => {
+        const accepted = await api.updateDocument(snapshot);
+        if (revision.current === scheduledRevision && !syncPending.current) {
+          documentRef.current = accepted;
+          setDocument(accepted);
+          await refreshPreview(accepted);
+        }
+      }).catch((reason: unknown) => {
+        setError(reason instanceof Error ? reason.message : String(reason));
+        setPreview(localPreview(documentRef.current));
+      });
+      commandQueue.current = pending;
+    }, 85);
+  }, [refreshPreview]);
+
+  const flushPendingSync = useCallback(async () => {
+    if (syncTimer.current !== null) {
+      window.clearTimeout(syncTimer.current);
+      syncTimer.current = null;
+    }
+    syncPending.current = null;
+    const snapshot = clone(documentRef.current);
+    const targetRevision = revision.current;
+    const pending = commandQueue.current.then(async () => {
+      const accepted = await api.updateDocument(snapshot);
+      if (revision.current === targetRevision) {
+        documentRef.current = accepted;
+        setDocument(accepted);
+        await refreshPreview(accepted);
+      }
+    }).catch((reason: unknown) => {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      setPreview(localPreview(documentRef.current));
+    });
+    commandQueue.current = pending;
+    await pending;
+  }, [refreshPreview]);
+
+  const cancelPendingSync = useCallback(async () => {
+    if (syncTimer.current !== null) {
+      window.clearTimeout(syncTimer.current);
+      syncTimer.current = null;
+    }
+    syncPending.current = null;
+    await commandQueue.current;
   }, []);
 
   useEffect(() => {
@@ -184,19 +245,12 @@ function App() {
     next.document.modified_at = new Date().toISOString();
     editVersion.current += 1; setIsDirty(true);
     documentRef.current = next; setDocument(next); setStatus(label); setError(null);
+    setPreview(localPreview(next));
     if (isDesktop()) {
-      const currentRevision = ++revision.current;
-      commandQueue.current = commandQueue.current.then(async () => {
-        const accepted = await api.updateDocument(next);
-        if (revision.current === currentRevision) {
-          documentRef.current = accepted; setDocument(accepted); await refreshPreview(accepted);
-        }
-      }).catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : String(reason));
-        setPreview(localPreview(documentRef.current));
-      });
-    } else setPreview(localPreview(next));
-  }, [refreshPreview]);
+      revision.current += 1;
+      scheduleNativeSync(next);
+    }
+  }, [refreshPreview, scheduleNativeSync]);
 
   const changeLayer = useCallback((mutate: (layer: Layer) => void, label: string) => {
     const current = documentRef.current;
@@ -262,6 +316,7 @@ function App() {
       );
       if (!shouldClose) return;
       try {
+        await flushPendingSync();
         await autosaveInFlight.current?.catch(() => undefined);
         await api.autosave(clone(documentRef.current));
         allowCloseRef.current = true;
@@ -280,12 +335,13 @@ function App() {
       active = false;
       unlisten?.();
     };
-  }, [desktop]);
+  }, [desktop, flushPendingSync]);
 
   const newProject = async () => {
     if (confirmBeforeNew && isDirty && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
     if (desktop) {
       await autosaveInFlight.current?.catch(() => undefined);
+      await cancelPendingSync();
       await api.clearAutosave();
     }
     setFilePath(null); undoStack.current = []; redoStack.current = [];
@@ -298,6 +354,7 @@ function App() {
       const path = await open({ multiple: false, filters: [{ name: "Icon Studio project", extensions: ["icstudio", "json"] }] });
       if (typeof path !== "string") return;
       await autosaveInFlight.current?.catch(() => undefined);
+      await cancelPendingSync();
       const doc = await api.openProject(path);
       documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0; undoStack.current = []; redoStack.current = [];
       await api.clearAutosave(); setRecent(await api.rememberProject(path));
@@ -309,6 +366,7 @@ function App() {
     if (isDirty && !window.confirm("Discard unsaved changes and open this recent project?")) return;
     try {
       await autosaveInFlight.current?.catch(() => undefined);
+      await cancelPendingSync();
       const doc = await api.openProject(path);
       documentRef.current = doc; setDocument(doc); setFilePath(path); setIsDirty(false); editVersion.current = 0;
       undoStack.current = []; redoStack.current = [];
@@ -326,19 +384,25 @@ function App() {
       const path = filePath || await save({ defaultPath: `${documentRef.current.document.name.replace(/[^a-z0-9-_ ]/gi, "-")}.icstudio`,
         filters: [{ name: "Icon Studio project", extensions: ["icstudio"] }] });
       if (typeof path !== "string") return;
+      await flushPendingSync();
       const versionAtSave = editVersion.current;
       const snapshot = clone(documentRef.current);
       const written = await api.saveProject(path, snapshot);
       setFilePath(written); setRecent(await api.rememberProject(written));
-      await autosaveInFlight.current?.catch(() => undefined);
-      await api.clearAutosave();
       if (editVersion.current === versionAtSave) {
-        setIsDirty(false);
-        setStatus("Project saved");
+        await autosaveInFlight.current?.catch(() => undefined);
+        await api.clearAutosave();
+        if (editVersion.current === versionAtSave) {
+          setIsDirty(false);
+          setStatus("Project saved");
+        } else {
+          await api.autosave(clone(documentRef.current));
+          await flushPendingSync();
+          setIsDirty(true);
+          setStatus("Saved · newer edits remain unsaved");
+        }
       } else {
-        const latest = await api.updateDocument(documentRef.current);
-        documentRef.current = latest; setDocument(latest);
-        await refreshPreview(latest);
+        await flushPendingSync();
         setIsDirty(true);
         setStatus("Saved · newer edits remain unsaved");
       }
@@ -956,7 +1020,7 @@ function App() {
   const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
   const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
-  const reversedLayers = document.layers.map((layer, index) => ({ layer, index })).reverse();
+  const reversedLayers = filterLayers(document.layers, document.groups, search).reverse();
   const exportSizes = exportFormat === "ico"
     ? [16,24,32,48,64,128,256]
     : exportFormat === "icns"
@@ -1014,10 +1078,10 @@ function App() {
           </div>
           <div className="rail-divider"/>
           <div className="rail-group">
-            <button className="tool" title="Layers" onClick={() => setPanel("layers")}><Layers3 size={18}/></button>
-            <button className="tool" title="Presets" onClick={() => setPanel("presets")}><WandSparkles size={18}/></button>
-            <button className="tool" title="Asset library" onClick={() => setPanel("assets")}><Grid2X2 size={18}/></button>
-            <button className="tool" title="Iconify library" onClick={() => setPanel("iconify")}><CloudDownload size={18}/></button>
+            <button className={`tool ${panel === "layers" ? "active" : ""}`} title="Layers" onClick={() => setPanel("layers")}><Layers3 size={18}/></button>
+            <button className={`tool ${panel === "presets" ? "active" : ""}`} title="Presets" onClick={() => setPanel("presets")}><WandSparkles size={18}/></button>
+            <button className={`tool ${panel === "assets" ? "active" : ""}`} title="Asset library" onClick={() => setPanel("assets")}><Grid2X2 size={18}/></button>
+            <button className={`tool ${panel === "iconify" ? "active" : ""}`} title="Iconify library" onClick={() => setPanel("iconify")}><CloudDownload size={18}/></button>
           </div>
           <div className="rail-bottom"><button className="tool" title="Preferences" onClick={()=>setShowPreferences(true)}><Settings2 size={18}/></button><button className="tool" title="Keyboard shortcuts" onClick={()=>setShowShortcuts(true)}><CircleHelp size={18}/></button></div>
         </nav>
@@ -1032,7 +1096,7 @@ function App() {
           </div>
           <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : "Find a layer…"}/><kbd>⌘ K</kbd></div>
           {panel === "layers" && <div className="panel-content layer-list">
-            <div className="section-caption">OBJECTS <span>{document.layers.length}</span></div>
+            <div className="section-caption">OBJECTS <span>{search.trim() ? `${reversedLayers.length}/${document.layers.length}` : document.layers.length}</span></div>
             {reversedLayers.map(({layer,index}) => <button key={layer.id} className={`layer-row ${document.selected === index ? "selected" : ""}`} onClick={() => selectLayer(index)}>
               <span className="layer-thumb"><span style={{ background: layer.base.fill.color, borderRadius: layer.base.shape === "circle" ? "50%" : "5px" }}/></span>
               <span className="layer-label">{layer.group_id ? "↳ " : ""}{layer.name}</span>{layer.locked && <span className="layer-state">L</span>}
@@ -1045,6 +1109,7 @@ function App() {
               }}>{(layer.group_id ? document.groups.find(item=>item.id===layer.group_id)?.visible : layer.visible) === false ? <EyeOff size={14}/> : <Eye size={14}/>}</span>
             </button>)}
             {document.layers.length === 0 && <div className="empty-note">Your document is empty.<br/>Add a layer to begin.</div>}
+            {document.layers.length > 0 && reversedLayers.length === 0 && <div className="empty-note">No layers match “{search}”.<br/>Try another name, shape or overlay.</div>}
             <div className="layer-actions"><IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/><IconButton icon={ClipboardCopy} label="Copy layer or group (⌘C)" onClick={copySelectedLayers} disabled={!selectedLayer}/><IconButton icon={ClipboardPaste} label="Paste layer or group (⌘V)" onClick={pasteCopiedLayers} disabled={!layerClipboard}/><IconButton icon={Copy} label="Duplicate layer or group" onClick={duplicateLayer} disabled={!selectedLayer}/><IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/><IconButton icon={Layers2} label="Group with previous layer" onClick={groupWithPrevious} disabled={!selectedLayer || document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked)}/><IconButton icon={Layers3} label="Ungroup" onClick={ungroupSelected} disabled={!selectedGroup}/><IconButton icon={ArrowUp} label="Move up" onClick={() => moveLayer(-1)} disabled={!selectedLayer}/><IconButton icon={ArrowDown} label="Move down" onClick={() => moveLayer(1)} disabled={!selectedLayer}/><IconButton icon={Trash2} label="Delete layer" onClick={removeLayer} disabled={!selectedLayer}/></div>
           </div>}
           {panel === "presets" && <div className="panel-content preset-list">
@@ -1095,7 +1160,7 @@ function App() {
             <div className="canvas-ruler ruler-top"><span>0</span><span>{Math.round(document.document.canvas_size*.25)}</span><span>{Math.round(document.document.canvas_size*.5)}</span><span>{Math.round(document.document.canvas_size*.75)}</span><span>{document.document.canvas_size}</span></div>
             <div className="canvas-ruler ruler-left"><span>0</span><span>{Math.round(document.document.canvas_size*.25)}</span><span>{Math.round(document.document.canvas_size*.5)}</span><span>{Math.round(document.document.canvas_size*.75)}</span><span>{document.document.canvas_size}</span></div>
             <div className="artboard-wrap" style={{ transform: `scale(${zoom})` }}>
-              <div className="artboard" style={{ width: 420, height: 420, borderRadius: platformPreview === "ios" ? "22%" : platformPreview === "android" ? "50%" : platformPreview === "windows" ? "3%" : "0" }}
+              <div className="artboard" style={{ borderRadius: platformPreview === "ios" ? "22%" : platformPreview === "android" ? "50%" : platformPreview === "windows" ? "3%" : "0" }}
                 onPointerDown={handleCanvasPointerDown} onPointerMove={handleCanvasPointerMove}
                 onPointerUp={finishCanvasPointer} onPointerCancel={finishCanvasPointer}>
                 {preview ? <div className="artboard-svg" dangerouslySetInnerHTML={{ __html: preview }}/> : <div className="loading-canvas"><Activity size={20}/> Rendering…</div>}

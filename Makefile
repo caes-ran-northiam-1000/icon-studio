@@ -1,37 +1,51 @@
-PYTHON ?= python3
-PKG = src/icon_studio
+NPM ?= npm
+CARGO ?= cargo
+RUST_MANIFEST = src-tauri/Cargo.toml
 
-.PHONY: help install run test lint format build clean
+.PHONY: help install dev web test test-web test-rust build icons fmt fmt-check lint clean
 
 help:
-	@echo "install   install package with dev extras"
-	@echo "run       launch the app"
-	@echo "test      run the test suite"
-	@echo "lint      ruff and mypy checks"
-	@echo "format    apply ruff formatting and fixes"
-	@echo "build     bundle with PyInstaller"
-	@echo "clean     remove build and cache output"
+	@echo "install    install the locked frontend dependencies"
+	@echo "dev        run the Tauri desktop application"
+	@echo "web        run the browser preview"
+	@echo "test       run frontend and Rust tests"
+	@echo "build      generate icons and build the native application"
+	@echo "fmt-check  verify Rust formatting"
+	@echo "lint       run frontend type-check/build and Rust Clippy"
+	@echo "clean      remove generated frontend and Rust build output"
 
 install:
-	$(PYTHON) -m pip install -e ".[dev]"
+	$(NPM) ci
 
-run:
-	$(PYTHON) -m icon_studio
+dev:
+	$(NPM) run tauri -- dev
 
-test:
-	QT_QPA_PLATFORM=offscreen $(PYTHON) -m pytest
+web:
+	$(NPM) run dev
+
+test: test-web test-rust
+
+test-web:
+	$(NPM) test
+
+test-rust:
+	$(CARGO) test --manifest-path $(RUST_MANIFEST)
+
+icons:
+	$(NPM) run icons
+
+build: icons
+	$(NPM) run tauri -- build
+
+fmt:
+	$(CARGO) fmt --manifest-path $(RUST_MANIFEST) --all
+
+fmt-check:
+	$(CARGO) fmt --manifest-path $(RUST_MANIFEST) --all -- --check
 
 lint:
-	$(PYTHON) -m ruff check src tests
-	$(PYTHON) -m mypy $(PKG)
-
-format:
-	$(PYTHON) -m ruff format src tests
-	$(PYTHON) -m ruff check --fix src tests
-
-build:
-	$(PYTHON) -m PyInstaller packaging/icon_studio.spec --noconfirm
+	$(NPM) run build
+	$(CARGO) clippy --manifest-path $(RUST_MANIFEST) --all-targets
 
 clean:
-	rm -rf build dist .pytest_cache .ruff_cache .mypy_cache htmlcov .coverage
-	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+	rm -rf dist .vite coverage src-tauri/target

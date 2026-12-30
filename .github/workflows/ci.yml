@@ -2,16 +2,14 @@ name: Icon Studio CI
 
 on:
   push:
-    branches: [main, complete_migration_to_tauri_2]
+    branches: [main, '1000', complete_migration_to_tauri_2]
   pull_request:
-    branches: [main, complete_migration_to_tauri_2]
+    branches: [main, '1000', complete_migration_to_tauri_2]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep the newest branch revision under test instead of spending runners on
-# superseded commits after a rapid sequence of editor changes.
 concurrency:
   group: icon-studio-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -30,7 +28,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: package.json
+          cache-dependency-path: package-lock.json
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -43,16 +41,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file patchelf libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
-      - name: Install frontend dependencies
-        run: npm install --no-package-lock
+      - name: Install locked frontend dependencies
+        run: npm ci
       - name: Frontend tests
         run: npm test
       - name: TypeScript and production build
         run: npm run build
       - name: Generate native application icons
-        run: npm run tauri -- icon src-tauri/icons/icon.svg
-      - name: Format Rust sources
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all
+        run: npm run icons
+      - name: Verify Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Rust lint

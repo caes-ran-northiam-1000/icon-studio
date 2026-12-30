@@ -1,134 +1,64 @@
 # Contributing
 
-Thanks for helping with Icon Studio. This guide covers how to set up,
-how the code is organised, and what we expect from a change.
+Icon Studio uses one supported stack: **Tauri 2, Rust, React, TypeScript and Vite**. Changes should preserve the explicit frontend/native boundary and keep document rules in the Rust domain layer where possible.
 
 ## Setup
 
-From the project root, create an environment and install the development tools:
+Requirements: Node.js 20+, npm, Rust stable, and the platform prerequisites for Tauri 2.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-make install                     # installs the package with dev tools
-make test
-```
-
-Python 3.10 or newer is required. The test suite runs offscreen, so it works
-without a display. On Linux, the system may need the `libxcb` packages that Qt
-uses, even offscreen.
+~~~bash
+npm ci
+npm run icons
+npm run tauri -- dev
+~~~
 
 ## Daily commands
 
-| Command | What it does |
+| Command | Purpose |
 |---|---|
-| `make run` | Start the app. |
-| `make test` | Run the test suite offscreen. |
-| `make lint` | Run ruff and mypy. |
-| `make format` | Apply ruff formatting and safe fixes. |
-| `make build` | Build a PyInstaller bundle. |
-| `make clean` | Remove build output and caches. |
+| npm run dev | Run the Vite frontend in browser preview mode. |
+| npm run tauri -- dev | Run the native desktop application. |
+| npm test | Run frontend unit tests. |
+| npm run build | Type-check and create the production frontend. |
+| cargo test --manifest-path src-tauri/Cargo.toml | Run Rust domain, storage, renderer and command tests. |
+| cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check | Verify Rust formatting. |
+| cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets | Run Rust lint checks. |
+| npm run tauri -- build | Build the native bundle for the current platform. |
 
-## Where things go
+npm run icons generates the platform icon resources from src-tauri/icons/icon.svg.
 
-The layer rules are in `docs/architecture.md`. In short:
+## Architecture
 
-- Pure data and rules belong in `model/`. Do not import Qt widgets there.
-- Drawing and file writing belong in `core/`. Do not import `ui/`.
-- Preset content belongs in `data/presets/` when possible, not in Python.
-- Anything that touches disk, settings or the network belongs in `services/`
-  or `library/`, and should take its location as a parameter so tests can
-  redirect it.
-- Widgets belong in `ui/widgets/`. Panels that edit the document belong in
-  `ui/panels/`, and must edit it through `PanelBase.edit()`.
-
-If a change needs to break one of these rules, raise it in the issue first.
+- src/contracts.ts is the shared TypeScript-side document contract and starter document.
+- src/lib/bridge.ts contains the typed Tauri command boundary. Native filesystem access belongs in Rust commands, not the webview.
+- src/App.tsx composes the editing workspace and coordinates transient UI state.
+- src/lib/ contains pure frontend transformations and preview helpers that can be unit-tested independently.
+- src-tauri/src/model.rs owns canonical document types, migration and validation.
+- src-tauri/src/render.rs owns scene generation and export rendering.
+- src-tauri/src/storage.rs and session.rs own project and app-data persistence.
+- src-tauri/src/commands.rs exposes explicit Tauri IPC commands. Keep the capability surface narrow.
 
 ## Making a change
 
-1. Open an issue, or comment on an existing one, so the approach is agreed.
-2. Create a branch from `main`.
-3. Make the change in small commits, each with a clear message.
-4. Add or update tests in the matching `tests/` folder.
-5. Run `make lint` and `make test`. Both must pass.
-6. Open a pull request that describes what changed and why.
+1. Identify the owning layer before editing.
+2. Add a regression test for every behaviour fix where practical.
+3. Keep frontend/backend contract changes coordinated in the same commit.
+4. Run frontend tests and build, Rust tests, formatting and Clippy.
+5. Update the relevant architecture or file-format documentation.
+6. Verify the desktop build on the platform the change affects.
 
-### Adding a feature
+## Adding a document field
 
-Work through the layers in order, so each step can be tested before the next:
+Update the Rust serde model, defaults, validation, renderer/export behavior and compatibility migration. Update the corresponding TypeScript contract and UI controls. Add a v1 fixture test and a v2 serialization/round-trip test where relevant. Do not bump the project format unless existing documents would otherwise be misread.
 
-1. `model/`: the data, with validation in `validate.py` and encoding in
-   `serialize.py`. Bump `FORMAT_VERSION` only if old files would be misread.
-2. `core/`: the drawing or output, with a test in `tests/core/`.
-3. `ui/`: the control, wired through a panel, with a test in `tests/ui/`.
+## Security
 
-### Adding a shape, overlay kind or setting
-
-These touch several files, so check each one:
-
-- **Shape:** `model/style.py` (the `Shape` enum), `core/geometry.py`
-  (`shape_path`), `model/validate.py` (automatic through the enum), a preset
-  if useful, and a test in `tests/core/test_geometry.py`.
-- **Overlay kind:** `model/overlay.py` (the `OverlayKind` enum and
-  `has_content`), `core/renderer.py` (`_draw_overlay`), `ui/panels/overlay_panel.py`,
-  and a test in `tests/core/test_renderer.py`.
-- **Setting:** one line in `SCHEMA` in `services/settings.py`. Add a control
-  in `ui/dialogs/preferences.py` if users should change it.
-
-### Adding a preset
-
-Follow `docs/presets.md`. A preset-only change needs no Python, and only the
-JSON file and a test run through `test_builtin_packs_all_load_cleanly`.
+Treat project files, imported assets and Iconify responses as untrusted input. Validate document limits and path syntax in Rust. Imported assets must remain under the managed asset directory; SVG content must pass the sanitizer before rendering. Never add unrestricted filesystem or shell permissions to the webview capability.
 
 ## Code style
 
-- Formatting and import order come from ruff. Run `make format` before
-  committing.
-- Type hints on public functions. `mypy` checks `src/icon_studio`.
-- Keep modules focused. A module that grows past a few hundred lines is a
-  candidate for a split.
-- Prefer dataclasses and enums to dictionaries inside the code. Dictionaries
-  belong at the file boundary, in `serialize.py` and the preset loader.
-- Use `get_logger()` from `logging_setup.py`. Log files live in the user's
-  data folder, never in the repository.
-- Comments explain why, not what. Docstrings say what a function promises.
+Keep functions focused, avoid hidden cross-layer coupling and prefer pure helpers for transformation logic. Comments should explain constraints and intent. Never add a second runtime or reintroduce legacy Python build/test dependencies.
 
-## Tests
+## License
 
-- Put tests next to the layer they cover, in the matching folder.
-- Use the `tmp_path`, `tmp_settings` and `tmp_user_dirs` fixtures. A test
-  should never write to a real user folder.
-- Snapshot tests in `tests/core/test_renderer.py` compare against reference
-  images. After an intentional visual change, regenerate them with
-  `pytest --update-snapshots`, and review each new image before committing it.
-- A bug fix comes with a test that fails before the fix and passes after.
-
-## Documentation
-
-- Update `docs/` in the same change as the code it describes.
-- `docs/file_formats.md` changes whenever a saved field changes.
-- Keep examples in the docs valid. The preset examples can be checked by
-  loading them with `read_pack_file()`.
-
-## Commit messages
-
-Use the imperative mood and keep the subject under 72 characters:
-
-    Add squircle shape to geometry
-
-    The shape uses a superellipse with exponent 5 and is shared by the
-    canvas and the menus. Tests cover bounds and centring.
-
-## Reporting problems
-
-When you open an issue, include the steps to reproduce, the Icon Studio
-version (`icon-studio --version`), your operating system and Python version,
-and the relevant lines from the log file. The log location is printed at
-startup, and `--log-file PATH` sets it for one run.
-
-## Licence
-
-By contributing, you agree that your changes are released under the project's
-MIT licence. Icons imported from Iconify keep their own licences, which are
-recorded in the per-user asset library's `iconify/attribution.json`. Do not
-add icons whose licence doesn't allow redistribution.
+Contributions are released under the MIT license. Imported Iconify assets keep their upstream licences and attribution requirements.

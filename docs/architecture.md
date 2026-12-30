@@ -1,88 +1,56 @@
 # Architecture
 
-Icon Studio is split into layers. Each layer may import only from the layers
-below it. Nothing imports upward, so there are no cycles and each layer can be
-tested on its own.
+Icon Studio has one runtime architecture: a React/TypeScript interface hosted by Tauri 2, with Rust owning native document validation, rendering and persistence.
 
-    ui/          windows, panels, canvas, dialogs, theme
-      │
-    services/    settings, recent items, projects, user presets
-      │
-    library/     glyph catalog, symbols, Iconify import, asset registry
-    presets/     preset loading and the PresetLibrary
-      │
-    core/        rendering, geometry, export, naming, undo, fonts
-      │
-    model/       pure data: documents, layers, styles, validation, JSON
-      │
-    config.py    paths and constants (standard library only)
+## Runtime map
 
-## Layers
+~~~text
+React + TypeScript
+  ├── App workspace and inspectors
+  ├── Layer/preset/asset browsers
+  ├── Preview and export workflows
+  └── Typed bridge (src/lib/bridge.ts)
+             │
+             ▼
+          Tauri 2 IPC
+             │
+             ▼
+Rust application
+  ├── model.rs         Serializable v2 types, v1 migration and validation
+  ├── commands.rs      Native UI-facing operations
+  ├── render.rs        SVG scene and raster/vector output
+  ├── storage.rs       Bounded project load and atomic save
+  ├── session.rs       Preferences, recents, presets, components, recovery
+  ├── export_batch.rs  Batch export planning and execution
+  └── iconify.rs       Iconify API and attribution ledger
+~~~
 
-### model/
+## Ownership
 
-Plain data with no Qt widgets, so it runs without a display. `IconDocument`
-holds the layer stack and emits a `Change` value to its listeners whenever it
-changes. Every value type clamps or normalises itself in `__post_init__`, so an
-invalid object can't be built by accident. `serialize.py` writes and reads
-project files, and `validate.py` checks a file before any object is built.
+Rust owns the canonical native document state in AppState. React keeps an immediate working copy so input, gestures and selection stay responsive. Document changes are coalesced before native synchronisation; operations that replace or persist a project flush or cancel pending synchronisation before crossing the boundary.
 
-### core/
+The native Rust renderer generates the desktop preview and final export from the same document model. The browser-only local SVG renderer is a development fallback, not a second supported desktop engine.
 
-The drawing and output code. `renderer.py` has one entry point,
-`render_document()`, that the preview and the exporter both call. A visual fix
-therefore applies everywhere. `exporter.py` writes PNG, SVG, ICO and ICNS, and
-`naming.py` decides final file names when conflicts occur. `undo.py` keeps
-snapshot-based history.
+## Boundaries
 
-### presets/ and library/
+- Components in src/ render UI and coordinate interaction.
+- Pure helpers in src/lib/ implement testable frontend-only transformations.
+- src/contracts.ts mirrors the JSON contract consumed by the frontend.
+- src/lib/bridge.ts is the only frontend entry point for native commands.
+- src-tauri/src/model.rs owns canonical types, migrations and validation.
+- src-tauri/src/commands.rs exposes specific operations and mediates native paths.
+- src-tauri/src/render.rs owns deterministic SVG scene construction and raster/vector export.
+- src-tauri/src/storage.rs and session.rs own durable local state.
 
-`presets/` turns presets into documents. Built-in Python packs, JSON packs in
-`data/presets/`, and user presets all use the same layer dictionaries and pass
-the same validation. `library/` provides the lists the UI shows: glyphs,
-symbols, Iconify imports and overlay assets.
+## Security
 
-### services/
+The webview does not receive unrestricted filesystem or shell access. Native dialogs collect user-selected paths and Rust performs reads/writes. Project and asset inputs are size-limited and validated. SVG content is parsed and rejected when active content, event handlers or external references are present. Imported assets are kept in a managed directory and user-asset deletion verifies canonical path containment.
 
-Side effects behind small classes: QSettings, the recent list, saving and
-autosave, and the user preset file. Each service takes its storage location as
-an argument, so tests can point it at a temporary folder.
+## Persistence
 
-### ui/
+- Editable project: JSON .icstudio, currently written as version 2 and loaded compatibly from version 1.
+- Settings, recent projects, user presets, reusable components and autosave recovery: local application data.
+- Built-in presets, glyphs, symbols and static assets: packaged resources.
+- Batch export: generated files, export manifest and applicable third-party notices.
 
-Widgets read the document, and they change it only through `PanelBase.edit()`
-or `UndoStack.transaction()`. The main window is the only place that knows
-about every piece.
-
-## Data flow
-
-A user action follows the same path every time:
-
-1. A widget emits a Qt signal (for example, a slider moves).
-2. The panel calls `edit()`, which opens an undo transaction.
-3. The transaction changes the `IconDocument`.
-4. The document notifies its listeners with a `Change`.
-5. The preview repaints, the layers list refreshes, and the status bar updates.
-
-Saving and exporting read the document and never change it.
-
-## Document swaps
-
-New, Open and Recover all replace the open document. `MainWindow._attach()`
-does each step in the same order: it moves the document subscription, resets
-undo, rebinds every panel, and points the preview at the new document. Code
-that holds a reference to an old document must go through `_attach()`.
-
-## Threads
-
-Everything runs on the GUI thread. Export and batch export call
-`QApplication.processEvents()` during long batches so the window stays
-responsive. A worker thread is the next step if very large batches become slow.
-
-## Where to start reading
-
-1. `model/document.py`, then `model/layer.py`
-2. `core/renderer.py`
-3. `core/exporter.py`
-4. `services/project_io.py`
-5. `ui/main_window.py`
+The current JSON project format may refer to external assets. A future portable archive format should embed or remap linked assets without changing the editor's document model.

@@ -1,68 +1,39 @@
-# Implementation status — Tauri 2 migration branch
+# Implementation status — Icon Studio 2
 
-## Branch
+## Supported runtime
 
-- Branch: complete_migration_to_tauri_2
-- Original Python/PySide6 implementation remains preserved as the v1 reference.
-- The Tauri desktop application uses React, TypeScript and Rust; Python is not a runtime dependency.
+Icon Studio is a **Tauri 2 desktop application** built with React, TypeScript and Rust. The previous Python/PySide6 application, its dependencies, tests and packaging path have been removed from this branch. There is one canonical frontend/backend contract and one supported native release process.
 
-## Current implementation
+## Implemented
 
-### Native foundation
-- Tauri 2 application shell, Rust crate and restricted main-window capability.
-- React/TypeScript/Vite application and typed invoke bridge.
-- CI workflow targets Ubuntu, macOS and Windows.
-- Packaged resources mapped into stable runtime folders for presets, glyphs, symbols and bundled assets.
+### Desktop and application foundation
+- Tauri 2 shell, Rust application crate and restricted main-window capability.
+- React/TypeScript/Vite workspace and typed Tauri invoke bridge.
+- Packaged resources for presets, glyphs, symbols and bundled assets.
+- Cross-platform CI for frontend tests/build, Rust tests/lint and native Tauri builds.
 
-### Document and rendering engine
-- Version 2 Rust document model with tolerant v1 JSON deserialization and v1-to-v2 migration on load.
-- Metadata, layer validation, duplicate-ID recovery and atomic project saving.
-- Strict model validation for path syntax, gradient-stop order, bounded metadata, transforms, color values and layer/group relationships.
-- Artboards with independent dimensions, background, layers, groups and selection.
-- Adjacent layer grouping, group transform, visibility, lock and opacity.
-- Custom SVG path data, solid/linear/radial fills, gradient stops, stroke cap/join/dashes and expanded typography.
-- Shared SVG scene construction and resvg/tiny-skia PNG rasterization.
-- PNG, SVG, ICO and ICNS output.
+### Document model and renderer
+- Version 2 document model with tolerant loading of v1 .icstudio JSON.
+- Model validation, duplicate-ID repair, group/artboard relationship checks and atomic project persistence.
+- Multiple artboards, adjacent layer groups, group transforms and reusable component records.
+- Custom SVG path data, solid/linear/radial fills, gradient stops, stroke cap/join/dashes and extended typography.
+- Shared Rust SVG scene generation and resvg/tiny-skia PNG rendering.
+- PNG, SVG, ICO and ICNS writers.
 
-### Editor and content
-- Redesigned workspace with canvas preview, layer list, inspector, zoom, grid and native project actions.
-- Layer add, duplicate, copy/cut/paste (including intact groups), delete, lock, visibility, ordering and group operations.
-- Group duplication and movement preserve group membership and remap IDs.
-- Artboard create, switch, rename and delete.
-- Custom path text editor with draggable polygon nodes, precision coordinate controls, node insertion/removal and open/close path controls; direct radial center/radius and linear start/end gradient handles; richer stroke and typography controls.
-- Local asset import, safe deletion of user assets and browsing of packaged glyph/symbol catalogs.
-- Iconify search/import with local SVG storage and collection author/license attribution.
-- Reusable component save, insert and delete.
-- Undo/redo, configurable periodic autosave/recovery, persistent preferences and close-time recovery protection for unsaved edits.
-- Global keyboard shortcuts for document actions, editing, grouping, deletion, layer ordering and canvas zoom.
-- Optional center snapping with live horizontal/vertical alignment guides; Option temporarily bypasses snapping.
-- Radial gradient center/radius and linear gradient direction can be adjusted with direct artboard handles.
-- Accurate unsaved-change indicator with save-race protection.
-- Native app metadata reports project format v2.
+### Editor workflow
+- Unified title/action bar, tool rail, searchable workspace panel, central artboard and contextual inspector.
+- Layer creation, selection, duplication, copy/cut/paste, deletion, lock/visibility, grouping and ordering.
+- Shape, fill, stroke, geometry, overlay, typography, group and shadow controls.
+- Canvas move/scale gestures, grid, zoom, center snapping and live guides.
+- Direct polygon node and gradient handle editing.
+- Built-in/user presets, glyphs, bundled symbols, local asset library and Iconify import with attribution.
+- Project open/save, recent-project list, undo/redo, keyboard shortcuts, autosave/recovery and close-time recovery protection.
+- Export target selection, configurable batch profiles, all-artboard export, conflict handling, output manifests and scoped third-party notices.
 
-### Export and packaging
-- Single-target SVG, PNG, ICO and ICNS exports.
-- Multi-format, multi-size batch export with rename/overwrite/skip conflict handling.
-- Export profiles for complete bundles, iOS, Android, macOS, Windows and web/PWA.
-- Batch export profiles are integrated into the live desktop workspace and use the current in-memory editor document.
-- Batch export can include every saved artboard, deduplicates formats/sizes, prevents sanitized artboard-name collisions, and explicitly reports unsupported formats/sizes.
-- Every non-empty bundle includes EXPORT_MANIFEST.json with export settings, document metadata and output/failure lists.
-- Iconify attribution and third-party notices are filtered to assets referenced by the exported artboards rather than copying unrelated historical imports.
-- XML-aware SVG validation is used at import time and again before renderer embedding.
-- Tauri icon generation step and platform bundle configuration.
+## Current engineering focus
 
-## Verification status
+The application is functionally broad, but should not be described as an Illustrator/Figma replacement. Important next capabilities include full Bézier control-handle and compound-path editing, marquee/multi-object selection, group-aware snapping and selection bounds, clipping/masks, a composable effect stack, portable font embedding and ZIP-based portable project packages with linked assets.
 
-The earlier revision passed the full Ubuntu, Windows and macOS CI matrix. A later renderer test exposed an incorrectly escaped expected PNG signature; the assertion has been corrected to compare the eight actual PNG signature bytes. The latest source revision must complete a fresh cross-platform run before the current source can be considered verified. The current hardening pass also adds regression coverage for active/saved artboard ID collisions and export naming/size validation.
+## Release verification
 
-Do not treat the application as release-ready until the latest CI completes successfully, all legacy project fixtures and preset packs have been exercised, renderer visual snapshots are compared with v1, and native installers are tested on macOS, Windows and Linux.
-
-## Remaining engineering work
-
-- Bézier control-handle editing and complete curve/compound-path manipulation.
-- Masks, clipping paths, richer blend modes and composable effects.
-- Portable font embedding and font-package management; native system font discovery and rendering are implemented.
-- Group-aware snapping, precise selection bounds and multi-object marquee selection.
-- Portable project packages with embedded linked assets.
-- Iconify licensing edge-case handling and broader catalog/collection browsing.
-- Automated export visual regression fixtures and per-platform install/sign/release validation.
+A fresh CI run on the current branch is the release gate. Release candidates must pass the complete macOS, Windows and Linux matrix; v1 fixture compatibility and v2 round-trip tests; renderer/export visual regression checks; SVG/raster import validation; recovery and project-save race tests; and native installer smoke tests on each supported platform. Signing, notarisation and distribution credentials are environment-specific and are not committed to this repository.
