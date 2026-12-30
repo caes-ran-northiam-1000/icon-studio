@@ -1,0 +1,2 @@
+[console_scripts]
+icon-studio = icon_studio.__main__:main
