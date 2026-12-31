@@ -10,8 +10,8 @@ const TOKEN_PATTERN = /[MLZ]|[+-]?(?:\d*\.?)\d+(?:[eE][+-]?\d+)?/g;
 
 export function parsePolygonPath(source: string): EditablePolygonPath | null {
   if (!source || source.length > 8192) return null;
-  const tokens = source.match(TOKEN_PATTERN) ?? [];
-  if (source.replace(TOKEN_PATTERN, "").replace(/[\s,]/g, "").length !== 0) return null;
+  const tokens = source.match(new RegExp(TOKEN_PATTERN.source, "g")) ?? [];
+  if (source.replace(new RegExp(TOKEN_PATTERN.source, "g"), "").replace(/[\s,]/g, "").length !== 0) return null;
   if (tokens.length < 5 || tokens[0] !== "M") return null;
   let index = 1;
   const readPoint = (): PathNode | null => {
@@ -68,8 +68,8 @@ const lerp = (a: PathNode, b: PathNode, t: number): PathNode => ({
 
 export function parseBezierPath(source: string): EditableBezierPath | null {
   if (!source || source.length > 8192) return null;
-  const tokens = source.match(bezierTokens) ?? [];
-  if (source.replace(bezierTokens, "").replace(/[\s,]/g, "").length !== 0) return null;
+  const tokens = source.match(new RegExp(bezierTokens.source, "g")) ?? [];
+  if (source.replace(new RegExp(bezierTokens.source, "g"), "").replace(/[\s,]/g, "").length !== 0) return null;
   if (tokens.length < 5 || tokens[0] !== "M") return null;
 
   let cursor = 1;
@@ -158,14 +158,19 @@ export function formatBezierPath(nodes: BezierNode[], closed = false): string {
   return commands.join(" ");
 }
 
-/** Split the final segment (or the closing segment) at t=0.5 using De Casteljau. */
-export function insertBezierNode(nodes: BezierNode[], closed = false): BezierNode[] {
-  if (nodes.length < 2 || nodes.length >= 32) return nodes;
+/** Split a chosen cubic segment at t=0.5 using De Casteljau.
+ * For a closed path, segmentIndex === nodes.length - 1 denotes the closing edge.
+ * Omitting the index keeps the legacy behavior of splitting the final segment.
+ */
+export function insertBezierNodeAt(nodes: BezierNode[], closed = false, segmentIndex = closed ? nodes.length - 1 : nodes.length - 2): BezierNode[] {
+  if (nodes.length < 2 || nodes.length >= 512) return nodes;
+  const lastSegment = closed ? nodes.length - 1 : nodes.length - 2;
+  if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex > lastSegment) return nodes;
   const next = nodes.map(node => ({
     ...node, inHandle: { ...node.inHandle }, outHandle: { ...node.outHandle },
   }));
-  const startIndex = closed ? next.length - 1 : next.length - 2;
-  const endIndex = closed ? 0 : next.length - 1;
+  const startIndex = segmentIndex;
+  const endIndex = (segmentIndex + 1) % next.length;
   const start = next[startIndex], end = next[endIndex];
   if (!start || !end) return nodes;
   const p0 = point(start.x, start.y);
@@ -181,12 +186,90 @@ export function insertBezierNode(nodes: BezierNode[], closed = false): BezierNod
 
   start.outHandle = q0;
   end.inHandle = q2;
-  const inserted: BezierNode = {
-    ...midpoint, inHandle: r0, outHandle: r1,
-  };
-  if (closed) next.push(inserted);
+  const inserted: BezierNode = { ...midpoint, inHandle: r0, outHandle: r1 };
+  if (closed && segmentIndex === nodes.length - 1) next.push(inserted);
   else next.splice(endIndex, 0, inserted);
   return next;
+}
+
+export function insertBezierNode(nodes: BezierNode[], closed = false): BezierNode[] {
+  return insertBezierNodeAt(nodes, closed);
+}
+
+export type BezierNodeMode = "corner" | "smooth" | "symmetric";
+
+/** Move one Bézier handle while honoring its node mode. */
+export function moveBezierHandle(
+  nodes:BezierNode[],index:number,handle:"in"|"out",position:PathNode,
+):BezierNode[] {
+  const current=nodes[index];
+  if(!current||!Number.isFinite(position.x)||!Number.isFinite(position.y))return nodes;
+  const next=nodes.map(node=>({...node,inHandle:{...node.inHandle},outHandle:{...node.outHandle}}));
+  const node=next[index]!;
+  const mode=bezierNodeMode(current);
+  const active=handle==="in"?"inHandle":"outHandle";
+  const opposite=handle==="in"?"outHandle":"inHandle";
+  const oppositeLength=Math.hypot(current.x-current[opposite].x,current.y-current[opposite].y);
+  node[active]={x:position.x,y:position.y};
+  if(mode==="symmetric"){
+    node[opposite]={x:2*node.x-position.x,y:2*node.y-position.y};
+  }else if(mode==="smooth"){
+    const dx=position.x-node.x,dy=position.y-node.y,length=Math.hypot(dx,dy);
+    if(length>1e-8)node[opposite]={x:node.x-dx/length*oppositeLength,y:node.y-dy/length*oppositeLength};
+  }
+  return next;
+}
+
+/** Apply a node mode without introducing persisted schema fields. */
+export function setBezierNodeMode(nodes: BezierNode[], index: number, mode: BezierNodeMode): BezierNode[] {
+  const node = nodes[index];
+  if (!node) return nodes;
+  const next = nodes.map(item => ({
+    ...item, inHandle: { ...item.inHandle }, outHandle: { ...item.outHandle },
+  }));
+  const target = next[index]!;
+  if (mode === "corner") {
+    target.inHandle = point(target.x, target.y);
+    target.outHandle = point(target.x, target.y);
+    return next;
+  }
+
+  const incomingLength = Math.hypot(target.x - target.inHandle.x, target.y - target.inHandle.y);
+  const outgoingLength = Math.hypot(target.outHandle.x - target.x, target.outHandle.y - target.y);
+  let dx = target.outHandle.x - target.x;
+  let dy = target.outHandle.y - target.y;
+  let length = Math.hypot(dx, dy);
+  if (length < 1e-8) {
+    dx = target.x - target.inHandle.x;
+    dy = target.y - target.inHandle.y;
+    length = Math.hypot(dx, dy);
+  }
+  if (length < 1e-8) return next;
+  const ux = dx / length, uy = dy / length;
+  const outLength = mode === "symmetric" ? (incomingLength + outgoingLength) / 2 : outgoingLength || incomingLength;
+  const inLength = mode === "symmetric" ? outLength : incomingLength;
+  target.outHandle = point(target.x + ux * outLength, target.y + uy * outLength);
+  target.inHandle = point(target.x - ux * inLength, target.y - uy * inLength);
+  return next;
+}
+
+/** Reverse a path while preserving the exact cubic control points. */
+export function reverseBezierPath(nodes: BezierNode[]): BezierNode[] {
+  return [...nodes].reverse().map(node => ({
+    x: node.x, y: node.y,
+    inHandle: { ...node.outHandle },
+    outHandle: { ...node.inHandle },
+  }));
+}
+
+export function bezierNodeMode(node: BezierNode, tolerance = 0.02): BezierNodeMode {
+  const ix = node.x - node.inHandle.x, iy = node.y - node.inHandle.y;
+  const ox = node.outHandle.x - node.x, oy = node.outHandle.y - node.y;
+  const il = Math.hypot(ix, iy), ol = Math.hypot(ox, oy);
+  if (il < 1e-8 || ol < 1e-8) return "corner";
+  const cross = Math.abs(ix * oy - iy * ox) / (il * ol);
+  if (cross > tolerance || ix * ox + iy * oy > 0) return "corner";
+  return Math.abs(il - ol) <= tolerance * Math.max(1, il, ol) ? "symmetric" : "smooth";
 }
 
 export function splitSubpaths(path:string):string[] {

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, Circle, CircleHelp, CloudDownload, Copy, ClipboardCopy, ClipboardPaste, Download, Eye, EyeOff, FileImage, History, Lock, PenTool, Unlock,
+  Activity, ArrowDown, ArrowUp, Circle, CircleHelp, CloudDownload, Command, Copy, ClipboardCopy, ClipboardPaste, Download, Eye, EyeOff, FileImage, History, Lock, PenTool, Unlock,
   FolderOpen, Grid2X2, Layers2, Layers3, MousePointer2, PanelLeftClose, PanelLeftOpen, Plus, Redo2, Save, Search,
   Settings2, Shapes, Sparkles, Square, Trash2, Type, Undo2, Upload, WandSparkles, ChevronDown, SlidersHorizontal, BookOpen, LayoutGrid,
 } from "lucide-react";
@@ -13,19 +13,24 @@ import { downloadBlob, svgToPng } from "./lib/browser-files";
 import { bundledSymbols } from "./lib/bundled-assets";
 import { hydrateBrowserAssets, importBrowserAsset, unpackBrowserPackage, deleteBrowserAsset, setBrowserAssetMetadata } from "./lib/browser-assets";
 import { SYSTEM_FONT, validUiWeight, validUiFont, uiFontStack } from "./lib/ui-typography";
-import { matchShortcut, shortcutLabel } from "./lib/shortcuts";
+import { matchShortcut, shortcutLabel, resolveShortcuts, sanitizeShortcutOverrides, encodeShortcutOverrides, type ShortcutOverrides } from "./lib/shortcuts";
 import SettingsPage from "./features/settings/SettingsPage";
 import StudioWorkbench from "./features/studio/StudioWorkbench";
-import { combineGeometry, geometryInLayerSpace, geometryPath, geometryBounds, layerGeometry, type BooleanOperation } from "./lib/vector-geometry";
-import { listComponents as loadComponents, saveComponent as storeComponent, refreshLinkedComponents } from "./lib/studio-storage";
-import { formatBezierPath, insertBezierNode, parseBezierPath, splitSubpaths, replaceSubpath, type BezierNode } from "./lib/path-editor";
+import { combineGeometry, geometryInLayerSpace, geometryPath, geometryBounds, layerBounds, layerGeometry, type BooleanOperation } from "./lib/vector-geometry";
+import { listComponents as loadComponents, saveComponent as storeComponent, deleteComponent as deleteStoredComponent, refreshLinkedComponents } from "./lib/studio-storage";
+import { bezierNodeMode, formatBezierPath, insertBezierNodeAt, moveBezierHandle, parseBezierPath, reverseBezierPath, setBezierNodeMode, splitSubpaths, replaceSubpath, type BezierNode, type BezierNodeMode } from "./lib/path-editor";
 import { linearGradientAngleFromHandle, linearGradientEndpoints } from "./lib/gradient-editor";
 import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
 import { filterLayers } from "./lib/layer-filter";
-import type { AppInfo, Artboard, AssetEntry, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
+import { captureLayerClipboard, pasteLayerClipboard, removeClipboardLayers, type LayerClipboard } from "./lib/layer-clipboard";
+import { checkIconQuality } from "./lib/quality-checker";
+import { addCanvasGuide, moveCanvasGuide, removeCanvasGuide, setCanvasGuideLocked, snapBoundsToGuides } from "./lib/guides";
+import CommandPalette from "./features/commands/CommandPalette";
+import type { PaletteCommand } from "./features/commands/CommandPalette";
+import type { AppInfo, Artboard, AssetEntry, CanvasGuide, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
 
-type Panel = "layers" | "presets" | "assets" | "iconify";
+type Panel = "layers" | "presets" | "assets" | "iconify" | "quality";
 type ExportFormat = "png" | "svg" | "ico" | "icns";
 type DragState = { pointerId: number; startX: number; startY: number; offsetX: number; offsetY: number; scale: number; layerIds: string[]; canvasWidth: number; canvasHeight: number; mode: "move" | "resize"; before: IconDocument; groupId: string | null };
 type PathDragState = { pointerId: number; index: number; handle: "node" | "in" | "out"; nodes: BezierNode[]; closed: boolean; before: IconDocument; moved: boolean };
@@ -88,7 +93,7 @@ function App() {
   const [iconifyResults, setIconifyResults] = useState<IconifySearchResult[]>([]);
   const [iconifyAttributions, setIconifyAttributions] = useState<IconifyAttribution[]>([]);
   const [components, setComponents] = useState<UserComponent[]>([]);
-  const [layerClipboard, setLayerClipboard] = useState<{layers:Layer[];group:Group|null}|null>(null);
+  const [layerClipboard, setLayerClipboard] = useState<LayerClipboard | null>(null);
   const [selectedLayerIds, setSelectedLayerIds] = useState<string[]>([]);
   const [iconifyBusy, setIconifyBusy] = useState(false);
   const [platformPreview, setPlatformPreview] = useState<"neutral" | "ios" | "android" | "windows">("neutral");
@@ -110,6 +115,7 @@ function App() {
   const panRef = useRef<{pointerId:number; lastX:number; lastY:number; offsetX:number; offsetY:number} | null>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [snapToCenter, setSnapToCenter] = useState(true);
+  const [snapToGuides, setSnapToGuides] = useState(true);
   const [snapGuides, setSnapGuides] = useState({x:false,y:false});
   const [autosaveIntervalMinutes, setAutosaveIntervalMinutes] = useState(2);
   const [confirmBeforeNew, setConfirmBeforeNew] = useState(true);
@@ -117,6 +123,10 @@ function App() {
   const [daylightMode, setDaylightMode] = useState(true);
   const [uiFont, setUiFont] = useState(SYSTEM_FONT);
   const [uiWeight, setUiWeight] = useState(400);
+  const [shortcutOverrides, setShortcutOverrides] = useState<ShortcutOverrides>({});
+  const activeShortcuts = useMemo(() => resolveShortcuts(shortcutOverrides), [shortcutOverrides]);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [dismissedQualityIds, setDismissedQualityIds] = useState<string[]>([]);
   const [editingGradient, setEditingGradient] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<"layer" | "document" | "export">("layer");
   const [showPreferences, setShowPreferences] = useState(false);
@@ -140,8 +150,24 @@ function App() {
   const dragRef = useRef<DragState | null>(null);
   const marqueeRef = useRef<{pointerId:number;x:number;y:number;add:boolean}|null>(null);
   const [marquee,setMarquee] = useState<{left:number;top:number;width:number;height:number}|null>(null);
+  const qualityProjectKey = "icon-studio:dismissed-quality:" + (document.document.id ?? document.document.name);
+  const qualityDismissalKeyRef=useRef<string|null>(null);
+  useEffect(()=>{
+    let restored:string[]=[];
+    try {
+      const value=JSON.parse(localStorage.getItem(qualityProjectKey)??"[]");
+      if(Array.isArray(value))restored=value.filter((id):id is string=>typeof id==="string");
+    } catch { /* A storage failure only resets dismissals, never artwork. */ }
+    qualityDismissalKeyRef.current=qualityProjectKey;
+    setDismissedQualityIds(restored);
+  },[qualityProjectKey]);
+  useEffect(()=>{
+    if(qualityDismissalKeyRef.current!==qualityProjectKey)return;
+    try { localStorage.setItem(qualityProjectKey,JSON.stringify(dismissedQualityIds)); } catch { /* Storage may be disabled. */ }
+  },[qualityProjectKey,dismissedQualityIds]);
   const pathDragRef = useRef<PathDragState | null>(null);
   const gradientDragRef = useRef<GradientDragState | null>(null);
+  const guideDragRef = useRef<{pointerId:number;guideId:string;before:IconDocument}|null>(null);
   documentRef.current = document;
   dirtyRef.current = isDirty;
   const selectedLayer = document.selected === null ? null : document.layers[document.selected] ?? null;
@@ -156,7 +182,8 @@ function App() {
   }, [document.layers, document.selected]);
   useEffect(()=>{setEditingGradient(false);},[selectedLayer?.id]);
   const [subpathIndex,setSubpathIndex]=useState(0);
-  useEffect(()=>{setSubpathIndex(0);},[selectedLayer?.id]);
+  const [splitSegmentIndex,setSplitSegmentIndex]=useState(0);
+  useEffect(()=>{setSubpathIndex(0);setSplitSegmentIndex(0);},[selectedLayer?.id,selectedLayer?.base.custom_path]);
   const subpaths=selectedLayer?.base.shape==="path"?splitSubpaths(selectedLayer.base.custom_path):[];
   const activeSubpath=Math.min(subpathIndex,Math.max(0,subpaths.length-1));
   const editableBezierPath = subpaths[activeSubpath] ? parseBezierPath(subpaths[activeSubpath]) : null;
@@ -234,12 +261,14 @@ function App() {
         const saved = JSON.parse(localStorage.getItem("northpole:settings") || "{}") as Record<string, unknown>;
         if (typeof saved.showGrid === "boolean") setShowGrid(saved.showGrid);
         if (typeof saved.snapToCenter === "boolean") setSnapToCenter(saved.snapToCenter);
+        if (typeof saved.snapToGuides === "boolean") setSnapToGuides(saved.snapToGuides);
         if (typeof saved.daylightMode === "boolean") setDaylightMode(saved.daylightMode);
         if (validUiFont(saved.uiFont)) setUiFont(saved.uiFont);
         if (validUiWeight(saved.uiWeight)) setUiWeight(saved.uiWeight);
         if (typeof saved.confirmBeforeNew === "boolean") setConfirmBeforeNew(saved.confirmBeforeNew);
         if (typeof saved.askBeforeRecovery === "boolean") setAskBeforeRecovery(saved.askBeforeRecovery);
         if (typeof saved.autosaveIntervalMinutes === "number" && [1,2,5,10,15,30].includes(saved.autosaveIntervalMinutes)) setAutosaveIntervalMinutes(saved.autosaveIntervalMinutes);
+        setShortcutOverrides(sanitizeShortcutOverrides(saved.shortcutOverrides));
       } catch { /* Keep defaults if browser storage is unavailable. */ }
       setSettingsReady(true);
       setPreview(localPreview(document));
@@ -270,9 +299,11 @@ function App() {
         setAppInfo(info); setRecent(recentProjects);
         if (typeof storedSettings.showGrid === "boolean") setShowGrid(storedSettings.showGrid);
         if (typeof storedSettings.snapToCenter === "boolean") setSnapToCenter(storedSettings.snapToCenter);
+        if (typeof storedSettings.snapToGuides === "boolean") setSnapToGuides(storedSettings.snapToGuides);
         if (typeof storedSettings.autosaveIntervalMinutes === "number") setAutosaveIntervalMinutes(Math.min(30,Math.max(1,storedSettings.autosaveIntervalMinutes)));
         if (typeof storedSettings.confirmBeforeNew === "boolean") setConfirmBeforeNew(storedSettings.confirmBeforeNew);
         if (typeof storedSettings.askBeforeRecovery === "boolean") setAskBeforeRecovery(storedSettings.askBeforeRecovery);
+        setShortcutOverrides(sanitizeShortcutOverrides(storedSettings.shortcutOverrides));
         if (typeof storedSettings.daylightMode === "boolean") setDaylightMode(storedSettings.daylightMode);
         if (validUiFont(storedSettings.uiFont)) setUiFont(storedSettings.uiFont);
         if (validUiWeight(storedSettings.uiWeight)) setUiWeight(storedSettings.uiWeight);
@@ -306,13 +337,13 @@ function App() {
   }, [desktop, settingsReady, autosaveIntervalMinutes, isDirty]);
   useEffect(() => {
     if (!settingsReady) return;
-    const settings = { showGrid, snapToCenter, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, daylightMode, uiFont, uiWeight };
+    const settings = { showGrid, snapToCenter, snapToGuides, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, daylightMode, uiFont, uiWeight, shortcutOverrides:encodeShortcutOverrides(shortcutOverrides) };
     if (desktop) void api.setSettings(settings).catch(() => undefined);
     else {
       try { localStorage.setItem("northpole:settings", JSON.stringify(settings)); }
       catch { /* Browser storage may be unavailable. */ }
     }
-  }, [showGrid, snapToCenter, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, daylightMode, uiFont, uiWeight, desktop, settingsReady]);
+  }, [showGrid, snapToCenter, snapToGuides, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, daylightMode, uiFont, uiWeight, shortcutOverrides, desktop, settingsReady]);
 
   const commit = useCallback((next: IconDocument, label = "Updated document", history = true, previous?: IconDocument) => {
     if (history) {
@@ -355,9 +386,21 @@ function App() {
   };
   const addPathNode = () => {
     if (!editableBezierPath) return;
-    const nodes = insertBezierNode(editableBezierPath.nodes, editableBezierPath.closed);
-    if (nodes.length === editableBezierPath.nodes.length) return;
-    changeLayer(layer => { layer.base.custom_path = replaceSubpath(layer.base.custom_path,activeSubpath,formatBezierPath(nodes, editableBezierPath.closed)); }, "Added vector node");
+    const maxSegment=editableBezierPath.closed?editableBezierPath.nodes.length-1:editableBezierPath.nodes.length-2;
+    const index=Math.max(0,Math.min(maxSegment,splitSegmentIndex));
+    const nodes=insertBezierNodeAt(editableBezierPath.nodes,editableBezierPath.closed,index);
+    if(nodes.length===editableBezierPath.nodes.length)return;
+    changeLayer(layer=>{layer.base.custom_path=replaceSubpath(layer.base.custom_path,activeSubpath,formatBezierPath(nodes,editableBezierPath.closed));},"Split vector segment");
+  };
+  const changePathNodeMode = (index:number,mode:BezierNodeMode) => {
+    if(!editableBezierPath)return;
+    const nodes=setBezierNodeMode(editableBezierPath.nodes,index,mode);
+    changeLayer(layer=>{layer.base.custom_path=replaceSubpath(layer.base.custom_path,activeSubpath,formatBezierPath(nodes,editableBezierPath.closed));},"Changed Bézier node type");
+  };
+  const reversePathDirection = () => {
+    if(!editableBezierPath)return;
+    const nodes=reverseBezierPath(editableBezierPath.nodes);
+    changeLayer(layer=>{layer.base.custom_path=replaceSubpath(layer.base.custom_path,activeSubpath,formatBezierPath(nodes,editableBezierPath.closed));},"Reversed vector path");
   };
   const removePathNode = (index: number) => {
     if (!editableBezierPath) return;
@@ -802,8 +845,8 @@ function App() {
   const removeComponent = async (component: UserComponent) => {
     if (!window.confirm(`Delete reusable component “${component.name}”?`)) return;
     try {
-      await api.deleteComponent(component.id);
-      setComponents(await api.listComponents());
+      await deleteStoredComponent(component.id);
+      setComponents(await loadComponents());
       setStatus(`Deleted component: ${component.name}`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
@@ -880,67 +923,26 @@ function App() {
     commit(next, text ? "Added text layer" : "Added shape");
   };
   const copySelectedLayers = () => {
-    const current=documentRef.current;
-    if(current.selected===null) return;
-    const selected=current.layers[current.selected];
-    if(!selected) return;
-    const group=selected.group_id ? current.groups.find(item=>item.id===selected.group_id) ?? null : null;
-    const layers=group
-      ? group.layer_ids.map(id=>current.layers.find(layer=>layer.id===id)).filter((layer):layer is Layer=>Boolean(layer))
-      : [selected];
-    if(!layers.length) return;
-    setLayerClipboard({layers:clone(layers),group:group?clone(group):null});
-    setStatus(group ? `Copied group: ${group.name}` : `Copied layer: ${selected.name}`);
+    try {
+      const payload=captureLayerClipboard(documentRef.current,selectedLayerIds,selectedLayer?.id??null);
+      setLayerClipboard(payload);setStatus("Copied "+payload.layers.length+" selected layer"+(payload.layers.length===1?"":"s"));setError(null);
+    } catch(reason) { setError(reason instanceof Error?reason.message:String(reason)); }
   };
   const cutSelectedLayers = () => {
-    const current=documentRef.current;
-    if(current.selected===null) return;
-    const selected=current.layers[current.selected];
-    if(!selected || selected.locked) return;
-    const group=selected.group_id ? current.groups.find(item=>item.id===selected.group_id) ?? null : null;
-    if(group?.locked) return;
-    const members=group
-      ? group.layer_ids.map(id=>current.layers.find(layer=>layer.id===id)).filter((layer):layer is Layer=>Boolean(layer))
-      : [selected];
-    if(members.some(layer=>layer.locked)) return;
-    copySelectedLayers();
-    const next=clone(current);
-    const removeIds=new Set(members.map(layer=>layer.id));
-    const first=next.layers.findIndex(layer=>removeIds.has(layer.id));
-    next.layers=next.layers.filter(layer=>!removeIds.has(layer.id));
-    if(group) next.groups=next.groups.filter(item=>item.id!==group.id);
-    next.selected=next.layers.length ? Math.min(Math.max(first,0),next.layers.length-1) : null;
-    commit(next,group?"Cut group":"Cut layer");
+    try {
+      const payload=captureLayerClipboard(documentRef.current,selectedLayerIds,selectedLayer?.id??null);
+      const next=removeClipboardLayers(documentRef.current,payload);
+      setLayerClipboard(payload);commit(next,"Cut "+payload.layers.length+" selected layer"+(payload.layers.length===1?"":"s"));
+      setSelectedLayerIds(next.selected===null?[]:[next.layers[next.selected].id]);
+    } catch(reason) { setError(reason instanceof Error?reason.message:String(reason)); }
   };
-
   const pasteCopiedLayers = () => {
-    if(!layerClipboard) return;
-    const next=clone(documentRef.current);
-    if(next.layers.length+layerClipboard.layers.length>200){
-      setError("A document can contain at most 200 layers.");return;
-    }
-    const idMap=new Map<string,string>();
-    layerClipboard.layers.forEach(layer=>idMap.set(layer.id,crypto.randomUUID()));
-    const inserted=layerClipboard.layers.map(layer=>{
-      const copy=clone(layer);
-      copy.id=idMap.get(layer.id)!;
-      copy.group_id=null;
-      copy.name=`${layer.name} copy`;
-      return copy;
-    });
-    if(layerClipboard.group){
-      const group=clone(layerClipboard.group);
-      group.id=crypto.randomUUID();
-      group.name=`${group.name} copy`;
-      group.layer_ids=layerClipboard.group.layer_ids.map(id=>idMap.get(id)).filter((id):id is string=>Boolean(id));
-      inserted.forEach(layer=>{layer.group_id=group.id;});
-      next.groups.push(group);
-    }
-    const firstIndex=next.layers.length;
-    next.layers.push(...inserted);
-    next.selected=firstIndex;
-    commit(next,layerClipboard.group?"Pasted group":"Pasted layer");
-    setPanel("layers");
+    if(!layerClipboard)return;
+    try {
+      const result=pasteLayerClipboard(documentRef.current,layerClipboard);
+      commit(result.document,"Pasted "+result.selectedIds.length+" layer"+(result.selectedIds.length===1?"":"s"));
+      setSelectedLayerIds(result.selectedIds);setPanel("layers");setError(null);
+    } catch(reason) { setError(reason instanceof Error?reason.message:String(reason)); }
   };
 
   const duplicateLayer = () => {
@@ -1073,26 +1075,38 @@ function App() {
     setSelectedLayerIds(copies.map(layer => layer.id));
   };
 
+  const selectedTransformTargets = () => {
+    const current=documentRef.current,size=current.document.canvas_size,seen=new Set<string>();
+    return current.layers.filter(layer=>selectedLayerIds.includes(layer.id)).flatMap(layer=>{
+      const group=layer.group_id?current.groups.find(item=>item.id===layer.group_id):null;
+      if(layer.locked||group?.locked||!layer.visible||group?.visible===false)return [];
+      const key=group?"group:"+group.id:"layer:"+layer.id;if(seen.has(key))return [];seen.add(key);
+      const bounds=layerBounds(layer,current.groups,size);if(!bounds)return [];
+      return [{key,layerId:layer.id,groupId:group?.id??null,centerX:(bounds.left+bounds.right)/2,centerY:(bounds.top+bounds.bottom)/2}];
+    });
+  };
+  const applyTargetOffset = (target:{layerId:string;groupId:string|null},dx:number,dy:number,next:IconDocument) => {
+    if(target.groupId){const group=next.groups.find(item=>item.id===target.groupId);if(group&&!group.locked){group.transform.offset_x+=dx;group.transform.offset_y+=dy;}}
+    else {const layer=next.layers.find(item=>item.id===target.layerId);if(layer&&!layer.locked){layer.effects.transform.offset_x+=dx;layer.effects.transform.offset_y+=dy;}}
+  };
   const alignSelectionCenters = () => {
-    const current = documentRef.current;
-    const layers = current.layers.filter(layer => selectedLayerIds.includes(layer.id));
-    if (layers.length < 2) return;
-    const first = layers[0];
-    const reference = (first.group_id ? current.groups.find(group => group.id === first.group_id)?.transform : null) ?? first.effects.transform;
-    const next = clone(current), transformedGroups = new Set<string>();
-    for (const layer of next.layers) {
-      if (!selectedLayerIds.includes(layer.id) || layer.locked) continue;
-      if (layer.group_id) {
-        if (transformedGroups.has(layer.group_id)) continue;
-        transformedGroups.add(layer.group_id);
-        const group = next.groups.find(item => item.id === layer.group_id);
-        if (group && !group.locked) { group.transform.offset_x = reference.offset_x; group.transform.offset_y = reference.offset_y; }
-      } else {
-        layer.effects.transform.offset_x = reference.offset_x;
-        layer.effects.transform.offset_y = reference.offset_y;
-      }
-    }
-    commit(next, "Aligned selection centers");
+    const targets=selectedTransformTargets();if(targets.length<2)return;
+    const reference=targets[0]!,size=documentRef.current.document.canvas_size,next=clone(documentRef.current);
+    for(const target of targets.slice(1))applyTargetOffset(target,(reference.centerX-target.centerX)/size,(reference.centerY-target.centerY)/size,next);
+    commit(next,"Aligned selection centers");
+  };
+  const distributeSelection = (axis:"horizontal"|"vertical") => {
+    const targets=selectedTransformTargets();
+    if(targets.length<3){setStatus("Select at least three unlocked objects to distribute them.");return;}
+    const ordered=[...targets].sort((a,b)=>axis==="horizontal"?a.centerX-b.centerX:a.centerY-b.centerY);
+    const first=ordered[0]!,last=ordered[ordered.length-1]!,size=documentRef.current.document.canvas_size;
+    const start=axis==="horizontal"?first.centerX:first.centerY,end=axis==="horizontal"?last.centerX:last.centerY,next=clone(documentRef.current);
+    ordered.slice(1,-1).forEach((target,index)=>{
+      const position=start+(end-start)*(index+1)/(ordered.length-1);
+      const delta=(position-(axis==="horizontal"?target.centerX:target.centerY))/size;
+      applyTargetOffset(target,axis==="horizontal"?delta:0,axis==="vertical"?delta:0,next);
+    });
+    commit(next,"Distributed selection "+axis);
   };
 
   const toggleLayerLock = () => {
@@ -1167,10 +1181,8 @@ function App() {
       node.inHandle.x+=dx;node.inHandle.y+=dy;
       node.outHandle.x+=dx;node.outHandle.y+=dy;
     }else{
-      const active=drag.handle==="in"?"inHandle":"outHandle";
-      const opposite=drag.handle==="in"?"outHandle":"inHandle";
-      node[active]={x,y};
-      node[opposite]={x:2*node.x-x,y:2*node.y-y};
+      const moved=moveBezierHandle(drag.nodes,drag.index,drag.handle,{x,y});
+      nodes.splice(0,nodes.length,...moved);
     }
     const next=clone(documentRef.current);
     if(next.selected===null || !next.layers[next.selected]) return;
@@ -1271,6 +1283,7 @@ function App() {
   };
 
   const handleStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.target as Element).closest(".canvas-guide")) return;
     if (event.button === 0) {
       const stage=event.currentTarget, rect=stage.getBoundingClientRect();
       if(event.shiftKey && !(event.target as Element).closest(".resize-handle")) {
@@ -1285,9 +1298,10 @@ function App() {
         const x=(event.clientX-board.left)/board.width*size,y=(event.clientY-board.top)/board.height*size;
         for(let i=current.layers.length-1;i>=0;i--){
           const layer=current.layers[i];
-          if(!layer.visible || layer.group_id) continue;
+          const group=layer.group_id?current.groups.find(item=>item.id===layer.group_id):null;
+          if(!layer.visible||group?.visible===false)continue;
           try {
-            const bounds=geometryBounds(layer,size);
+            const bounds=layerBounds(layer,current.groups,size);
             if(bounds && x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom) {
               if(!selectedLayerIds.includes(layer.id)) {
                 const next=clone(current);next.selected=i;documentRef.current=next;setDocument(next);
@@ -1311,6 +1325,7 @@ function App() {
     setIsPanning(true);
   };
   const handleStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if(guideDragRef.current){moveCanvasGuideDrag(event);return;}
     const box=marqueeRef.current;
     if(box && box.pointerId===event.pointerId) {
       const rect=event.currentTarget.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
@@ -1325,6 +1340,7 @@ function App() {
     });
   };
   const finishStagePan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if(guideDragRef.current){finishCanvasGuideDrag(event);return;}
     const box=marqueeRef.current;
     if(box && box.pointerId===event.pointerId) {
       const stage=event.currentTarget.getBoundingClientRect(),board=event.currentTarget.querySelector(".artboard")?.getBoundingClientRect();
@@ -1336,8 +1352,9 @@ function App() {
         const top=(Math.min(y,box.y)+stage.top-board.top)/board.height*size;
         const bottom=(Math.max(y,box.y)+stage.top-board.top)/board.height*size;
         const hits=current.layers.filter(layer=>{
-          if(!layer.visible||layer.locked||layer.group_id) return false;
-          try {const b=geometryBounds(layer,size);return b && b.right>=left && b.left<=right && b.bottom>=top && b.top<=bottom;}
+          const group=layer.group_id?current.groups.find(item=>item.id===layer.group_id):null;
+          if(!layer.visible||layer.locked||group?.visible===false||group?.locked)return false;
+          try {const b=layerBounds(layer,current.groups,size);return b&&b.right>=left&&b.left<=right&&b.bottom>=top&&b.top<=bottom;}
           catch {return false;}
         }).map(l=>l.id);
         const ids=box.add?[...new Set([...selectedLayerIds,...hits])]:hits;
@@ -1351,6 +1368,40 @@ function App() {
     if(!pan || pan.pointerId!==event.pointerId) return;
     panRef.current=null;
     setIsPanning(false);
+  };
+  const startCanvasGuideDrag = (event:ReactPointerEvent<HTMLDivElement>,guide:CanvasGuide) => {
+    if(event.button!==0||guide.locked)return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    guideDragRef.current={pointerId:event.pointerId,guideId:guide.id,before:clone(documentRef.current)};
+  };
+  const moveCanvasGuideDrag = (event:ReactPointerEvent<HTMLDivElement>) => {
+    const drag=guideDragRef.current;
+    if(!drag||drag.pointerId!==event.pointerId)return;
+    const board=event.currentTarget.querySelector(".artboard")?.getBoundingClientRect();
+    if(!board?.width||!board.height)return;
+    const guide=documentRef.current.guides?.find(item=>item.id===drag.guideId);
+    if(!guide||guide.locked)return;
+    const position=guide.axis==="vertical"?(event.clientX-board.left)/board.width:(event.clientY-board.top)/board.height;
+    const next=moveCanvasGuide(documentRef.current,guide.id,position);
+    documentRef.current=next;setDocument(next);
+  };
+  const finishCanvasGuideDrag = (event:ReactPointerEvent<HTMLDivElement>) => {
+    const drag=guideDragRef.current;
+    if(!drag||drag.pointerId!==event.pointerId)return;
+    guideDragRef.current=null;
+    commit(clone(documentRef.current),"Moved canvas guide",true,drag.before);
+  };
+  const addGuide = (axis:CanvasGuide["axis"]) => {
+    try { commit(addCanvasGuide(documentRef.current,axis),"Added "+axis+" guide"); }
+    catch(reason) { setError(reason instanceof Error?reason.message:String(reason)); }
+  };
+  const toggleGuideLock = (guide:CanvasGuide) => {
+    try { commit(setCanvasGuideLocked(documentRef.current,guide.id,!guide.locked),guide.locked?"Unlocked guide":"Locked guide"); }
+    catch(reason) { setError(reason instanceof Error?reason.message:String(reason)); }
+  };
+  const deleteGuide = (guide:CanvasGuide) => {
+    commit(removeCanvasGuide(documentRef.current,guide.id),"Removed guide");
   };
   const handleStageWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -1402,9 +1453,25 @@ function App() {
     if (drag.mode === "move") {
       const rawX = drag.offsetX + dx;
       const rawY = drag.offsetY + dy;
-      const snapX = snapToCenter && !event.altKey && Math.abs(rawX) < 0.025;
-      const snapY = snapToCenter && !event.altKey && Math.abs(rawY) < 0.025;
-      const moveX=(snapX?0:rawX)-drag.offsetX,moveY=(snapY?0:rawY)-drag.offsetY;
+      const centerSnapX = snapToCenter && !event.altKey && Math.abs(rawX) < 0.025;
+      const centerSnapY = snapToCenter && !event.altKey && Math.abs(rawY) < 0.025;
+      let moveX=(centerSnapX?0:rawX)-drag.offsetX,moveY=(centerSnapY?0:rawY)-drag.offsetY;
+      let guideSnapX=false,guideSnapY=false;
+      if(snapToGuides&&!event.altKey&&(drag.before.guides?.length??0)>0) {
+        const size=drag.before.document.canvas_size;
+        const bounds=drag.layerIds.map(id=>{
+          const layer=drag.before.layers.find(item=>item.id===id);
+          return layer?layerBounds(layer,drag.before.groups,size):null;
+        }).filter((item):item is NonNullable<typeof item>=>Boolean(item));
+        if(bounds.length){
+          const combined={left:Math.min(...bounds.map(item=>item.left)),right:Math.max(...bounds.map(item=>item.right)),
+            top:Math.min(...bounds.map(item=>item.top)),bottom:Math.max(...bounds.map(item=>item.bottom))};
+          const snapped=snapBoundsToGuides(combined,drag.before.guides??[],dx,dy,size,8/Math.max(.25,zoom));
+          if(snapped.snappedX){moveX=snapped.deltaX;guideSnapX=true;}
+          if(snapped.snappedY){moveY=snapped.deltaY;guideSnapY=true;}
+        }
+      }
+      const snapX=centerSnapX||guideSnapX,snapY=centerSnapY||guideSnapY;
       const groups=new Set<string>();
       for(const id of drag.layerIds) {
         const target=next.layers.find(l=>l.id===id),original=drag.before.layers.find(l=>l.id===id);
@@ -1434,14 +1501,17 @@ function App() {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (showStudio || showPreferences || event.defaultPrevented || event.isComposing) return;
+      if (showStudio || showPreferences || showCommandPalette || event.defaultPrevented || event.isComposing) return;
       const target = event.target as HTMLElement | null;
       const editing = Boolean(target && (["INPUT","TEXTAREA","SELECT"].includes(target.tagName) || target.isContentEditable));
-      const action = matchShortcut(event);
+      const action = matchShortcut(event,activeShortcuts);
       if (!action) return;
       if (action === "escape") {
         setShowRecent(false);
         return;
+      }
+      if (action === "commandPalette") {
+        event.preventDefault();setShowCommandPalette(true);return;
       }
       if (action === "search") {
         event.preventDefault();
@@ -1492,6 +1562,8 @@ function App() {
   const filteredAssets = useMemo(() => assets.filter(a => `${a.name} ${a.kind} ${a.category || ""} ${(a.tags || []).join(" ")}`.toLowerCase().includes(search.toLowerCase())), [assets, search]);
   const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
+  const allQualityFindings=useMemo(()=>checkIconQuality(document),[document]);
+  const visibleQualityFindings=allQualityFindings.filter(item=>!dismissedQualityIds.includes(item.id));
   const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
   const reversedLayers = filterLayers(document.layers, document.groups, search).reverse();
   const exportSizes = exportFormat === "ico"
@@ -1516,6 +1588,31 @@ function App() {
     return {x1:endpoints.start.x,y1:endpoints.start.y,x2:endpoints.end.x,y2:endpoints.end.y};
   })() : null;
 
+  const paletteCommands:PaletteCommand[]=[
+    {id:"new",label:"New document",category:"Document",description:"Create a clean icon document",shortcut:shortcutLabel("new",activeShortcuts),run:()=>void newProject()},
+    {id:"open",label:"Open project",category:"Document",description:"Open a saved or portable project",shortcut:shortcutLabel("open",activeShortcuts),run:()=>void openProject()},
+    {id:"save",label:"Save project",category:"Document",description:"Save the current document",shortcut:shortcutLabel("save",activeShortcuts),run:()=>void saveProject()},
+    {id:"export",label:"Export icon",category:"Document",description:"Open export recipes and batch delivery",shortcut:shortcutLabel("export",activeShortcuts),run:()=>{setStudioSection("export");setShowStudio(true);}},
+    {id:"undo",label:"Undo",category:"Edit",shortcut:shortcutLabel("undo",activeShortcuts),disabled:undoStack.current.length===0,disabledReason:"Nothing to undo",run:undo},
+    {id:"redo",label:"Redo",category:"Edit",shortcut:shortcutLabel("redo",activeShortcuts),disabled:redoStack.current.length===0,disabledReason:"Nothing to redo",run:redo},
+    {id:"copy",label:"Copy selection",category:"Edit",shortcut:shortcutLabel("copy",activeShortcuts),disabled:selectedLayerIds.length===0,run:copySelectedLayers},
+    {id:"cut",label:"Cut selection",category:"Edit",shortcut:shortcutLabel("cut",activeShortcuts),disabled:selectedLayerIds.length===0,run:cutSelectedLayers},
+    {id:"paste",label:"Paste layers",category:"Edit",shortcut:shortcutLabel("paste",activeShortcuts),disabled:!layerClipboard,run:pasteCopiedLayers},
+    {id:"duplicate",label:"Duplicate selection",category:"Edit",shortcut:shortcutLabel("duplicate",activeShortcuts),disabled:selectedLayerIds.length===0,run:duplicateSelectedLayers},
+    {id:"delete",label:"Delete selection",category:"Edit",shortcut:shortcutLabel("delete",activeShortcuts),disabled:selectedLayerIds.length===0,run:removeSelectedLayers},
+    {id:"group",label:"Group selection",category:"Layers",shortcut:shortcutLabel("group",activeShortcuts),disabled:selectedLayerIds.length<2,run:groupSelectedLayers},
+    {id:"ungroup",label:"Ungroup selected group",category:"Layers",shortcut:shortcutLabel("ungroup",activeShortcuts),disabled:!selectedGroup,run:ungroupSelected},
+    {id:"add-shape",label:"Add shape",category:"Layers",keywords:["rectangle","rounded","object"],run:()=>addLayer("rounded")},
+    {id:"add-text",label:"Add text layer",category:"Layers",keywords:["type","label"],run:()=>addLayer("none",true)},
+    {id:"grid",label:"Toggle canvas grid",category:"Canvas",shortcut:shortcutLabel("grid",activeShortcuts),run:()=>setShowGrid(value=>!value)},
+    {id:"reset-view",label:"Reset canvas view",category:"Canvas",shortcut:shortcutLabel("resetView",activeShortcuts),run:()=>{setZoom(1);setCanvasOffset({x:0,y:0});}},
+    {id:"quality",label:"Run quality checks",category:"Canvas",keywords:["contrast","bounds","stroke","tiny detail"],description:"Inspect the document for production issues",run:()=>setPanel("quality")},
+    {id:"studio-vector",label:"Open vector tools",category:"Tools",description:"Boolean operations and family workflows",run:()=>{setStudioSection("vector");setShowStudio(true);}},
+    {id:"studio-export",label:"Open export studio",category:"Tools",description:"Batch export and portable delivery",run:()=>{setStudioSection("export");setShowStudio(true);}},
+    {id:"artboard-add",label:"Add artboard",category:"Document",disabled:document.artboards.length>=24,disabledReason:"Artboard limit reached",run:addArtboard},
+    {id:"settings",label:"Open settings",category:"Workspace",shortcut:shortcutLabel("settings",activeShortcuts),run:()=>{setSettingsTab("appearance");setShowPreferences(true);}},
+    {id:"shortcuts",label:"Customize keyboard shortcuts",category:"Workspace",shortcut:shortcutLabel("help",activeShortcuts),run:()=>{setSettingsTab("shortcuts");setShowPreferences(true);}},
+  ];
   return (
     <div className={`app-shell ${daylightMode ? "daylight-mode" : "night-mode"}`}
       style={{ "--ui-font-family": uiFontStack(uiFont), "--ui-font-weight": uiWeight } as React.CSSProperties}>
@@ -1544,8 +1641,8 @@ function App() {
         <div className="brand"><div className="brand-mark"><Shapes size={18}/></div><span>NorthPole Icon Studio</span></div>
         <div className="document-tab"><span className="tab-dot"/><span>{document.document.name}</span>{isDirty && <span className="tab-dirty" title="Unsaved changes">●</span>}</div>
         <div className="title-actions">
-          <IconButton icon={Undo2} label={`Undo (${shortcutLabel("undo")})`} onClick={undo} disabled={!undoStack.current.length}/>
-          <IconButton icon={Redo2} label={`Redo (${shortcutLabel("redo")})`} onClick={redo} disabled={!redoStack.current.length}/>
+          <IconButton icon={Undo2} label={`Undo (${shortcutLabel("undo",activeShortcuts)})`} onClick={undo} disabled={!undoStack.current.length}/>
+          <IconButton icon={Redo2} label={`Redo (${shortcutLabel("redo",activeShortcuts)})`} onClick={redo} disabled={!redoStack.current.length}/>
           <span className="title-separator"/>
           <div className="recent-menu-host">
             <button className="quiet-button file-menu-trigger" onClick={() => setShowRecent(value => !value)} aria-expanded={showRecent}>File <ChevronDown size={13}/></button>
@@ -1559,6 +1656,7 @@ function App() {
               {!recent.length && <div className="recent-empty">Saved projects appear here.</div>}
             </div>}
           </div>
+          <button className="quiet-button" title={"Command palette · "+shortcutLabel("commandPalette",activeShortcuts)} onClick={()=>setShowCommandPalette(true)}><Command size={15}/> Commands</button>
           <button className="quiet-button studio-launch" onClick={()=>{setStudioSection("vector");setShowStudio(true);}}><Layers3 size={15}/> Studio tools</button>
           <IconButton icon={Settings2} label="Preferences" onClick={() => {setSettingsTab("appearance"); setShowPreferences(true);}}/>
           <IconButton icon={CircleHelp} label="Keyboard shortcuts" onClick={() => {setSettingsTab("shortcuts"); setShowPreferences(true);}}/>
@@ -1569,17 +1667,18 @@ function App() {
       <div className="workspace">
         <aside className="left-panel">
           <nav className="library-nav" aria-label="Workspace panels">
-            {([["layers", Layers3, "Layers"], ["presets", LayoutGrid, "Presets"], ["assets", BookOpen, "Assets"], ["iconify", CloudDownload, "Iconify"]] as const).map(([key, Icon, label]) =>
-              <button key={key} className={panel === key ? "active" : ""} onClick={() => {setPanel(key);setSearch("");}} aria-current={panel === key ? "page" : undefined}><Icon size={15}/><span>{label}</span></button>)}
+            {([["layers", Layers3, "Layers"], ["presets", LayoutGrid, "Presets"], ["assets", BookOpen, "Assets"], ["iconify", CloudDownload, "Iconify"], ["quality", Activity, "Quality"]] as const).map(([key, Icon, label]) =>
+              <button key={key} className={panel === key ? "active" : ""} onClick={() => {setPanel(key);setSearch("");}} aria-current={panel === key ? "page" : undefined}><Icon size={15}/><span>{label}</span>{key==="quality"&&visibleQualityFindings.length>0&&<small className="quality-nav-count">{visibleQualityFindings.length}</small>}</button>)}
           </nav>
           <div className="panel-heading">
-            <div><div className="eyebrow">WORKSPACE</div><h2>{panel === "layers" ? "Layers" : panel === "presets" ? "Presets" : panel === "iconify" ? "Iconify" : "Assets"}</h2></div>
+            <div><div className="eyebrow">WORKSPACE</div><h2>{panel === "layers" ? "Layers" : panel === "presets" ? "Presets" : panel === "iconify" ? "Iconify" : panel==="quality" ? "Quality checks" : "Assets"}</h2></div>
             {panel === "layers" ? <IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/> :
               panel === "assets" ? <IconButton icon={Upload} label="Import asset" onClick={importAsset}/> :
               panel === "presets" ? <IconButton icon={Save} label="Save current preset" onClick={savePreset}/> :
+              panel === "quality" ? <IconButton icon={Activity} label="Restore dismissed findings" onClick={()=>setDismissedQualityIds([])}/> :
               <IconButton icon={CloudDownload} label="Search Iconify" onClick={searchIconify} disabled={iconifyBusy}/>}
           </div>
-          <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : "Find a layer…"}/><kbd>{shortcutLabel("search")}</kbd></div>
+          <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : panel==="quality" ? "Find a quality issue…" : "Find a layer…"}/><kbd>{shortcutLabel("search",activeShortcuts)}</kbd></div>
           {panel === "layers" && <div className="panel-content layer-list">
             <div className="insert-tools">
               <div className="section-caption">ADD TO CANVAS</div>
@@ -1604,8 +1703,8 @@ function App() {
             {document.layers.length > 0 && reversedLayers.length === 0 && <div className="empty-note">No layers match "{search}".<br/>Try another name, shape or overlay.</div>}
             <div className="layer-actions">
               <IconButton icon={Plus} label="Add layer" onClick={() => addLayer()}/>
-              <IconButton icon={ClipboardCopy} label={`Copy layer or group (${shortcutLabel("copy")})`} onClick={copySelectedLayers} disabled={!selectedLayer}/>
-              <IconButton icon={ClipboardPaste} label={`Paste layer or group (${shortcutLabel("paste")})`} onClick={pasteCopiedLayers} disabled={!layerClipboard}/>
+              <IconButton icon={ClipboardCopy} label={`Copy layer or group (${shortcutLabel("copy",activeShortcuts)})`} onClick={copySelectedLayers} disabled={!selectedLayer}/>
+              <IconButton icon={ClipboardPaste} label={`Paste layer or group (${shortcutLabel("paste",activeShortcuts)})`} onClick={pasteCopiedLayers} disabled={!layerClipboard}/>
               <IconButton icon={Copy} label={selectedLayerIds.length > 1 ? "Duplicate selected layers" : "Duplicate layer or group"} onClick={duplicateSelectedLayers} disabled={!selectedLayer}/>
               <IconButton icon={selectedLayer?.locked ? Unlock : Lock} label={selectedLayer?.locked ? "Unlock layer" : "Lock layer"} onClick={toggleLayerLock} disabled={!selectedLayer}/>
               <IconButton icon={Layers2} label={selectedLayerIds.length > 1 ? "Group selected layers" : "Group with previous layer"} onClick={selectedLayerIds.length > 1 ? groupSelectedLayers : groupWithPrevious} disabled={!selectedLayer || (selectedLayerIds.length < 2 && (document.selected === null || document.selected < 1 || Boolean(selectedLayer?.group_id) || Boolean(selectedLayer?.locked) || Boolean(document.layers[(document.selected ?? 0)-1]?.group_id) || Boolean(document.layers[(document.selected ?? 0)-1]?.locked)))}/>
@@ -1645,6 +1744,20 @@ function App() {
             {iconifyResults.map(item=><div className="iconify-result" key={item.id}><div className="iconify-result-copy"><b>{item.name}</b><small>{item.collection_name} · {item.author_name}</small><small>{item.license_spdx} · {item.license_title}</small></div><button className="quiet-button" onClick={()=>void importIconify(item)} disabled={iconifyBusy}>Import</button></div>)}
             {!iconifyResults.length && <div className="empty-note">Search across the Iconify collection catalog.</div>}
           </div>}
+          {panel === "quality" && <div className="panel-content quality-list">
+            <div className="quality-summary"><b>{visibleQualityFindings.length} active findings</b><small>Advisory checks only. Artwork is never changed automatically.</small></div>
+            {visibleQualityFindings.filter(item=>(item.title+" "+item.description+" "+(item.layerName??"")).toLowerCase().includes(search.toLowerCase())).map(item=><article className={"quality-finding severity-"+item.severity} key={item.id}>
+              <button className="quality-finding-main" onClick={()=>{
+                const index=item.layerId?documentRef.current.layers.findIndex(layer=>layer.id===item.layerId):-1;
+                if(index>=0){selectLayer(index);setPanel("layers");}
+              }} disabled={!item.layerId}>
+                <b>{item.title}</b><small>{item.layerName??item.severity.toUpperCase()}</small><span>{item.description}</span>
+              </button>
+              <button className="quality-dismiss" aria-label={"Dismiss "+item.title} onClick={()=>setDismissedQualityIds(ids=>[...ids,item.id])}>Dismiss</button>
+            </article>)}
+            {visibleQualityFindings.length===0&&<div className="empty-note"><b>No active findings.</b><br/>The current document passes the enabled advisory checks. New edits are inspected automatically.</div>}
+            {visibleQualityFindings.length>0&&visibleQualityFindings.every(item=>!(item.title+" "+item.description+" "+(item.layerName??"")).toLowerCase().includes(search.toLowerCase()))&&<div className="empty-note">No quality findings match “{search}”.</div>}
+          </div>}
           <div className="panel-footer"><span className="status-dot"/><span>{desktop ? "Local workspace" : "Browser preview"}</span><span className="panel-footer-right">{document.artboards.length + 1} artboards</span></div>
         </aside>
 
@@ -1652,6 +1765,15 @@ function App() {
           <div className="canvas-toolbar">
             <div className="canvas-breadcrumb"><span className="canvas-indicator"/><span className="canvas-heading"><span className="eyebrow">CANVAS</span><b>Live preview</b></span></div>
             <div className="canvas-tools"><span className="canvas-dimensions">{document.document.canvas_size} × {document.document.canvas_size}</span><select className="platform-preview-select" value={platformPreview} onChange={e=>setPlatformPreview(e.target.value as typeof platformPreview)}><option value="neutral">Preview</option><option value="ios">iOS mask</option><option value="android">Android mask</option><option value="windows">Windows tile</option></select><button className={`grid-toggle ${showGrid ? "active" : ""}`} title="Toggle grid" aria-label="Toggle grid" aria-pressed={showGrid} onClick={()=>setShowGrid(v=>!v)}><Grid2X2 size={15}/></button><span className="toolbar-divider"/><button className="zoom-control" onClick={() => setZoom(v => Math.max(.25, Number((v-.1).toFixed(2))))}>−</button><button className="zoom-control zoom-readout" title="Reset canvas view" onClick={()=>{setZoom(1);setCanvasOffset({x:0,y:0});}}>{Math.round(zoom*100)}%</button><button className="zoom-control" onClick={() => setZoom(v => Math.min(2.5, Number((v+.1).toFixed(2))))}>+</button></div>
+          </div>
+          <div className="canvas-guides-bar">
+            <span className="section-caption">GUIDES <small>{document.guides?.length??0}/100</small></span>
+            <button className="quiet-button" onClick={()=>addGuide("vertical")} disabled={(document.guides?.length??0)>=100}>+ Vertical</button>
+            <button className="quiet-button" onClick={()=>addGuide("horizontal")} disabled={(document.guides?.length??0)>=100}>+ Horizontal</button>
+            {(document.guides??[]).map(guide=><span className="canvas-guide-chip" key={guide.id}>
+              <button title={guide.locked?"Unlock guide":"Lock guide"} onClick={()=>toggleGuideLock(guide)}>{guide.axis==="vertical"?"V":"H"} {Math.round(guide.position*100)}% {guide.locked?"Locked":"Move"}</button>
+              <button aria-label="Remove guide" title="Remove guide" onClick={()=>deleteGuide(guide)}>×</button>
+            </span>)}
           </div>
           <div className="artboard-tabs">
             {document.artboards.map(board=><button key={board.id} className={`artboard-tab ${board.id===document.active_artboard_id?"active":""}`} onClick={()=>switchArtboard(board.id)}>{board.name}</button>)}
@@ -1668,6 +1790,19 @@ function App() {
             <div className="artboard-wrap" style={{ transform: `translate3d(${canvasOffset.x}px,${canvasOffset.y}px,0) scale(${zoom})` }}>
               <div className="artboard" style={{ borderRadius: platformPreview === "ios" ? "22%" : platformPreview === "android" ? "50%" : platformPreview === "windows" ? "3%" : "0" }}
                 >
+                {(document.guides??[]).map(guide=><div key={guide.id} className={"canvas-guide "+guide.axis+(guide.locked?" locked":"")}
+                  role="slider" tabIndex={0} aria-label={(guide.axis==="vertical"?"Vertical":"Horizontal")+" guide"}
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(guide.position*100)}
+                  style={guide.axis==="vertical"?{left:(guide.position*100)+"%"}:{top:(guide.position*100)+"%"}}
+                  onPointerDown={event=>startCanvasGuideDrag(event,guide)}
+                  onDoubleClick={()=>toggleGuideLock(guide)}
+                  onKeyDown={event=>{
+                    const positive=guide.axis==="vertical"?(event.key==="ArrowRight"):(event.key==="ArrowDown");
+                    const negative=guide.axis==="vertical"?(event.key==="ArrowLeft"):(event.key==="ArrowUp");
+                    if(!positive&&!negative)return;event.preventDefault();
+                    if(!guide.locked)commit(moveCanvasGuide(documentRef.current,guide.id,guide.position+(positive?1:-1)/documentRef.current.document.canvas_size),"Moved guide");
+                  }}
+                  title={guide.locked?"Locked guide · double-click to unlock":"Drag to move · double-click to lock · use the guide bar to remove"}/>)}
                 {preview ? <div className="artboard-svg" dangerouslySetInnerHTML={{ __html: preview }}/> : <div className="loading-canvas"><Activity size={20}/> Rendering…</div>}
                 {showGrid && <div className="pixel-grid"/>}
                 {snapGuides.x && <div className="snap-guide snap-guide-vertical"/>}
@@ -1755,11 +1890,16 @@ function App() {
                       <b>{index+1}</b>
                       <label>X<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(node.x.toFixed(2))} onChange={event=>updatePathNode(index,"x",Number(event.target.value))}/></label>
                       <label>Y<input type="number" min={-document.document.canvas_size} max={document.document.canvas_size*2} step="1" value={Number(node.y.toFixed(2))} onChange={event=>updatePathNode(index,"y",Number(event.target.value))}/></label>
+                      <label>Type<select aria-label={`Node ${index+1} type`} value={bezierNodeMode(node)} onChange={event=>changePathNodeMode(index,event.target.value as BezierNodeMode)}><option value="corner">Corner</option><option value="smooth">Smooth</option><option value="symmetric">Symmetric</option></select></label>
                       <IconButton icon={Trash2} label={`Remove node ${index+1}`} onClick={()=>removePathNode(index)} disabled={editableBezierPath.nodes.length<=(editableBezierPath.closed?3:2)}/>
                     </div>)}
+                    <label className="field-label">Segment to split<select value={Math.min(splitSegmentIndex,Math.max(0,editableBezierPath.closed?editableBezierPath.nodes.length-1:editableBezierPath.nodes.length-2))} onChange={event=>setSplitSegmentIndex(Number(event.target.value))}>
+                      {Array.from({length:editableBezierPath.closed?editableBezierPath.nodes.length:Math.max(1,editableBezierPath.nodes.length-1)},(_,index)=><option key={index} value={index}>Segment {index+1} → {(index+1)%editableBezierPath.nodes.length+1}</option>)}
+                    </select></label>
                     <div className="path-node-actions">
-                      <button className="quiet-button" onClick={addPathNode} disabled={editableBezierPath.nodes.length>=32}><Plus size={13}/> Split segment</button>
+                      <button className="quiet-button" onClick={addPathNode} disabled={editableBezierPath.nodes.length>=512}><Plus size={13}/> Split segment</button>
                       <button className="quiet-button" onClick={togglePathClosure}>{editableBezierPath.closed?"Open path":"Close path"}</button>
+                      <button className="quiet-button" onClick={reversePathDirection}>Reverse direction</button>
                     </div>
                   </div> : <div className="field-help">Interactive editing supports absolute SVG M, L, C and Z commands. Other path commands remain editable through the SVG path data field.</div>}
                 </>}
@@ -1787,6 +1927,15 @@ function App() {
                 <label className="field-label">Dash pattern<input value={selectedLayer.base.border.dash_array} onChange={e=>changeLayer(l=>l.base.border.dash_array=e.target.value,"Changed dash pattern")} placeholder="e.g. 8 4"/></label>
               </InspectorSection>
               <InspectorSection title="Geometry" initialOpen>
+                <div className="field-help">Numeric controls use canvas-relative percentages. Width and height stay linked to preserve aspect ratio.</div>
+                <div className="precision-transform-grid">
+                  <label className="field-label">X (%)<input type="number" step="0.1" min="-200" max="200" value={Number((selectedLayer.effects.transform.offset_x*100).toFixed(2))} onChange={e=>{const v=Number(e.target.value);if(Number.isFinite(v))changeLayer(l=>l.effects.transform.offset_x=Math.max(-2,Math.min(2,v/100)),"Set precise X position");}}/></label>
+                  <label className="field-label">Y (%)<input type="number" step="0.1" min="-200" max="200" value={Number((selectedLayer.effects.transform.offset_y*100).toFixed(2))} onChange={e=>{const v=Number(e.target.value);if(Number.isFinite(v))changeLayer(l=>l.effects.transform.offset_y=Math.max(-2,Math.min(2,v/100)),"Set precise Y position");}}/></label>
+                </div>
+                <div className="precision-transform-grid">
+                  <label className="field-label">Width (px)<input type="number" min="1" max={document.document.canvas_size*2} step="1" value={Math.round(document.document.canvas_size*(1-2*selectedLayer.base.padding.amount)*selectedLayer.effects.transform.scale)} onChange={e=>{const v=Number(e.target.value),base=documentRef.current.document.canvas_size*(1-2*selectedLayer.base.padding.amount);if(Number.isFinite(v)&&v>0&&base>0)changeLayer(l=>l.effects.transform.scale=Math.max(.1,Math.min(2,v/base)),"Set precise object width");}}/></label>
+                  <label className="field-label">Height (px)<input type="number" min="1" max={document.document.canvas_size*2} step="1" value={Math.round(document.document.canvas_size*(1-2*selectedLayer.base.padding.amount)*selectedLayer.effects.transform.scale)} onChange={e=>{const v=Number(e.target.value),base=documentRef.current.document.canvas_size*(1-2*selectedLayer.base.padding.amount);if(Number.isFinite(v)&&v>0&&base>0)changeLayer(l=>l.effects.transform.scale=Math.max(.1,Math.min(2,v/base)),"Set precise object height");}}/></label>
+                </div>
                 <label className="field-label">Padding <span className="field-value">{Math.round(selectedLayer.base.padding.amount*100)}%</span><input type="range" min="0" max="45" value={selectedLayer.base.padding.amount*100} onChange={e => changeLayer(l => l.base.padding.amount=Number(e.target.value)/100,"Changed padding")}/></label>
                 <label className="field-label">Rotation <span className="field-value">{Math.round(selectedLayer.effects.transform.rotation)}°</span><input type="range" min="-180" max="180" value={selectedLayer.effects.transform.rotation} onChange={e => changeLayer(l => l.effects.transform.rotation=Number(e.target.value),"Rotated layer")}/></label>
                 <label className="field-label">Scale <span className="field-value">{Math.round(selectedLayer.effects.transform.scale*100)}%</span><input type="range" min="10" max="200" value={selectedLayer.effects.transform.scale*100} onChange={e => changeLayer(l => l.effects.transform.scale=Number(e.target.value)/100,"Scaled layer")}/></label>
@@ -1842,6 +1991,8 @@ function App() {
               <div className="component-actions">
                 <button className="quiet-button" onClick={groupSelectedLayers}><Layers2 size={13}/> Group selection</button>
                 <button className="quiet-button" onClick={alignSelectionCenters}>Align centers</button>
+                <button className="quiet-button" onClick={()=>distributeSelection("horizontal")}>Distribute X</button>
+                <button className="quiet-button" onClick={()=>distributeSelection("vertical")}>Distribute Y</button>
                 <button className="quiet-button" onClick={duplicateSelectedLayers}><Copy size={13}/> Duplicate</button>
                 <button className="quiet-button" onClick={removeSelectedLayers}><Trash2 size={13}/> Delete</button>
               </div>
@@ -1863,7 +2014,10 @@ function App() {
           <div className="right-panel-footer"><span className="status-dot"/>{status}</div>
         </aside>
       </div>
+      {showCommandPalette && <CommandPalette commands={paletteCommands} close={()=>setShowCommandPalette(false)}/>}
       {showPreferences && <SettingsPage initialTab={settingsTab} info={appInfo} desktop={desktop}
+        shortcutOverrides={shortcutOverrides} setShortcutOverrides={setShortcutOverrides}
+        snapGuides={snapToGuides} setSnapGuides={setSnapToGuides}
         uiFont={uiFont} setUiFont={setUiFont} uiWeight={uiWeight} setUiWeight={setUiWeight} fontFamilies={fontFamilies}
         daylight={daylightMode} setDaylight={setDaylightMode} grid={showGrid} setGrid={setShowGrid}
         snap={snapToCenter} setSnap={setSnapToCenter} interval={autosaveIntervalMinutes} setInterval={setAutosaveIntervalMinutes}

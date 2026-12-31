@@ -129,5 +129,14 @@
 .sp-shortcut-group { margin-top: 20px; border: 1px solid var(--stroke); border-radius: 11px; overflow: hidden; }
 .sp-shortcut-group h3 { margin: 0; padding: 10px 13px; background: var(--surface-soft); font-size: 13px; }
 .sp-shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 13px; border-top: 1px solid var(--stroke); }
+.sp-shortcut-edit-row { min-height: 48px; }
+.sp-shortcut-action { min-width: 0; flex: 1; }
+.sp-record-button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--stroke); border-radius: 7px; background: var(--surface); color: var(--secondary); cursor: pointer; font: inherit; font-size: 10px; }
+.sp-record-button:hover, .sp-record-button.recording { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.sp-shortcut-message { margin: 12px 0; color: var(--accent); font-size: 12px; }
+.sp-shortcut-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; color: var(--secondary); font-size: 11px; }
+.sp-shortcut-footer .sp-copy { flex: 0 0 auto; }
+@media(max-width:550px) { .sp-shortcut-edit-row { flex-wrap: wrap; } .sp-shortcut-action { flex-basis: 100%; } .sp-shortcut-footer { align-items: flex-start; flex-direction: column; } }
+
 .sp-shortcut-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
 .sp-shortcut-keys kbd { font-family: inherit; padding: 3px 7px; border: 1px solid var(--stroke); border-radius: 5px; background: var(--surface-soft); white-space: nowrap; font-size: 11px; }

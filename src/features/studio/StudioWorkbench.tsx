@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, Archive, Box, Check, ChevronRight, Circle, Copy, Download, FileClock, FolderOpen,
+import { AlignCenter, Archive, Box, Check, ChevronRight, Circle, Copy, Download, Eye, FileClock, FolderOpen,
   Layers3, Link2, Package, PenTool, RefreshCw, Save, Shapes, Sparkles, X } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -10,6 +10,8 @@ import { allBoards, createFamily, syncFamily } from "../../lib/icon-family";
 import { exportBrowserBundle, boardDocument } from "../../lib/studio-export";
 import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../lib/studio-storage";
 import { localPreview } from "../../lib/preview";
+import { OPTICAL_INSPECTION_SIZES, renderPreviewAtSize } from "../../lib/size-inspection";
+import { countDocumentChanges, diffDocumentLayers, type DocumentDiff } from "../../lib/document-diff";
 import { starterDocument } from "../../contracts";
 import { browserAssetImage } from "../../lib/browser-assets";
 import { makeBrowserPackage } from "../../lib/browser-assets";
@@ -17,7 +19,7 @@ import type { ReactNode } from "react";
 import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
 import type { BooleanOperation } from "../../lib/vector-geometry";
 
-type Section = "vector"|"families"|"projects"|"library"|"export";
+type Section = "vector"|"families"|"projects"|"library"|"inspection"|"export";
 const sections = [
   ["vector",PenTool,"Vector tools"],["families",Layers3,"Icon families"],["projects",FileClock,"Projects"],
   ["library",Box,"Library"],["export",Package,"Export studio"]
@@ -63,6 +65,37 @@ interface Props {
   refreshComponents:()=>void; applyPreset:(preset:PresetEntry)=>void; applyAsset:(asset:AssetEntry)=>void;
   applySymbol:(symbol:SymbolEntry)=>void; importAsset:()=>void; report:(message:string,error?:boolean)=>void;
 }
+function RendererComparison({document}:{document:IconDocument}) {
+  const browserSvg=useMemo(()=>localPreview(document),[document]);
+  const [nativeSvg,setNativeSvg]=useState("");
+  const [error,setError]=useState("");
+  useEffect(()=>{
+    let active=true;
+    setNativeSvg("");setError("");
+    if(!isDesktop()){setError("The native renderer is only available in the desktop application.");return ()=>{active=false;};}
+    void api.renderDocumentPreview(document).then(svg=>{
+      if(active)setNativeSvg(svg);
+    }).catch(reason=>{
+      if(active)setError(reason instanceof Error?reason.message:String(reason));
+    });
+    return ()=>{active=false;};
+  },[document]);
+  const browserSrc="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(browserSvg);
+  const nativeSrc=nativeSvg?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(nativeSvg):"";
+  return <section className="renderer-comparison">
+    <div className="section-caption">CROSS-RENDERER REVIEW</div>
+    <p className="field-help">Compare the browser SVG preview with the native Rust renderer. This is a visual review surface, not a numeric pixel-diff certification.</p>
+    <div className="renderer-comparison-grid">
+      <figure><figcaption>Browser / React SVG</figcaption><div><img src={browserSrc} alt="Browser renderer output"/></div></figure>
+      <figure><figcaption>Native / Rust renderer</figcaption><div>{nativeSrc?<img src={nativeSrc} alt="Native renderer output"/>:<span>{error||"Rendering native comparison…"}</span>}</div></figure>
+    </div>
+    {nativeSrc&&<details className="renderer-difference">
+      <summary>Difference blend overlay</summary>
+      <div><img src={browserSrc} alt="Browser output"/><img src={nativeSrc} alt="Native output" className="difference-layer"/></div>
+    </details>}
+  </section>;
+}
+
 export default function StudioWorkbench(props:Props) {
   const {doc}=props;
   const [section,setSection]=useState<Section>(props.initialSection ?? "vector");
@@ -70,6 +103,8 @@ export default function StudioWorkbench(props:Props) {
   const [sizesText,setSizesText]=useState("24, 48, 128");
   const [styles,setStyles]=useState<FamilyVariant["style"][]>(["original"]);
   const [versions,setVersions]=useState<VersionInfo[]>([]);
+  const [compareVersion,setCompareVersion]=useState<{info:VersionInfo;document:IconDocument}|null>(null);
+  const [compareBusy,setCompareBusy]=useState(false);
   const [versionName,setVersionName]=useState("");
   const [query,setQuery]=useState("");
   const [profile,setProfile]=useState("web");
@@ -80,6 +115,9 @@ export default function StudioWorkbench(props:Props) {
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState({done:0,total:1,label:""});
   const [conflict,setConflict]=useState<"rename"|"skip"|"overwrite">("rename");
+  const [inspectionBackground,setInspectionBackground]=useState<"light"|"dark"|"transparent"|"custom">("light");
+  const [customInspectionBackground,setCustomInspectionBackground]=useState("#B8C8E8");
+  const [pixelZoom,setPixelZoom]=useState(true);
   const project=doc.document.id ?? doc.document.name;
   const boards=useMemo(()=>allBoards(doc),[doc]);
   const activeVariant=doc.family?.variants.find(v=>v.board_id===doc.active_artboard_id);
@@ -137,6 +175,10 @@ export default function StudioWorkbench(props:Props) {
   };
   const match=(name:string)=>name.toLowerCase().includes(query.toLowerCase());
   const boardDocs=useMemo(()=>new Map(boards.map(b=>[b.id,boardDocument(doc,b.id)])),[doc,boards]);
+  const documentDiff:DocumentDiff|null=compareVersion?diffDocumentLayers(doc,compareVersion.document):null;
+  const opticalRenders=useMemo(()=>OPTICAL_INSPECTION_SIZES.map(size=>({
+    size,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(renderPreviewAtSize(doc,size))
+  })),[doc]);
   return <div className="studio-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)props.close();}}>
     <section className="studio-dialog" role="dialog" aria-modal="true" aria-label="Studio workspace">
       <header className="studio-dialog-header"><div><div className="eyebrow">ICON STUDIO</div><h2>Studio workspace</h2></div>
@@ -188,8 +230,34 @@ export default function StudioWorkbench(props:Props) {
                 await saveVersion(project,versionName.trim(),doc);setVersions(await listVersions(project));setVersionName("");setMessage("Version saved.");
               })}><Save size={15}/> Save version</button></div>
             {versions.map(v=><div className="studio-list-row" key={v.id}><FileClock size={16}/><span><b>{v.name}</b><small>{new Date(v.created_at).toLocaleString()}</small></span>
+              <button className="quiet-button" disabled={compareBusy} onClick={()=>void run(async()=>{
+                setCompareBusy(true);
+                try{setCompareVersion({info:v,document:await loadVersion(project,v.id)});}
+                finally{setCompareBusy(false);}
+              })}>Compare</button>
               <button className="quiet-button" onClick={()=>void run(async()=>{if(!window.confirm("Restore this version? The current edit can be undone."))return;
                 props.update(await loadVersion(project,v.id),"Restored version");props.close();})}>Restore</button></div>)}
+            {compareVersion&&documentDiff&&<div className="studio-card version-compare">
+              <div className="studio-section-heading"><b>Compare with {compareVersion.info.name}</b>
+                <button className="quiet-button" onClick={()=>setCompareVersion(null)}>Close</button></div>
+              <div className="version-compare-previews">
+                <div><SceneThumb document={doc}/><small>Current document</small></div>
+                <div><SceneThumb document={compareVersion.document}/><small>{compareVersion.info.name}</small></div>
+              </div>
+              <div className="version-compare-count">{countDocumentChanges(documentDiff)} layer changes</div>
+              {(["added","removed","modified"] as const).map(kind=>{
+                const rows=documentDiff[kind];
+                return rows.length?<div className="version-diff-group" key={kind}>
+                  <div className={"version-diff-heading diff-"+kind}>{kind} · {rows.length}</div>
+                  {rows.map(item=><div className="version-diff-row" key={item.id}><b>{item.name}</b><small>{item.id.slice(0,8)}</small></div>)}
+                </div>:null;
+              })}
+              {countDocumentChanges(documentDiff)===0&&<p className="field-help">The layer stacks are identical by stable ID and layer content.</p>}
+              <button className="quiet-button" onClick={()=>void run(()=>{
+                if(!window.confirm("Restore this snapshot? This replaces the current document and can be undone."))return;
+                props.update(structuredClone(compareVersion.document),"Restored compared snapshot");props.close();
+              })}>Restore compared snapshot</button>
+            </div>}
           </>}
           {section==="library" && <>
             <div className="studio-intro"><div className="eyebrow">REUSABLE DESIGN</div><h3>Visual library</h3><p>Insert linked components, browse starters, and reuse local assets.</p></div>
@@ -206,6 +274,30 @@ export default function StudioWorkbench(props:Props) {
             <div className="section-caption">ASSETS & SYMBOLS</div>
             {props.assets.filter(a=>match(a.name)).map(a=><div className="studio-list-row" key={a.path}><AssetThumb path={a.path}/><span><b>{a.name}</b><small>{a.kind}</small></span><button className="quiet-button" onClick={()=>{props.applyAsset(a);props.close();}}>Apply</button></div>)}
             {props.symbols.filter(a=>match(a.name)).slice(0,20).map(a=><div className="studio-list-row" key={a.path}><AssetThumb path={a.path}/><span><b>{a.name}</b><small>{a.category}</small></span><button className="quiet-button" onClick={()=>{props.applySymbol(a);props.close();}}>Apply</button></div>)}
+          </>}
+          {section==="inspection" && <>
+            <div className="studio-intro"><div className="eyebrow">PRODUCTION REVIEW</div><h3>Size-specific inspection</h3>
+              <p>Review the same icon at actual target dimensions. Switch the surrounding surface to check light, dark and transparent contexts.</p></div>
+            <div className="studio-card inspection-controls">
+              <label className="field-label">Preview background<select value={inspectionBackground} onChange={event=>setInspectionBackground(event.target.value as typeof inspectionBackground)}>
+                <option value="light">Light</option><option value="dark">Dark</option><option value="transparent">Transparent checker</option><option value="custom">Custom color</option>
+              </select></label>
+              {inspectionBackground==="custom"&&<label className="field-label">Custom background<input type="color" value={customInspectionBackground} onChange={event=>setCustomInspectionBackground(event.target.value)}/></label>}
+              <label className="studio-check"><input type="checkbox" checked={pixelZoom} onChange={event=>setPixelZoom(event.target.checked)}/> Pixelated zoom for small sizes</label>
+            </div>
+            <div className="inspection-grid">
+              {opticalRenders.map(sample=><figure className="inspection-sample" key={sample.size} data-target-size={sample.size}>
+                <div className={"inspection-surface "+(inspectionBackground==="transparent"?"inspection-transparent":"")} style={{
+                  backgroundColor:inspectionBackground==="light"?"#F6F8FC":inspectionBackground==="dark"?"#171A22":inspectionBackground==="custom"?customInspectionBackground:"transparent"
+                }}>
+                  <img src={sample.src} width={sample.size} height={sample.size} alt={sample.size+" pixel icon preview"}
+                    style={{width:Math.max(64,Math.min(112,sample.size*3)),height:Math.max(64,Math.min(112,sample.size*3)),imageRendering:pixelZoom?"pixelated":"auto"}}/>
+                </div>
+                <figcaption><b>{sample.size}px</b><small>{sample.size<=32?"Small UI":"Standard"}</small></figcaption>
+              </figure>)}
+            </div>
+            <p className="field-help">Each SVG preview retains the document viewBox and uses the requested intrinsic pixel dimensions. The card enlarges samples for inspection; exports remain at their selected sizes.</p>
+            <RendererComparison document={doc}/>
           </>}
           {section==="export" && <>
             <div className="studio-intro"><div className="eyebrow">DELIVERY</div><h3>Export studio</h3><p>Build a size matrix and export a documented icon bundle.</p></div>

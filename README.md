@@ -6,9 +6,13 @@ A native desktop icon-design studio built on **Tauri 2, Rust, React, TypeScript 
 
 - Multi-artboard icon documents with layers, reusable groups and components.
 - Vector shapes, custom SVG paths, linear/radial gradients, strokes, typography, overlays and shadows.
-- Direct canvas movement, scaling, gradient editing and polygon-node editing.
+- Direct canvas movement, precision transforms, gradient editing, Bézier corner/smooth/symmetric nodes and arbitrary segment splitting.
+- Document guides, guide locking and guide-aware snapping, with separate center snapping.
+- Multi-selection editing, group-preserving copy/cut/paste, alignment and distribution.
+- Searchable command palette, recorded custom shortcuts and session recent actions.
 - Built-in and user presets, glyphs, bundled symbols, local assets and Iconify search/import with attribution records.
-- Undo/redo, keyboard shortcuts, recent projects, autosave/recovery and unsaved-work protection.
+- Undo/redo, named project versions, stable-ID version comparison, recent projects, autosave/recovery and unsaved-work protection.
+- Advisory icon quality checks and common-size optical previews, including desktop browser/native-renderer comparison.
 - Shared Rust SVG scene generation for preview and export, with PNG, SVG, ICO and ICNS output.
 - Multi-format, multi-size export profiles for desktop, web and mobile targets.
 - Tauri-mediated native dialogs and filesystem operations; no unrestricted filesystem access in the webview.

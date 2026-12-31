@@ -1,6 +1,6 @@
 # Studio workflows
 
-Open **Studio tools** in the top bar to access the five workspaces. **Export** opens the export workspace directly.
+Open **Studio tools** in the top bar to access the six workspaces. **Export** opens the export workspace directly.
 
 ## Vector tools
 
@@ -27,3 +27,21 @@ Choose a profile, formats, sizes and whether to export all artboards. Family exp
 ## Development
 
 Run `npm run build` and `npm test` for the web application. Run `cargo test --manifest-path src-tauri/Cargo.toml --lib` for the native library. The browser preview and desktop renderer share the document format, with native rendering used for desktop export.
+
+## Command palette and shortcuts
+
+Use **Commands** in the title bar or press **Shift + Ctrl/Command + P** to search actions. The palette supports keyboard navigation, explains disabled actions, remembers recent commands for the current session and returns focus to the editor when closed.
+
+Open **Settings → Shortcuts** to record a new shortcut. Conflicts are rejected before saving. Reset all restores the default registry. User bindings are stored in a versioned settings envelope; older unversioned settings remain readable. Standard text-field shortcuts remain browser/native editing behavior.
+
+## Guides and snapping
+
+Use **+ Vertical** or **+ Horizontal** in the guide bar above the canvas. Drag a guide to reposition it, double-click it or use its guide-bar chip to lock/unlock it, and remove it with the adjacent × control. Focus a guide and use the arrow keys for one-pixel keyboard movement. Guide positions are normalized to the artboard, persisted with the v2 document, and do not appear in artwork exports. **Settings → Canvas → Snap to document guides** controls guide snapping; hold Option/Alt while dragging to bypass all snapping.
+
+## Path node editing
+
+For supported absolute SVG M, L, C and Z paths, choose a node type (Corner, Smooth or Symmetric), split a selected segment, reverse the path direction, or open/close it. Smooth handles remain collinear while retaining the opposite handle's length; symmetric handles mirror with equal lengths; corner handles move independently. Bézier editing supports up to 512 nodes. The legacy polygon helper remains intentionally limited to 32 points.
+
+## Quality and optical review
+
+Open the **Quality** workspace to inspect off-canvas geometry, very small details, low-contrast solid fills and outlier stroke weights. These checks are advisory; dismissals are stored per project and no check changes artwork. The **Studio tools → Size inspection** section shows previews at common intrinsic SVG sizes on light, dark, transparent and custom backgrounds. The desktop view also includes a browser/native-renderer comparison surface and a difference-blend overlay. Visual comparison is for review and is not a numeric pixel-diff certification.

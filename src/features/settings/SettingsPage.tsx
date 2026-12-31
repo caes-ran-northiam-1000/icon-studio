@@ -4,6 +4,7 @@ import { api } from "../../lib/bridge";
 import ShortcutsPanel from "./ShortcutsPanel";
 import FontPicker from "./FontPicker";
 import { SYSTEM_FONT, FONT_WEIGHTS, WEIGHT_NAMES, uiFontStack } from "../../lib/ui-typography";
+import type { ShortcutOverrides } from "../../lib/shortcuts";
 import type { AppInfo } from "../../contracts";
 import "./settings.css";
 
@@ -36,6 +37,10 @@ interface Props {
   setRecovery: (value: boolean) => void;
   confirmNew: boolean;
   setConfirmNew: (value: boolean) => void;
+  snapGuides:boolean;
+  setSnapGuides:(value:boolean)=>void;
+  shortcutOverrides: ShortcutOverrides;
+  setShortcutOverrides: (value:ShortcutOverrides)=>void;
   close: () => void;
 }
 
@@ -146,6 +151,7 @@ export default function SettingsPage(props: Props) {
             <h2>Canvas</h2><p className="sp-description">Control guides and alignment while editing.</p>
             <Toggle label="Show canvas grid" description="Display an alignment grid over the artboard." checked={props.grid} change={props.setGrid}/>
             <Toggle label="Snap to canvas center" description="Align dragged objects to center guides. Hold Option to bypass snapping." checked={props.snap} change={props.setSnap}/>
+            <Toggle label="Snap to document guides" description="Align object edges and centers to unlocked guides. Hold Option to bypass snapping." checked={props.snapGuides} change={props.setSnapGuides}/>
           </>}
           {tab === "workflow" && <>
             <h2>Workflow</h2><p className="sp-description">Manage document creation and recovery.</p>
@@ -156,7 +162,7 @@ export default function SettingsPage(props: Props) {
             <Toggle label="Ask before restoring" description="Confirm before restoring a recovery snapshot." checked={props.recovery} change={props.setRecovery}/>
             <Toggle label="Confirm before creating a new document" description="Warn when the current document may contain unsaved work." checked={props.confirmNew} change={props.setConfirmNew}/>
           </>}
-          {tab === "shortcuts" && <ShortcutsPanel/>}
+          {tab === "shortcuts" && <ShortcutsPanel overrides={props.shortcutOverrides} onChange={props.setShortcutOverrides}/>}
           {tab === "info" && <>
             <div className="sp-about"><span className="sp-about-mark"><Shapes size={28}/></span>
               <div><h2>NorthPole Icon Studio</h2><p>Vector icon design workspace</p></div><span className="sp-version">v{version}</span></div>

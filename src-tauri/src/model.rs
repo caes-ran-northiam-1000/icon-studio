@@ -55,11 +55,22 @@ pub struct IconDocument {
     #[serde(default)]
     pub groups: Vec<Group>,
     #[serde(default)]
+    pub guides: Vec<CanvasGuide>,
+    #[serde(default)]
     pub artboards: Vec<Artboard>,
     #[serde(default = "default_artboard_id")]
     pub active_artboard_id: String,
     #[serde(default = "default_artboard_name")]
     pub active_artboard_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CanvasGuide {
+    pub id:String,
+    pub axis:String,
+    pub position:f32,
+    #[serde(default)]
+    pub locked:bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -370,7 +381,7 @@ impl IconDocument {
         Self {
             format: default_format(), version: 2, family: None,
             document: DocumentMeta { name: "New Icon".into(), ..DocumentMeta::default() },
-            selected: Some(0), layers: vec![background], groups: Vec::new(),
+            selected: Some(0), layers: vec![background], groups: Vec::new(), guides:Vec::new(),
             artboards: Vec::new(), active_artboard_id: default_artboard_id(),
             active_artboard_name: default_artboard_name(),
         }
@@ -412,6 +423,17 @@ impl IconDocument {
             return Err(ModelError::Invalid("Artboard name cannot exceed 80 characters".into()));
         }
         validate_stack(&self.layers, self.selected, &self.groups, "layers")?;
+        if self.guides.len()>100 {
+            return Err(ModelError::Invalid("A document can contain at most 100 guides".into()));
+        }
+        let mut guide_ids=HashSet::new();
+        for guide in &self.guides {
+            if guide.id.trim().is_empty() || !guide_ids.insert(guide.id.as_str()) ||
+                !["horizontal","vertical"].contains(&guide.axis.as_str()) ||
+                !guide.position.is_finite() || !(0.0..=1.0).contains(&guide.position) {
+                return Err(ModelError::Invalid("Each guide needs a unique ID, a supported axis and a normalized position".into()));
+            }
+        }
         if self.artboards.len() > 24 {
             return Err(ModelError::Invalid("A project can contain at most 25 artboards including the active artboard".into()));
         }
@@ -692,6 +714,29 @@ mod tests {
         assert_eq!(doc.layers[0].base.padding.amount, 0.08);
         assert_eq!(doc.active_artboard_name, "Artboard 1");
         assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn legacy_projects_default_to_an_empty_guide_list() {
+        let raw=r##"{"format":"icon-studio","version":2,"document":{"name":"Legacy","canvas_size":512},"layers":[]}"##;
+        let doc:IconDocument=serde_json::from_str(raw).unwrap();
+        assert!(doc.guides.is_empty());
+        assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn document_guides_are_validated_and_persisted() {
+        let mut doc=IconDocument::starter();
+        doc.guides.push(CanvasGuide{id:"guide-1".into(),axis:"vertical".into(),position:0.25,locked:false});
+        assert!(doc.validate().is_ok());
+        let encoded=serde_json::to_string(&doc).unwrap();
+        let restored:IconDocument=serde_json::from_str(&encoded).unwrap();
+        assert_eq!(restored.guides,doc.guides);
+        doc.guides[0].position=1.5;
+        assert!(doc.validate().is_err());
+        doc.guides[0].position=0.5;
+        doc.guides[0].axis="diagonal".into();
+        assert!(doc.validate().is_err());
     }
 
     #[test]

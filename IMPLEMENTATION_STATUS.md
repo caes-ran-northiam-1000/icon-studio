@@ -30,10 +30,24 @@ Icon Studio is a **Tauri 2 desktop application** built with React, TypeScript an
 - Project open/save, recent-project list, undo/redo, keyboard shortcuts, autosave/recovery and close-time recovery protection.
 - Export target selection, configurable batch profiles, all-artboard export, conflict handling, output manifests and scoped third-party notices.
 
-## Current engineering focus
+## Roadmap implementation update — 2026-12-31
 
-The application is functionally broad, but should not be described as an Illustrator/Figma replacement. Important next capabilities include full Bézier control-handle and compound-path editing, marquee/multi-object selection, group-aware snapping and selection bounds, clipping/masks, a composable effect stack, portable font embedding and ZIP-based portable project packages with linked assets.
+This branch now also includes:
 
+- Searchable command palette with stable command IDs, disabled reasons, shortcut hints, session recent commands, keyboard focus trapping and focus restoration.
+- Recorded shortcut rebindings with conflict rejection, versioned persistence and compatibility reads for existing unversioned settings.
+- Multi-selection copy/cut/paste that preserves grouped layers and group transforms, plus group-aware picking, marquee selection, alignment and distribution.
+- Bézier corner/smooth/symmetric node modes, mode-aware handle movement, arbitrary segment splitting, reverse direction and a 512-node editing cap.
+- Document guides with lock/move/remove controls, keyboard movement, normalized v2 persistence, native validation and zoom-aware guide snapping.
+- Advisory quality checks for off-canvas geometry, tiny details, low contrast and outlier stroke widths, with per-project dismissals.
+- Size-specific optical preview samples and a browser/native comparison surface; the comparison blend is a review aid, not a pixel-diff certification.
+- Browser reusable-component deletion, bringing component management in line with the desktop storage path.
+
+These are additive changes to the existing v2 model. Older v1 and v2 projects default to an empty guide list; guides remain editor-only and are ignored by artwork renderers.
+
+## Remaining roadmap work
+
+This is a substantial foundation/precision/production pass, not a claim that all 30 future initiatives are finished. The editor still needs a broader command-provider/history extraction, automated raster cross-renderer diffs, richer recovery candidates and IndexedDB recovery, a full localization system, object/grid snapping controls, non-destructive Boolean groups, stroke-to-outline and miter-limit controls, ordered effect stacks and mask relationships, shared color styles, richer component overrides and family matrices, asset pagination, editable SVG import conversion, portable kit merge workflows, cancellable/retryable export jobs and export history, color-vision previews, version comparison/selective restoration, review annotations, project exchange/three-way merge, large-document virtualization and measurement, and the local feedback/extension framework.
 ## Release verification
 
 A fresh CI run on the current branch is the release gate. Release candidates must pass the complete macOS, Windows and Linux matrix; v1 fixture compatibility and v2 round-trip tests; renderer/export visual regression checks; SVG/raster import validation; recovery and project-save race tests; and native installer smoke tests on each supported platform. Signing, notarisation and distribution credentials are environment-specific and are not committed to this repository.

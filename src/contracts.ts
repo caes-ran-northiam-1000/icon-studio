@@ -47,8 +47,15 @@ export interface Artboard {
 }
 export interface FamilyVariant { board_id: string; size: number; style: "original" | "outline" | "dark"; overrides: string[] }
 export interface IconFamily { master_id: string; variants: FamilyVariant[] }
+export interface CanvasGuide {
+  id:string;
+  axis:"horizontal"|"vertical";
+  position:number;
+  locked:boolean;
+}
 export interface IconDocument {
   family?: IconFamily;
+  guides?: CanvasGuide[];
   format: "icon-studio"; version: number; document: DocumentMeta;
   selected: number | null; layers: Layer[]; groups: Group[];
   artboards: Artboard[]; active_artboard_id: string; active_artboard_name: string;

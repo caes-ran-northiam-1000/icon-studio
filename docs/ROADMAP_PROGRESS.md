@@ -1,0 +1,49 @@
+# Roadmap progress — branch 1000
+
+**Specification:** next_roadmap_icon_studio.md  
+**Pass date:** 2026-12-31  
+**Base commit:** 6301e5ab17e4ef2a194a11c722e0b3981b2a9d0f
+
+## Baseline
+
+GitHub Actions run [52858101708](https://github.com/caes-ran-northiam-1000/icon-studio/actions/runs/52858101708) completed successfully on the base commit. Its Windows, macOS and Ubuntu verification jobs all reported success. This is the actual branch baseline; an earlier failed run belonged to an older commit.
+
+The GitHub-connected workflow does not expose this session as a local checkout, so local shell commands are not being represented as run. The post-change CI matrix is the verification gate.
+
+## Implemented in this pass
+
+| Roadmap item | Status | Evidence in this pass |
+|---|---|---|
+| 01 — editor command/state layer | Partial | Multi-layer clipboard and path operations extracted into pure helpers with focused tests; App.tsx still owns most editor state/history. |
+| 02 — visual regression fixtures | Partial | Deterministic browser-render fixtures and a desktop browser/native comparison viewer; no automated raster-difference threshold yet. |
+| 03 — migration/recovery | Partial | Existing v1/v2 loading remains intact; guide field uses defaults. Full recovery candidate UI and IndexedDB snapshots remain open. |
+| 04 — command palette | Implemented | Search, command IDs, categories, disabled reasons, recent commands, shortcut hints, focus trap and restoration. |
+| 05 — customizable shortcuts | Implemented | Record-key UI, collision rejection, reset, platform display, versioned settings and legacy settings reads. |
+| 06 — accessibility/localization | Partial | Palette focus management, guide keyboard movement, focus-visible styles and reduced-motion handling; message catalog and second locale remain open. |
+| 07 — rulers/guides/snapping | Implemented | Document-persisted normalized guides, lock/move/remove, arrow-key movement, native validation and zoom-aware edge/center snapping. Guides are excluded from artwork renderers. |
+| 08 — precision transforms | Partial | Numeric position/size controls, group-aware bounds and align/distribute commands; independent non-uniform scaling and reference-point editing remain open. |
+| 09 — advanced path editing | Implemented for supported path subset | Corner/smooth/symmetric nodes, handle semantics, arbitrary cubic segment split, reverse/open/close, 512-node editing and regression tests. Supported commands remain absolute M/L/C/Z. |
+| 14 — reusable component library | Partial | Browser deletion is now wired through the shared storage abstraction; version previews, usage search and instance overrides remain open. |
+| 19 — quality checker | Partial | Advisory bounds, tiny-detail, contrast and stroke-outlier checks; alignment checks and user-configurable thresholds remain open. |
+| 20 — optical inspection | Partial | Common-size intrinsic SVG previews and light/dark/transparent/custom backgrounds; renderer comparison is visual, not automated pixel-diff output. |
+| 25 — project comparison | Partial | Stable-ID added/removed/modified layer diff, side-by-side previews and undoable full-snapshot restore; selective layer restore and field-level merge remain open. |
+
+## Existing roadmap foundations retained
+
+The base branch already contained icon-family generation, a SQLite desktop asset index and metadata, browser/local project versions, portable project packages, export profiles, batch export progress, About diagnostics and the three-platform CI workflow. This pass extends them only where stated above; their existence is not counted as newly implemented work.
+
+## Remaining initiatives
+
+Initiatives 10–13, 15–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence. In particular, this pass does not claim live Boolean groups, effect stacks, shared styles, dependency-aware kit merges, full SVG-to-editable conversion, cancellable export queue/history, color-vision simulations, version diff/merge, annotation threads, collaboration, large-document benchmarks or an extension registry.
+
+## Compatibility decisions
+
+- Keep format: icon-studio and project version 2 unchanged.
+- Add guides as an optional TypeScript field and a serde-defaulted Rust field; old files load with no guides.
+- Keep guides outside SVG/PNG artwork rendering.
+- Store shortcut overrides as a version 1 envelope; continue reading the prior unversioned settings object.
+- Do not change bundle identity, application data roots or existing user artwork.
+
+## Files changed in this pass
+
+See the commit file list. Tests are added for guide geometry, guide persistence/validation, multi-layer clipboard, shortcut sanitization, browser component deletion, Bézier editing, quality checks, size inspection and visual-render fixtures.

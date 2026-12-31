@@ -34,6 +34,14 @@ export async function saveComponent(name:string,layers:UserComponent["layers"],g
   localStorage.setItem("icon-studio:components",JSON.stringify(components));
   return component;
 }
+
+export async function deleteComponent(id:string):Promise<boolean> {
+  if(isDesktop()) return api.deleteComponent(id);
+  const components=await listComponents(),remaining=components.filter(component=>component.id!==id);
+  if(remaining.length===components.length)return false;
+  localStorage.setItem("icon-studio:components",JSON.stringify(remaining));
+  return true;
+}
 export function refreshLinkedComponents(doc:IconDocument,components:UserComponent[]):IconDocument {
   const next=structuredClone(doc);
   for(const layers of [next.layers,...next.artboards.map(b=>b.layers)]) {

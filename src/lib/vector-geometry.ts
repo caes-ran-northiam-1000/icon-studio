@@ -95,3 +95,21 @@ export function geometryBounds(layer:Layer,size:number) {
   return {left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),
     top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};
 }
+
+/** Bounds for picking, marquee selection and quality checks, including parent group transforms. */
+export function layerBounds(layer:Layer,groups:import("../contracts").Group[],size:number) {
+  const rings=primitive(layer,size);
+  if(!rings.length) return null;
+  const group=layer.group_id ? groups.find(item=>item.id===layer.group_id) : undefined;
+  const points=rings.flatMap(ring=>ring.map(point=>{
+    const local=transformPoint(point,layer.effects.transform,size);
+    return group ? transformPoint(local,group.transform,size) : local;
+  }));
+  if(!points.length) return null;
+  return {
+    left:Math.min(...points.map(p=>p[0])),
+    right:Math.max(...points.map(p=>p[0])),
+    top:Math.min(...points.map(p=>p[1])),
+    bottom:Math.max(...points.map(p=>p[1])),
+  };
+}

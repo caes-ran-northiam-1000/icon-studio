@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatBezierPath, formatPolygonPath, insertBezierNode, insertPathNode,
-  parseBezierPath, parsePolygonPath,
+  bezierNodeMode, moveBezierHandle, formatBezierPath, formatPolygonPath, insertBezierNode, insertBezierNodeAt, insertPathNode,
+  parseBezierPath, parsePolygonPath, reverseBezierPath, setBezierNodeMode,
 } from "./path-editor";
 
 describe("polygon compatibility helpers", () => {
@@ -79,9 +79,9 @@ describe("Bezier path editing", () => {
     expect(split).toHaveLength(4);
     expect(split[3].x).toBeCloseTo(15);
     expect(split[3].y).toBeCloseTo(15);
-    expect(insertBezierNode(Array.from({length:32},(_,i)=>({
+    expect(insertBezierNode(Array.from({length:512},(_,i)=>({
       x:i,y:i,inHandle:{x:i,y:i},outHandle:{x:i,y:i},
-    })),false)).toHaveLength(32);
+    })),false)).toHaveLength(512);
   });
 
   it("rejects malformed, relative, unsupported and unsafe path input", () => {
@@ -90,5 +90,65 @@ describe("Bezier path editing", () => {
     expect(parseBezierPath("M 1 1 A 2 2 0 0 1 4 4")).toBeNull();
     expect(parseBezierPath('M 1 1 C 2 2 3 3 4 4" onload="x')).toBeNull();
     expect(parseBezierPath("M 1 1 L NaN 4")).toBeNull();
+  });
+});
+
+describe("advanced node operations",()=>{
+  it("splits a selected middle segment instead of always splitting the last segment",()=>{
+    const parsed=parseBezierPath("M 0 0 L 30 0 L 60 0 L 90 0")!;
+    const split=insertBezierNodeAt(parsed.nodes,false,0);
+    expect(split).toHaveLength(4);
+    expect(split[1].x).toBeCloseTo(15);
+    expect(split[1].y).toBeCloseTo(0);
+    expect(split[2].x).toBe(30);
+  });
+
+  it("supports corner, smooth and symmetric node behavior",()=>{
+    const nodes=parseBezierPath("M 0 0 C 10 0 20 10 30 10 C 40 10 50 20 60 20")!.nodes;
+    const corner=setBezierNodeMode(nodes,1,"corner");
+    expect(corner[1].inHandle).toEqual({x:30,y:10});
+    expect(corner[1].outHandle).toEqual({x:30,y:10});
+    const symmetric=setBezierNodeMode(nodes,1,"symmetric");
+    expect(bezierNodeMode(symmetric[1])).toBe("symmetric");
+    const smooth=setBezierNodeMode(nodes,1,"smooth");
+    expect(["smooth","symmetric"]).toContain(bezierNodeMode(smooth[1]));
+  });
+
+  it("reverses curves by exchanging in/out handles and retaining the same node geometry",()=>{
+    const parsed=parseBezierPath("M 0 0 C 10 0 20 10 30 10 C 40 10 50 20 60 20")!;
+    const reversed=reverseBezierPath(parsed.nodes);
+    expect(reversed[0].x).toBe(60);
+    expect(reversed[0].outHandle).toEqual(parsed.nodes[2]?.inHandle);
+    expect(reversed[1].inHandle).toEqual(parsed.nodes[1]?.outHandle);
+    const roundTrip=reverseBezierPath(reversed);
+    expect(roundTrip).toEqual(parsed.nodes);
+  });
+});
+
+describe("mode-aware Bézier handle editing",()=>{
+  it("keeps corner handles independent",()=>{
+    const nodes=parseBezierPath("M 0 0 C 10 0 20 10 30 10")!.nodes;
+    const moved=moveBezierHandle(nodes,1,"in",{x:25,y:16});
+    expect(moved[1]!.inHandle).toEqual({x:25,y:16});
+    expect(moved[1]!.outHandle).toEqual(nodes[1]!.outHandle);
+  });
+  it("keeps smooth handles collinear and preserves the opposite length",()=>{
+    const nodes=parseBezierPath("M 0 0 C 15 0 20 10 30 10 C 34 10 50 20 60 20")!.nodes;
+    const smooth=setBezierNodeMode(nodes,1,"smooth");
+    const oldOpposite=Math.hypot(smooth[1]!.x-smooth[1]!.inHandle.x,smooth[1]!.y-smooth[1]!.inHandle.y);
+    const moved=moveBezierHandle(smooth,1,"out",{x:34,y:18});
+    const incoming={x:moved[1]!.x-moved[1]!.inHandle.x,y:moved[1]!.y-moved[1]!.inHandle.y};
+    const outgoing={x:moved[1]!.outHandle.x-moved[1]!.x,y:moved[1]!.outHandle.y-moved[1]!.y};
+    expect(Math.abs(incoming.x*outgoing.y-incoming.y*outgoing.x)).toBeCloseTo(0,5);
+    expect(Math.hypot(incoming.x,incoming.y)).toBeCloseTo(oldOpposite,5);
+  });
+  it("mirrors symmetric handles at equal lengths",()=>{
+    const nodes=parseBezierPath("M 0 0 C 10 0 20 10 30 10 C 40 10 50 20 60 20")!.nodes;
+    const symmetric=setBezierNodeMode(nodes,1,"symmetric");
+    const moved=moveBezierHandle(symmetric,1,"in",{x:26,y:18});
+    const first=Math.hypot(moved[1]!.x-moved[1]!.inHandle.x,moved[1]!.y-moved[1]!.inHandle.y);
+    const second=Math.hypot(moved[1]!.outHandle.x-moved[1]!.x,moved[1]!.outHandle.y-moved[1]!.y);
+    expect(first).toBeCloseTo(second,5);
+    expect(moved[1]!.outHandle).toEqual({x:34,y:2});
   });
 });

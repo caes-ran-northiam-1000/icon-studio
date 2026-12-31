@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLayer, starterDocument } from "../contracts";
-import { combineGeometry, geometryPath, layerGeometry } from "./vector-geometry";
+import { combineGeometry, geometryPath, layerBounds, layerGeometry } from "./vector-geometry";
 import { createFamily, syncFamily } from "./icon-family";
 import { refreshLinkedComponents } from "./studio-storage";
 import { exportBrowserBundle } from "./studio-export";
@@ -23,6 +23,31 @@ describe("studio vector workflow",()=>{
     expect(geometryPath(layerGeometry(layer,100))).toContain("150");
   });
 });
+describe("group-aware canvas bounds",()=>{
+  it("includes both layer and group offsets in the resulting bounds",()=>{
+    const doc=starterDocument(),layer=createLayer("Rect","path");
+    layer.base.padding.amount=0;
+    layer.base.custom_path="M 0 0 L 20 0 L 20 40 L 0 40 Z";
+    layer.effects.transform.offset_x=.1;layer.group_id="g";
+    doc.groups=[{id:"g",name:"Group",visible:true,locked:false,opacity:1,
+      transform:{rotation:0,scale:1,offset_x:.5,offset_y:.2},layer_ids:[layer.id]}];
+    expect(layerBounds(layer,doc.groups,100)).toEqual({left:60,right:80,top:20,bottom:60});
+  });
+  it("accounts for group rotation around the canvas center",()=>{
+    const layer=createLayer("Rect","path");
+    layer.base.padding.amount=0;
+    layer.base.custom_path="M 0 0 L 20 0 L 20 40 L 0 40 Z";
+    layer.group_id="g";
+    const groups=[{id:"g",name:"Group",visible:true,locked:false,opacity:1,
+      transform:{rotation:90,scale:1,offset_x:0,offset_y:0},layer_ids:[layer.id]}];
+    const bounds=layerBounds(layer,groups,100)!;
+    expect(bounds.left).toBeCloseTo(60);
+    expect(bounds.right).toBeCloseTo(100);
+    expect(bounds.top).toBeCloseTo(0);
+    expect(bounds.bottom).toBeCloseTo(20);
+  });
+});
+
 describe("family workflow",()=>{
   it("syncs master edits while preserving marked layer overrides",()=>{
     const doc=createFamily(starterDocument(),[24,48],["original"]);
