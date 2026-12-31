@@ -234,6 +234,25 @@ pub fn list_assets(app:AppHandle)->Result<Vec<AssetEntry>,String>{
     crate::asset_index::sync(&root,result)
 }
 
+
+#[tauri::command]
+pub fn read_asset_text(path:String,app:AppHandle)->Result<String,String>{
+    let root=asset_root(&app)?.canonicalize().map_err(|e|CommandError::Io(e).to_string())?;
+    let candidate=root.join(Path::new(&path));
+    let file=candidate.canonicalize().map_err(|e|CommandError::Io(e).to_string())?;
+    if !file.starts_with(&root){return Err(CommandError::Asset("Asset path is outside the managed library".into()).to_string());}
+    if file.extension().and_then(|value|value.to_str()).map(|value|value.eq_ignore_ascii_case("svg"))!=Some(true){
+        return Err(CommandError::Asset("Only managed SVG assets can be read as text".into()).to_string());
+    }
+    let metadata=file.metadata().map_err(|e|CommandError::Io(e).to_string())?;
+    if !metadata.is_file()||metadata.len()>5*1024*1024{
+        return Err(CommandError::Asset("SVG must be a regular file no larger than 5 MB".into()).to_string());
+    }
+    let source=fs::read_to_string(file).map_err(|e|CommandError::Io(e).to_string())?;
+    safe_svg(&source)?;
+    Ok(source)
+}
+
 #[tauri::command]
 pub fn import_asset(source:String,app:AppHandle)->Result<AssetEntry,String>{
     let source=PathBuf::from(source);

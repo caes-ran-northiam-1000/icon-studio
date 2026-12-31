@@ -26,6 +26,7 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 | 11 — advanced stroke controls | Partial | Browser and native SVG renderers now preserve a validated miter limit (1–20) with a legacy-safe default of 4; convert-to-outline and stroke alignment remain open. |
 | 24 — color management/accessibility previews | Partial | Size inspection now offers approximate protanopia, deuteranopia, tritanopia and monochromacy simulations with no source/export mutation; color-space conversion and ICC-aware export remain open. |
 | 14 — reusable component library | Partial | Browser deletion is now wired through the shared storage abstraction; version previews, usage search and instance overrides remain open. |
+| 17 — SVG import and editable conversion | Partial | Added import conversion for path commands M/L/C/Z, rect, circle, ellipse, line, polygon and polyline, basic transforms, inherited styles and simple linear/radial gradients. The sanitized original is retained as a hidden fallback layer; unsupported text, filters, masks, non-uniform/skew transforms and unsupported path commands are reported. |
 | 16 — asset search/tagging/organization | Partial | Category and file-kind filters, name/size/type sorting, multi-selection and bulk category/tag edits reuse the current SQLite and IndexedDB metadata paths; paginated search and thumbnail/list modes remain open. |
 | 19 — quality checker | Partial | Advisory bounds, tiny-detail, contrast and stroke-outlier checks with per-project configurable thresholds; alignment checks and dedicated color-management calibration remain open. |
 | 20 — optical inspection | Partial | Common-size intrinsic SVG previews and light/dark/transparent/custom backgrounds; renderer comparison is visual, not automated pixel-diff output. |
@@ -41,7 +42,7 @@ The base branch already contained icon-family generation, a SQLite desktop asset
 
 ## Remaining initiatives
 
-Initiatives 10–13, 15, 17–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence; items 22 and 23 now have partial implementations documented above. In particular, this pass does not claim live Boolean groups, effect stacks, shared styles, dependency-aware kit merges, full SVG-to-editable conversion, persistent export queue/retry and immutable archived-document replay for export history, color-vision simulations, version diff/merge, annotation threads, collaboration, large-document benchmarks or an extension registry.
+Initiatives 10–13, 15, 17–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence; items 22 and 23 now have partial implementations documented above. In particular, this pass does not claim live Boolean groups, effect stacks, shared styles, dependency-aware kit merges, full SVG-to-editable conversion for text, filters, masks and extended path commands; persistent export queue/retry and immutable archived-document replay for export history, color-vision simulations, version diff/merge, annotation threads, collaboration, large-document benchmarks or an extension registry.
 
 ## Compatibility decisions
 

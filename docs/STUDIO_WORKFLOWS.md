@@ -63,3 +63,8 @@ The stroke inspector exposes a miter limit from 1 to 20. Both browser SVG previe
 ## Color-vision inspection
 
 In Studio tools → Size inspection, choose a protanopia, deuteranopia, tritanopia or monochromacy simulation. The transformation is an approximate visual review aid applied to the preview SVG colors; it does not write to the document or modify any exported artwork. It currently recolors explicit hexadecimal SVG colors and is not an ICC or color-managed proof.
+
+
+## Editable SVG import
+
+Importing an SVG offers an editable conversion path. Supported elements include paths using absolute M/L/C/Z commands, rectangles, circles, ellipses, lines, polygons and polylines. The importer maps the source viewBox to the 512px document canvas, retains simple group transforms, inline fill/stroke styles and basic linear/radial gradients, and reports unsupported elements or transforms. The original SVG is retained in the asset library and attached as a hidden fallback layer so users can reveal it for reference. Text, filters, masks, CSS stylesheets, external resources, skew/non-uniform transforms and extended/relative path commands are not converted in this pass.

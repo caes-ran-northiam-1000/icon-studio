@@ -38,6 +38,7 @@ export const api={
   importIconifyIcon:(iconId:string)=>call<IconifyImportResult>("import_iconify_icon",{iconId}),
   listIconifyAttributions:()=>call<IconifyAttribution[]>("list_iconify_attributions"),
   importAsset:(source:string)=>call<AssetEntry>("import_asset",{source}),
+  readAssetText:(path:string)=>call<string>("read_asset_text",{path}),
   setAssetMetadata:(path:string,category:string,tags:string[])=>call<void>("set_asset_metadata",{path,category,tags}),
   deleteAsset:(path:string)=>call<boolean>("delete_asset",{path}),
   exportFile:(document:IconDocument,path:string,format:string,size:number)=>call<string>("export_file",{document,path,format,size}),

@@ -49,6 +49,7 @@ This branch now also includes:
 - Cooperative export cancellation in browser and Tauri desktop workflows, including job IDs, progress scoping, native cancellation checkpoints, partial-result reporting and cancellation-safe ZIP download behavior.
 - A validated per-layer stroke miter limit with a legacy-compatible default, shared by browser SVG previews and native Rust rendering.
 - Approximate protanopia/deuteranopia/tritanopia/monochromacy preview simulations in size inspection; source artwork and export output are untouched.
+- Editable SVG import for common paths and primitives with basic transforms and gradients, unsupported-feature reporting and a retained hidden original-source fallback. The native text-read command is confined to sanitized SVG assets under the managed library.
 - Bounded local export history with canonical document fingerprints, recipe/settings versions, timestamps, output locations and per-file results; rerun is explicitly against the current document, while archived snapshots are not retained.
 
 These are additive changes to the existing v2 model. Older v1 and v2 projects default to an empty guide list; guides remain editor-only and are ignored by artwork renderers.

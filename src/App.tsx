@@ -28,6 +28,7 @@ import { checkIconQuality, DEFAULT_QUALITY_OPTIONS, normalizeQualityOptions, typ
 import { clearBrowserRecovery, loadBrowserRecovery, saveBrowserRecovery, type BrowserRecoverySnapshot } from "./lib/browser-recovery";
 import { addCanvasGuide, moveCanvasGuide, removeCanvasGuide, setCanvasGuideLocked, snapBoundsToGuides } from "./lib/guides";
 import { filterAndSortAssets, type AssetSort } from "./lib/asset-library";
+import { importSvgDocument } from "./lib/svg-import";
 import CommandPalette from "./features/commands/CommandPalette";
 import type { PaletteCommand } from "./features/commands/CommandPalette";
 import type { AppInfo, Artboard, AssetEntry, CanvasGuide, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
@@ -664,12 +665,26 @@ function App() {
       setStatus(`Exported ${output.split(/[\\/]/).pop()}`); setError(null);
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
+  const openEditableSvg = (asset:AssetEntry,source:string)=>{
+    if(!window.confirm("Convert the supported SVG shapes into editable layers? Unsupported features will be listed, and the original SVG will remain in the asset library as a hidden fallback layer."))return;
+    try{
+      const result=importSvgDocument(source,asset.name+".svg",asset.path);
+      commit(result.document,"Imported SVG · "+result.imported+" editable shape(s)");
+      setFilePath(null);setPanel("layers");setInspectorTab("layer");
+      setError(result.unsupported.length
+        ?result.unsupported.length+" SVG feature(s) were not converted. The original SVG is retained as a hidden fallback layer."
+        :null);
+      setStatus("Imported "+result.imported+" editable SVG shape(s)");
+    }catch(error){setError(error instanceof Error?error.message:String(error));}
+  };
   const importAsset = async () => {
     if (!isDesktop()) { assetInputRef.current?.click(); return; }
     try {
       const path = await open({ multiple: false, filters: [{ name: "Images and vectors", extensions: ["svg","png","jpg","jpeg","bmp","ico"] }] });
       if (typeof path !== "string") return;
-      await api.importAsset(path); setAssets(await api.listAssets()); setStatus("Asset imported");
+      const asset=await api.importAsset(path);
+      setAssets(await api.listAssets());setStatus("Asset imported");
+      if(asset.kind==="svg")openEditableSvg(asset,await api.readAssetText(asset.path));
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
   const editSelectedAssetMetadata = async () => {
@@ -1754,8 +1769,10 @@ function App() {
       <input ref={assetInputRef} type="file" accept=".svg,.png,.jpg,.jpeg,.bmp,.ico" hidden onChange={async event=>{
         const file=event.target.files?.[0];event.target.value="";
         if(!file)return;
-        try {const asset=await importBrowserAsset(file);setAssets(await hydrateBrowserAssets());setStatus(`Imported ${asset.name}`);setPanel("assets");}
-        catch(error){setError(error instanceof Error?error.message:String(error));}
+        try {
+          const asset=await importBrowserAsset(file);setAssets(await hydrateBrowserAssets());setStatus(`Imported ${asset.name}`);setPanel("assets");
+          if(asset.kind==="svg")openEditableSvg(asset,await file.text());
+        }catch(error){setError(error instanceof Error?error.message:String(error));}
       }}/>
       <input ref={projectInputRef} type="file" accept=".icstudio,.json,application/json" hidden onChange={async event=>{
         const file=event.target.files?.[0]; event.target.value="";

@@ -56,7 +56,7 @@ pub fn run() {
             get_document, update_document, render_preview, render_document_preview, open_project, save_project,
             geometry::combine_shapes, portable::save_package, portable::open_package,
             portable::list_versions, portable::save_version, portable::load_version,
-            list_presets, list_assets, set_asset_metadata, asset_thumbnail, import_asset, delete_asset, export_file, list_fonts, list_font_weights, app_info,
+            list_presets, list_assets, set_asset_metadata, asset_thumbnail, import_asset, read_asset_text, delete_asset, export_file, list_fonts, list_font_weights, app_info,
             export_batch::export_batch, export_batch::cancel_export_batch, catalog::list_glyphs, catalog::list_symbols,
             iconify::search_iconify_icons, iconify::import_iconify_icon, iconify::list_iconify_attributions,
             session::get_settings, session::set_settings,
