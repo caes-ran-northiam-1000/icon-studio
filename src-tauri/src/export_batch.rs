@@ -1,11 +1,24 @@
 use crate::{model::IconDocument,render};
 use serde::Serialize;
-use std::{collections::HashSet,fs,io::Write,path::{Path,PathBuf}};
+use std::{collections::{HashMap,HashSet},fs,io::Write,path::{Path,PathBuf},sync::{Arc,Mutex,OnceLock,atomic::{AtomicBool,Ordering}}};
 use serde_json::{json,Value};
 use tauri::{AppHandle,Manager,Emitter};
 
 #[derive(Debug,Serialize)]
-pub struct BatchExportReport{pub written:Vec<String>,pub skipped:Vec<String>,pub failed:Vec<String>}
+pub struct BatchExportReport{pub written:Vec<String>,pub skipped:Vec<String>,pub failed:Vec<String>,pub cancelled:bool}
+
+static ACTIVE_EXPORTS:OnceLock<Mutex<HashMap<String,Arc<AtomicBool>>>>=OnceLock::new();
+fn active_exports()->&'static Mutex<HashMap<String,Arc<AtomicBool>>>{ACTIVE_EXPORTS.get_or_init(||Mutex::new(HashMap::new()))}
+struct ExportJobCleanup{job_id:String}
+impl Drop for ExportJobCleanup{
+    fn drop(&mut self){if let Ok(mut jobs)=active_exports().lock(){jobs.remove(&self.job_id);}}
+}
+
+#[tauri::command]
+pub fn cancel_export_batch(job_id:String)->bool{
+    active_exports().lock().ok().and_then(|jobs|jobs.get(&job_id).cloned())
+        .map(|flag|{flag.store(true,Ordering::Release);true}).unwrap_or(false)
+}
 
 fn safe_name(raw:&str)->String{
     let normalized=raw.trim().chars().map(|c|if c.is_alphanumeric()||c=='-'||c=='_'||c==' '{c}else{'_'})
@@ -145,12 +158,13 @@ fn available_path(path:&Path,policy:&str)->Option<PathBuf>{
 #[tauri::command]
 pub async fn export_batch(
     document:IconDocument,directory:String,base_name:String,formats:Vec<String>,
-    sizes:Vec<u32>,conflict:String,include_all_artboards:Option<bool>,use_artboard_size:Option<bool>,app:AppHandle
+    sizes:Vec<u32>,conflict:String,include_all_artboards:Option<bool>,use_artboard_size:Option<bool>,job_id:String,app:AppHandle
 )->Result<BatchExportReport,String>{
     document.validate().map_err(|e|e.to_string())?;
     if formats.is_empty(){return Err("Choose at least one export format".into());}
     if !["rename","overwrite","skip"].contains(&conflict.as_str()){return Err("Unsupported conflict policy".into());}
     if directory.trim().is_empty(){return Err("Choose an export destination".into());}
+    if job_id.trim().is_empty(){return Err("An export job ID is required".into());}
     if sizes.len()>32{return Err("Choose no more than 32 export sizes".into());}
     let data_root=app.path().app_data_dir().map_err(|e|e.to_string())?;
     let assets=data_root.join("assets");
@@ -166,19 +180,29 @@ pub async fn export_batch(
     let mut unique_sizes=Vec::new();
     for size in sizes{if !unique_sizes.contains(&size){unique_sizes.push(size);}}
     if unique_sizes.is_empty(){unique_sizes.push(512);}
+    let cancellation=Arc::new(AtomicBool::new(false));
+    {
+        let mut jobs=active_exports().lock().map_err(|_|"Export job registry is unavailable".to_owned())?;
+        if jobs.contains_key(&job_id){return Err("An export with this job ID is already active".into());}
+        jobs.insert(job_id.clone(),Arc::clone(&cancellation));
+    }
+    let cleanup=ExportJobCleanup{job_id:job_id.clone()};
     tauri::async_runtime::spawn_blocking(move||{
+        let _cleanup=cleanup;
         fs::create_dir_all(&dir)?;
-        let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new()};
+        let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new(),cancelled:false};
         let documents=export_documents(&document,include_all_artboards);
         let total=documents.len();
-        let _=app.emit("studio-export-progress",json!({"completed":0,"total":total,"label":"Preparing"}));
+        let _=app.emit("studio-export-progress",json!({"jobId":job_id,"completed":0,"total":total,"label":"Preparing"}));
         let referenced_assets:HashSet<String>=documents.iter().flat_map(|(_,doc)|doc.layers.iter())
             .filter(|layer|layer.overlay.kind=="file")
             .map(|layer|layer.overlay.file_path.clone()).collect();
         let mut used_stems=HashSet::new();
         for (index,(artboard_label,artboard_document)) in documents.into_iter().enumerate() {
+            if cancellation.load(Ordering::Acquire){report.cancelled=true;break;}
             let stem=export_stem(&name,artboard_label.as_deref(),index,&mut used_stems);
             for format in &unique {
+                if cancellation.load(Ordering::Acquire){report.cancelled=true;break;}
                 if format=="svg" {
                     let requested=dir.join(format!("{stem}.svg"));
                     match available_path(&requested,&conflict) {
@@ -199,6 +223,7 @@ pub async fn export_batch(
                     vec![artboard_document.document.canvas_size]
                 } else { unique_sizes.clone() };
                 for size in &board_sizes {
+                    if cancellation.load(Ordering::Acquire){report.cancelled=true;break;}
                     let supported=supported_size(format,*size);
                     if !supported{
                         if index==0{report.failed.push(format!("Unsupported {format} size: {size}px"));}
@@ -214,10 +239,14 @@ pub async fn export_batch(
                     }
                 }
             }
-            let _=app.emit("studio-export-progress",json!({"completed":index+1,"total":total,"label":artboard_label.unwrap_or_else(|| "Main artboard".into())}));
+            let _=app.emit("studio-export-progress",json!({"jobId":job_id,"completed":index+1,"total":total,"label":artboard_label.unwrap_or_else(|| "Main artboard".into())}));
+            if report.cancelled{break;}
         }
-        if let Err(error)=export_iconify_credits(&data_root,&dir,&conflict,&referenced_assets,&mut report){
-            report.failed.push(format!("Iconify attribution export: {error}"));
+        if cancellation.load(Ordering::Acquire){report.cancelled=true;}
+        if !report.cancelled {
+            if let Err(error)=export_iconify_credits(&data_root,&dir,&conflict,&referenced_assets,&mut report){
+                report.failed.push(format!("Iconify attribution export: {error}"));
+            }
         }
         if !report.written.is_empty(){
             let manifest=json!({
@@ -226,6 +255,7 @@ pub async fn export_batch(
                 "generated_at":chrono::Utc::now().to_rfc3339(),
                 "document":{"name":document.document.name,"author":document.document.author},
                 "export":{"formats":unique,"sizes":unique_sizes,"include_all_artboards":include_all_artboards,"use_artboard_size":use_artboard_size.unwrap_or(false),"conflict_policy":conflict},
+                "cancelled":report.cancelled,
                 "files":report.written,
                 "skipped":report.skipped,
                 "failed":report.failed
@@ -328,7 +358,7 @@ mod naming_and_attribution_tests {
             "asset_path":"user/iconify-mdi-camera.svg"
         }]);
         fs::write(data.path().join("iconify-attributions.json"),serde_json::to_vec(&records).unwrap()).unwrap();
-        let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new()};
+        let mut report=BatchExportReport{written:Vec::new(),skipped:Vec::new(),failed:Vec::new(),cancelled:false};
         let referenced=HashSet::from(["user/iconify-mdi-home.svg".to_owned()]);
         export_iconify_credits(data.path(),output.path(),"rename",&referenced,&mut report).unwrap();
         let json=fs::read_to_string(output.path().join("ICONIFY_ATTRIBUTIONS.json")).unwrap();
@@ -338,5 +368,24 @@ mod naming_and_attribution_tests {
         assert!(notice.contains("Apache-2.0"));
         assert!(notice.contains("Material Design Icons"));
         assert_eq!(report.written.len(),2);
+    }
+}
+
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+
+    #[test]
+    fn cancellation_only_marks_a_registered_export_job() {
+        let job_id = "unit-test-export-cancel".to_owned();
+        let flag = Arc::new(AtomicBool::new(false));
+        active_exports().lock().unwrap().insert(job_id.clone(), Arc::clone(&flag));
+
+        assert!(cancel_export_batch(job_id.clone()));
+        assert!(flag.load(Ordering::Acquire));
+        assert!(!cancel_export_batch("unit-test-missing-export".into()));
+
+        active_exports().lock().unwrap().remove(&job_id);
     }
 }

@@ -7,7 +7,7 @@ async function call<T>(command:string,args?:Record<string,unknown>):Promise<T>{
   if(!isDesktop())throw new Error("This operation is available in the desktop application.");
   return invoke<T>(command,args);
 }
-export interface BatchExportReport { written:string[]; skipped:string[]; failed:string[] }
+export interface BatchExportReport { written:string[]; skipped:string[]; failed:string[]; cancelled:boolean }
 export const api={
   renderDocumentPreview:(document:IconDocument)=>call<string>("render_document_preview",{document}),
   assetThumbnail:(path:string)=>call<string|null>("asset_thumbnail",{path}),
@@ -41,8 +41,9 @@ export const api={
   setAssetMetadata:(path:string,category:string,tags:string[])=>call<void>("set_asset_metadata",{path,category,tags}),
   deleteAsset:(path:string)=>call<boolean>("delete_asset",{path}),
   exportFile:(document:IconDocument,path:string,format:string,size:number)=>call<string>("export_file",{document,path,format,size}),
-  exportBatch:(document:IconDocument,directory:string,baseName:string,formats:string[],sizes:number[],conflict:string,includeAllArtboards=false,useArtboardSize=false)=>
-    call<BatchExportReport>("export_batch",{document,directory,baseName,formats,sizes,conflict,includeAllArtboards,useArtboardSize}),
+  exportBatch:(document:IconDocument,directory:string,baseName:string,formats:string[],sizes:number[],conflict:string,jobId:string,includeAllArtboards=false,useArtboardSize=false)=>
+    call<BatchExportReport>("export_batch",{document,directory,baseName,formats,sizes,conflict,jobId,includeAllArtboards,useArtboardSize}),
+  cancelExportBatch:(jobId:string)=>call<boolean>("cancel_export_batch",{jobId}),
   appInfo:()=>call<AppInfo>("app_info"),
   getSettings:()=>call<Record<string,unknown>>("get_settings"),
   setSettings:(settings:Record<string,unknown>)=>call<void>("set_settings",{settings}),

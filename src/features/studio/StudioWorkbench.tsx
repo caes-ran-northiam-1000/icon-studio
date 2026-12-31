@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlignCenter, Archive, Box, Check, ChevronRight, Circle, Copy, Download, Eye, FileClock, FolderOpen, MessageSquare,
   Layers3, Link2, Package, PenTool, RefreshCw, Save, Shapes, Sparkles, X } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -7,7 +7,7 @@ import type { AssetEntry, FamilyVariant, IconDocument, PresetEntry, ReviewAnnota
 import { api, isDesktop } from "../../lib/bridge";
 import { downloadBlob } from "../../lib/browser-files";
 import { allBoards, createFamily, syncFamily } from "../../lib/icon-family";
-import { exportBrowserBundle, boardDocument } from "../../lib/studio-export";
+import { ExportCancelledError, exportBrowserBundle, boardDocument } from "../../lib/studio-export";
 import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../lib/studio-storage";
 import { localPreview } from "../../lib/preview";
 import { OPTICAL_INSPECTION_SIZES, renderPreviewAtSize } from "../../lib/size-inspection";
@@ -118,6 +118,9 @@ export default function StudioWorkbench(props:Props) {
   const [all,setAll]=useState(false);
   const [boardSize,setBoardSize]=useState(Boolean(doc.family));
   const [busy,setBusy]=useState(false);
+  const [activeExportJob,setActiveExportJob]=useState<string|null>(null);
+  const [cancelRequested,setCancelRequested]=useState(false);
+  const activeExportRef=useRef<{jobId:string;controller:AbortController|null}|null>(null);
   const [progress,setProgress]=useState({done:0,total:1,label:""});
   const [conflict,setConflict]=useState<"rename"|"skip"|"overwrite">("rename");
   const [inspectionBackground,setInspectionBackground]=useState<"light"|"dark"|"transparent"|"custom">("light");
@@ -188,28 +191,57 @@ export default function StudioWorkbench(props:Props) {
     try{setRecipes(deleteExportRecipe(recipe.id));setMessage("Deleted export recipe.");}
     catch(error){setMessage(error instanceof Error?error.message:String(error));}
   };
+  const cancelExport=async()=>{
+    const active=activeExportRef.current;
+    if(!active)return;
+    setCancelRequested(true);
+    if(active.controller){active.controller.abort();return;}
+    try{
+      const accepted=await api.cancelExportBatch(active.jobId);
+      if(!accepted)setMessage("The export has already finished or is completing its final manifest.");
+      else setMessage("Cancellation requested. Completed files will be kept.");
+    }catch(error){
+      setCancelRequested(false);
+      setMessage(error instanceof Error?error.message:String(error));
+    }
+  };
   const exportBundle=async()=>{
     const sizes=parseSizes(exportSizes);
     if(!formats.length) throw new Error("Select at least one format.");
     if(!exportBaseName.trim())throw new Error("Enter an output filename.");
     if(!isDesktop() && formats.some(f=>f==="ico"||f==="icns")) throw new Error("ICO and ICNS require the desktop app.");
     const baseName=exportBaseName.trim().replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").slice(0,80);
-    setBusy(true);setProgress({done:0,total:1,label:"Preparing"});
+    setBusy(true);setCancelRequested(false);setProgress({done:0,total:1,label:"Preparing"});
     let unlisten:(()=>void)|undefined;
+    let controller:AbortController|null=null;
+    let jobId:string|null=null;
     try {
       if(isDesktop()){
         const directory=await open({directory:true,multiple:false,title:"Choose export folder"});
         if(typeof directory!=="string") return;
-        unlisten=await listen<{completed:number;total:number;label:string}>("studio-export-progress",event=>
-          setProgress({done:event.payload.completed,total:event.payload.total,label:event.payload.label}));
-        const result=await api.exportBatch(doc,directory,baseName,formats,sizes,conflict,all,boardSize);
-        setMessage(`Created ${result.written.length} files · ${result.skipped.length} skipped · ${result.failed.length} failed.`+
-          (result.failed.length?" "+result.failed.join("; "):""));
+        jobId=crypto.randomUUID();
+        unlisten=await listen<{jobId:string;completed:number;total:number;label:string}>("studio-export-progress",event=>{
+          if(event.payload.jobId===jobId)setProgress({done:event.payload.completed,total:event.payload.total,label:event.payload.label});
+        });
+        // Publish the cancel control immediately before invoking the command; there is no
+        // user-interleavable await between publishing the ID and starting native work.
+        activeExportRef.current={jobId,controller:null};setActiveExportJob(jobId);
+        const result=await api.exportBatch(doc,directory,baseName,formats,sizes,conflict,jobId,all,boardSize);
+        setMessage((result.cancelled?"Export cancelled · ":"Created ")+result.written.length+" files · "+result.skipped.length+" skipped · "+result.failed.length+" failed."+
+          (result.failed.length?" "+result.failed.join("; "):"")+(result.cancelled?" Completed files were kept.":""));
       }else{
-        const blob=await exportBrowserBundle(doc,formats,sizes,all,(done,total)=>setProgress({done,total,label:"Rendering"}),boardSize,baseName);
+        jobId=crypto.randomUUID();controller=new AbortController();
+        activeExportRef.current={jobId,controller};setActiveExportJob(jobId);
+        const blob=await exportBrowserBundle(doc,formats,sizes,all,(done,total)=>setProgress({done,total,label:"Rendering"}),boardSize,baseName,controller.signal);
         downloadBlob(blob,baseName+"-icons.zip");setMessage("Export bundle downloaded.");
       }
-    }finally{unlisten?.();setBusy(false);}
+    }catch(error){
+      if(error instanceof ExportCancelledError || controller?.signal.aborted){
+        setMessage("Export cancelled. No incomplete ZIP was downloaded.");
+      }else throw error;
+    }finally{
+      unlisten?.();activeExportRef.current=null;setActiveExportJob(null);setCancelRequested(false);setBusy(false);
+    }
   };
   const match=(name:string)=>name.toLowerCase().includes(query.toLowerCase());
   const boardDocs=useMemo(()=>new Map(boards.map(b=>[b.id,boardDocument(doc,b.id)])),[doc,boards]);
@@ -473,7 +505,8 @@ export default function StudioWorkbench(props:Props) {
             <div className="section-caption">PIXEL PREVIEW</div>
             <div className="studio-pixels">{[16,32,64,128].map(size=><div key={size}><SceneThumb width={size} height={size} document={boardDocs.get(doc.active_artboard_id)!}/><small>{size}px</small></div>)}</div>
             <button className="export-button" disabled={busy} onClick={()=>void run(exportBundle)}><Download size={16}/>{busy?`Exporting ${progress.done}/${progress.total}`:"Export bundle"}</button>
-            {busy&&<progress value={progress.done} max={progress.total}/>}
+            {busy&&activeExportJob&&<button className="quiet-button" disabled={cancelRequested} onClick={()=>void cancelExport()}>{cancelRequested?"Cancelling…":"Cancel export"}</button>}
+            {busy&&<><progress value={progress.done} max={progress.total}/><p className="field-help">{progress.label||"Preparing export"} · {progress.done}/{progress.total} tasks</p></>}
           </>}
           {message&&<div className="studio-message" role="status"><Check size={14}/><span>{message}</span></div>}
         </main>

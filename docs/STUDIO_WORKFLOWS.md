@@ -22,7 +22,7 @@ Save a selection as a reusable component, insert linked instances, and use Updat
 
 ## Export studio
 
-Choose a profile, output filename, formats, sizes and whether to export all artboards. Save the current configuration as a versioned export recipe and reuse it across projects. Recipes retain format and size choices, artboard scope and conflict handling. Family exports can use each artboard's own size. Desktop exports write files and a manifest to a selected folder, with rename, skip and overwrite conflict options. Browser exports download a ZIP containing SVG/PNG files and a manifest. ICO and ICNS export require the desktop app.
+Choose a profile, output filename, formats, sizes and whether to export all artboards. Save the current configuration as a versioned export recipe and reuse it across projects. Recipes retain format and size choices, artboard scope and conflict handling. Family exports can use each artboard's own size. Desktop exports write files and a manifest to a selected folder, with rename, skip and overwrite conflict options. During a batch, use **Cancel export** to stop future artboard/format/size work; completed files are kept and the manifest records that the job was cancelled. Browser exports download a ZIP containing SVG/PNG files and a manifest; cancellation checkpoints discard the incomplete ZIP instead of downloading a partial archive. ICO and ICNS export require the desktop app. The export workspace currently runs one job at a time; a persistent multi-job queue and per-item retry are still future work.
 
 ## Development
 

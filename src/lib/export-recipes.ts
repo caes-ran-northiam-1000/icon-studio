@@ -1,4 +1,4 @@
-import type { ExportFormat } from "../features/export/profiles";
+import { EXPORT_PROFILES, type ExportFormat } from "../features/export/profiles";
 
 export type ExportConflict="rename"|"skip"|"overwrite";
 export interface ExportRecipe {
@@ -17,6 +17,8 @@ export interface ExportRecipe {
 }
 const KEY="icon-studio:export-recipes:v1";
 const FORMATS:ExportFormat[]=["svg","png","ico","icns"];
+// Only profile-supported production sizes are persisted in reusable recipes.
+const VALID_SIZES=new Set(EXPORT_PROFILES.flatMap(profile=>profile.sizes));
 const PROFILES=new Set(["complete","ios","android","macos","windows","web","custom"]);
 const LIMIT=50;
 const safeText=(value:unknown,max:number)=>{
@@ -30,7 +32,7 @@ export function normalizeExportRecipe(value:unknown):ExportRecipe|null {
   const baseName=safeText(raw.baseName,80);
   if(raw.version!==1||!name||!baseName)return null;
   const formats=Array.isArray(raw.formats)?[...new Set(raw.formats.filter((item):item is ExportFormat=>typeof item==="string"&&FORMATS.includes(item as ExportFormat)))]:[];
-  const sizes=Array.isArray(raw.sizes)?[...new Set(raw.sizes.filter((item):item is number=>typeof item==="number"&&Number.isInteger(item)&&item>=16&&item<=2048))]:[];
+  const sizes=Array.isArray(raw.sizes)?[...new Set(raw.sizes.filter((item):item is number=>typeof item==="number"&&Number.isInteger(item)&&VALID_SIZES.has(item)))]:[];
   if(!formats.length||!sizes.length||sizes.length>32)return null;
   const createdAt=typeof raw.createdAt==="string"?raw.createdAt:new Date().toISOString();
   const updatedAt=typeof raw.updatedAt==="string"?raw.updatedAt:createdAt;
