@@ -157,14 +157,40 @@ function parseGradients(root:Element):Map<string,Fill>{
 const DEFAULT_STYLE:Style={fill:"#000000",stroke:"none",strokeWidth:0,lineCap:"round",lineJoin:"round",
   miterLimit:4,dash:"",opacity:1,fillOpacity:1,strokeOpacity:1};
 
-export function importSvgDocument(source:string,fileName="Imported SVG",assetPath?:string,canvasSize=512):SvgImportReport{
+export function validateSvgSource(source:string):Document{
   if(source.length>5*1024*1024)throw new Error("SVG files must be no larger than 5 MB.");
-  if(/<!DOCTYPE|<!ENTITY|<\s*script\b|<\s*foreignObject\b|\bon[a-z]+\s*=|javascript:/i.test(source))
+  if(/<!DOCTYPE|<!ENTITY|<\s*script\b|<\s*foreignObject\b|javascript:/i.test(source))
     throw new Error("SVG contains active or unsupported content and was not imported.");
   const parsed=new DOMParser().parseFromString(source,"image/svg+xml");
   if(parsed.querySelector("parsererror"))throw new Error("SVG markup is not well formed.");
   const root=parsed.documentElement;
   if(root.localName!=="svg")throw new Error("The selected file does not have an SVG root element.");
+  for(const element of [root,...Array.from(root.querySelectorAll("*"))]){
+    for(const attribute of Array.from(element.attributes)){
+      const name=attribute.name.toLowerCase(),value=attribute.value.trim();
+      if(name.startsWith("on"))throw new Error("SVG event-handler attributes are not allowed.");
+      if((name==="href"||name==="xlink:href")&&value&&!value.startsWith("#"))
+        throw new Error("External SVG resource references are not allowed.");
+      const urls=[...value.matchAll(/url\(\s*['"]?([^)'"]+)['"]?\s*\)/gi)];
+      if(urls.some(match=>!String(match[1]).trim().startsWith("#")))
+        throw new Error("External SVG resource references are not allowed.");
+      if(/javascript:/i.test(value))throw new Error("SVG script URLs are not allowed.");
+    }
+  }
+  for(const style of Array.from(root.querySelectorAll("style"))){
+    const css=style.textContent??"";
+    if(/@import\\b|expression\\s*\\(|javascript:/i.test(css))
+      throw new Error("External or active CSS in SVG is not allowed.");
+    for(const match of css.matchAll(/url\\(\\s*['"]?([^)'" ]+)['"]?\\s*\\)/gi)){
+      if(!String(match[1]).trim().startsWith("#"))
+        throw new Error("External SVG resource references are not allowed.");
+    }
+  }
+  return parsed;
+}
+export function importSvgDocument(source:string,fileName="Imported SVG",assetPath?:string,canvasSize=512):SvgImportReport{
+  const parsed=validateSvgSource(source);
+  const root=parsed.documentElement;
   const viewBox=(root.getAttribute("viewBox")??"").trim().split(/[\s,]+/).map(Number);
   const width=num(root.getAttribute("width"),viewBox[2]??512),height=num(root.getAttribute("height"),viewBox[3]??512);
   const box=viewBox.length===4&&viewBox.every(Number.isFinite)?{x:viewBox[0]!,y:viewBox[1]!,width:viewBox[2]!,height:viewBox[3]!}:{x:0,y:0,width,height};
@@ -172,6 +198,12 @@ export function importSvgDocument(source:string,fileName="Imported SVG",assetPat
   const fit=canvasSize/Math.max(box.width,box.height),offsetX=(canvasSize-box.width*fit)/2-box.x*fit,offsetY=(canvasSize-box.height*fit)/2-box.y*fit;
   const rootMatrix:Matrix={a:fit,b:0,c:0,d:fit,e:offsetX,f:offsetY};
   const gradients=parseGradients(root),layers:Layer[]=[],unsupported:string[]=[];
+  for(const element of Array.from(root.querySelectorAll("filter,mask,clipPath,pattern,style,textPath,use,marker"))){
+    unsupported.push((element.getAttribute("id")||element.localName)+": feature is retained only in the original SVG fallback");
+  }
+  for(const gradient of Array.from(root.querySelectorAll("linearGradient[gradientTransform],radialGradient[gradientTransform],linearGradient[gradientUnits],radialGradient[gradientUnits]"))){
+    unsupported.push((gradient.getAttribute("id")||gradient.localName)+": gradient transforms/units are not preserved");
+  }
   const walk=(element:Element,parentMatrix:Matrix,parentStyle:Style,inheritedName:string,depth:number)=>{
     if(depth>20){unsupported.push("Nested SVG groups exceeded the import depth limit.");return;}
     const tag=element.localName.toLowerCase();
@@ -212,6 +244,7 @@ export function importSvgDocument(source:string,fileName="Imported SVG",assetPat
   for(const child of [...root.children])walk(child,rootMatrix,initial,"",0);
   const document=starterDocument();
   document.document={...document.document,name:(title||fileName.replace(/\.svg$/i,"")).slice(0,120)||"Imported SVG",canvas_size:canvasSize,background:null};
+  const importedCount=layers.length;
   document.layers=layers;document.groups=[];document.artboards=[];document.selected=layers.length?0:null;
   document.active_artboard_id="main";document.active_artboard_name="Imported artwork";
   if(assetPath){
@@ -221,5 +254,5 @@ export function importSvgDocument(source:string,fileName="Imported SVG",assetPat
     if(!layers.length)document.selected=0;
   }
   if(!layers.length&&!assetPath)throw new Error("No supported editable SVG shapes were found.");
-  return {document,imported:layers.length,unsupported:[...new Set(unsupported)],viewBox:box};
+  return {document,imported:importedCount,unsupported:[...new Set(unsupported)],viewBox:box};
 }

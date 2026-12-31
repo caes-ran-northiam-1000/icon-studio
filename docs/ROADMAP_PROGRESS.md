@@ -33,8 +33,10 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 | 21 — export presets and platform packaging | Partial | Existing platform profiles extended with saved version-1 user recipes for base filename, formats, sizes, artboard scope and conflict policy; complete folder templates and recipe manifests remain open. |
 | 22 — queued export jobs and cancellation | Partial | Browser exports now accept AbortSignal checkpoints and never download an incomplete ZIP; desktop exports register cancellable job IDs, stop between artboard/format/size work, retain completed files, and return a cancelled partial report. A persistent multi-job queue and per-item retry remain open. |
 | 23 — reproducible export history | Partial | A bounded local history records a canonical document fingerprint, recipe version/settings, timestamp, output location, status and output/skipped/failed paths. Reruns explicitly target the current document; immutable archived document snapshots and historical replay remain open. |
-| 25 — project comparison | Partial | Stable-ID added/removed/modified layer diff, side-by-side previews, selective undoable per-layer restore with group-membership repair, and full-snapshot restore; field-level merge and comparison of group/style/asset metadata remain open. |
+| 25 — project comparison | Partial | Stable-ID field diffs now cover layers, groups, artboards and document metadata; selective undoable restores are available for layers, groups, artboards and document fields, alongside full snapshot restore. Asset/style-level semantic diffs remain open. |
 | 26 — review annotations | Partial | Project-persisted layer/artboard comments, active-artboard markers, resolve/reopen/delete, orphan retention and reattachment/move-to-active-artboard actions; threaded replies, rich formatting and collaborative comments remain open. |
+
+| 27 — project exchange and three-way merge | Partial | Portable .icstudio package exchange remains available; the Studio now supports base/local/incoming merging of document fields, layers, groups, artboards, guides, annotations and family metadata, with conflict-by-field resolution and pre-merge safety snapshots. Cross-machine merge packaging, cloud collaboration and remote presence remain open. |
 
 ## Existing roadmap foundations retained
 
@@ -42,7 +44,7 @@ The base branch already contained icon-family generation, a SQLite desktop asset
 
 ## Remaining initiatives
 
-Initiatives 10–13, 15, 17–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence; items 22 and 23 now have partial implementations documented above. In particular, this pass does not claim live Boolean groups, effect stacks, shared styles, dependency-aware kit merges, full SVG-to-editable conversion for text, filters, masks and extended path commands; persistent export queue/retry and immutable archived-document replay for export history, color-vision simulations, version diff/merge, annotation threads, collaboration, large-document benchmarks or an extension registry.
+Initiatives 10–13, 15, 17–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence; initiatives 25 and 27 now have expanded partial implementations documented above. In particular, this pass does not claim live Boolean groups, ordered effect stacks, project-wide shared styles, dependency-aware kit merges, full SVG conversion for text, filters, masks and extended path commands, persistent export queue/retry, immutable archived-document replay, ICC-aware color proof, annotation threads, cloud collaboration, large-document benchmarks or an extension registry.
 
 ## Compatibility decisions
 

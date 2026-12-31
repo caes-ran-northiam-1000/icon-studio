@@ -14,7 +14,7 @@ Start with a master artboard, enter sizes and choose styles in Icon families. Cr
 
 ## Projects
 
-Save portable project produces an .icstudio file containing the document, linked images and component definitions. Open it using the normal Open action. Font names are recorded as dependencies; font files are not included. Named versions are stored locally and can be restored from Projects. The Compare view shows current/snapshot artwork and stable-ID added, removed and modified layer changes. Use Restore layer for a selective, undoable layer restore that preserves unrelated edits and repairs group membership; shared group styling remains current. Full snapshot restore remains available when you need the complete historical document. Restoring can be undone.
+Save portable project produces an .icstudio file containing the document, linked images and component definitions. Open it using the normal Open action. Font names are recorded as dependencies; font files are not included. Named versions are stored locally and can be restored from Projects. The Compare view shows current/snapshot artwork and stable-ID added, removed and modified layers, groups, artboards and document fields. Restore layer, group, artboard or selected document fields independently; operations preserve unrelated edits and repair group membership, and can be undone. Full snapshot restore remains available when you need the complete historical document. For a three-way merge, choose a saved common base version and an incoming snapshot. The preview combines independent changes, lists same-field and delete-versus-modify conflicts, and requires an explicit local/incoming choice for every conflict. A pre-merge safety snapshot is saved before Apply.
 
 ## Library
 

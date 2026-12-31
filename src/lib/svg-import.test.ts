@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import {describe,expect,it} from "vitest";
-import {importSvgDocument} from "./svg-import";
+import {importSvgDocument,validateSvgSource} from "./svg-import";
 describe("editable SVG import",()=>{
   it("converts common geometry and maps the viewBox into the icon canvas",()=>{
     const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 20 100 50"><rect id="tile" x="10" y="20" width="100" height="50" rx="5" fill="#123456"/><circle cx="60" cy="45" r="8" fill="#ff0000"/></svg>';
@@ -19,9 +19,16 @@ describe("editable SVG import",()=>{
     expect(result.imported).toBe(1);expect(result.unsupported.some(value=>value.includes("text"))).toBe(true);
     expect(result.document.layers.at(-1)?.overlay.file_path).toBe("user/text.svg");
   });
-  it("rejects active SVG content and malformed path commands",()=>{
+  it("rejects active SVG content, external references and malformed paths",()=>{
     expect(()=>importSvgDocument('<svg><script>alert(1)</script></svg>')).toThrow(/active or unsupported/);
+    expect(()=>validateSvgSource('<svg><image href="https://example.com/track.png"/></svg>')).toThrow(/External SVG resource/);
+    expect(()=>validateSvgSource('<svg><path onload="alert(1)"/></svg>')).toThrow(/event-handler/);
     const result=importSvgDocument('<svg><path d="M 1 2 Q 3 4 5 6"/></svg>',"curve.svg","user/curve.svg");
     expect(result.imported).toBe(0);expect(result.unsupported.length).toBeGreaterThan(0);
+  });
+  it("reports unsupported filters and clips rather than silently converting them",()=>{
+    const result=importSvgDocument('<svg viewBox="0 0 24 24"><defs><clipPath id="clip"><circle cx="12" cy="12" r="8"/></clipPath><filter id="blur"/></defs><path d="M 1 2 L 3 4 Z" clip-path="url(#clip)" filter="url(#blur)"/></svg>',"shape.svg","user/shape.svg");
+    expect(result.unsupported.some(item=>item.includes("clipPath"))).toBe(true);
+    expect(result.unsupported.some(item=>item.includes("filter"))).toBe(true);
   });
 });

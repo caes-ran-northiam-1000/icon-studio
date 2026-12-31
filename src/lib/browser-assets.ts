@@ -1,5 +1,6 @@
 import type { AssetEntry, IconDocument, UserComponent } from "../contracts";
 import { bundledImage } from "./bundled-assets";
+import { validateSvgSource } from "./svg-import";
 
 type StoredAsset=AssetEntry & {data:string};
 const cache=new Map<string,StoredAsset>();
@@ -48,7 +49,7 @@ function toBase64(url:string):string {
 export async function importBrowserAsset(file:File):Promise<AssetEntry> {
   const extension=file.name.split(".").pop()?.toLowerCase() ?? "";
   if(!mime[extension] || file.size>5*1024*1024) throw new Error("Choose an SVG, PNG, JPEG, BMP or ICO up to 5 MB.");
-  const bytes=new Uint8Array(await file.arrayBuffer());
+  const bytes=extension==="svg"?new TextEncoder().encode(validateSvgSource(await file.text()).documentElement.outerHTML):new Uint8Array(await file.arrayBuffer());
   const data=dataUrl(bytes,mime[extension]);
   const duplicate=[...cache.values()].find(item=>item.data===data);
   if(duplicate){const {data:_,...entry}=duplicate;return entry;}

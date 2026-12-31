@@ -11,7 +11,8 @@ import { ExportCancelledError, exportBrowserBundle, boardDocument } from "../../
 import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../lib/studio-storage";
 import { localPreview } from "../../lib/preview";
 import { OPTICAL_INSPECTION_SIZES, renderPreviewAtSize } from "../../lib/size-inspection";
-import { countDocumentChanges, diffDocumentLayers, restoreLayerFromSnapshot, type DocumentDiff } from "../../lib/document-diff";
+import { countDocumentChanges, diffDocumentLayers, restoreArtboardFromSnapshot, restoreDocumentFields, restoreGroupFromSnapshot, restoreLayerFromSnapshot, type DocumentDiff } from "../../lib/document-diff";
+import { mergeDocuments, type MergeChoice } from "../../lib/document-merge";
 import { addReviewAnnotation, deleteReviewAnnotation, orphanedReviewAnnotations, reattachReviewAnnotation, setReviewAnnotationResolved } from "../../lib/review-annotations";
 import { starterDocument } from "../../contracts";
 import { browserAssetImage } from "../../lib/browser-assets";
@@ -109,6 +110,10 @@ export default function StudioWorkbench(props:Props) {
   const [versions,setVersions]=useState<VersionInfo[]>([]);
   const [compareVersion,setCompareVersion]=useState<{info:VersionInfo;document:IconDocument}|null>(null);
   const [compareBusy,setCompareBusy]=useState(false);
+  const [mergeBaseVersion,setMergeBaseVersion]=useState<{info:VersionInfo;document:IconDocument}|null>(null);
+  const [mergeBaseBusy,setMergeBaseBusy]=useState(false);
+  const [showMergePreview,setShowMergePreview]=useState(false);
+  const [mergeResolutions,setMergeResolutions]=useState<Record<string,MergeChoice>>({});
   const [versionName,setVersionName]=useState("");
   const [query,setQuery]=useState("");
   const [profile,setProfile]=useState("web");
@@ -353,6 +358,26 @@ export default function StudioWorkbench(props:Props) {
       setMessage(error instanceof Error?error.message:String(error));
     }
   };
+  const mergePreviewState=useMemo(()=>{
+    if(!showMergePreview||!mergeBaseVersion||!compareVersion)return null;
+    try{return {result:mergeDocuments(mergeBaseVersion.document,doc,compareVersion.document,mergeResolutions),error:null};}
+    catch(error){return {result:null,error:error instanceof Error?error.message:String(error)};}
+  },[showMergePreview,mergeBaseVersion,compareVersion,doc,mergeResolutions]);
+  const restoreComparedGroup=(groupId:string,name:string)=>{
+    if(!compareVersion)return;
+    try{props.update(restoreGroupFromSnapshot(doc,compareVersion.document,groupId),"Restored group: "+name);setMessage("Restored group "+name+".");}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
+  const restoreComparedArtboard=(boardId:string,name:string)=>{
+    if(!compareVersion)return;
+    try{props.update(restoreArtboardFromSnapshot(doc,compareVersion.document,boardId),"Restored artboard: "+name);setMessage("Restored artboard "+name+".");}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
+  const restoreComparedFields=(paths:string[])=>{
+    if(!compareVersion)return;
+    try{props.update(restoreDocumentFields(doc,compareVersion.document,paths),"Restored document fields");setMessage("Restored "+paths.length+" document field(s).");}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
   const opticalRenders=useMemo(()=>OPTICAL_INSPECTION_SIZES.map(size=>{
     const svg=renderPreviewAtSize(doc,size);
     return {size,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(simulateSvgColorVision(svg,colorVision))};
@@ -410,7 +435,7 @@ export default function StudioWorkbench(props:Props) {
             {versions.map(v=><div className="studio-list-row" key={v.id}><FileClock size={16}/><span><b>{v.name}</b><small>{new Date(v.created_at).toLocaleString()}</small></span>
               <button className="quiet-button" disabled={compareBusy} onClick={()=>void run(async()=>{
                 setCompareBusy(true);
-                try{setCompareVersion({info:v,document:await loadVersion(project,v.id)});}
+                try{setCompareVersion({info:v,document:await loadVersion(project,v.id)});setMergeBaseVersion(null);setShowMergePreview(false);setMergeResolutions({});}
                 finally{setCompareBusy(false);}
               })}>Compare</button>
               <button className="quiet-button" onClick={()=>void run(async()=>{if(!window.confirm("Restore this version? The current edit can be undone."))return;
@@ -422,18 +447,107 @@ export default function StudioWorkbench(props:Props) {
                 <div><SceneThumb document={doc}/><small>Current document</small></div>
                 <div><SceneThumb document={compareVersion.document}/><small>{compareVersion.info.name}</small></div>
               </div>
-              <div className="version-compare-count">{countDocumentChanges(documentDiff)} layer changes</div>
+              <div className="version-compare-count">{countDocumentChanges(documentDiff)} document changes</div>
               {(["added","removed","modified"] as const).map(kind=>{
                 const rows=documentDiff[kind];
                 return rows.length?<div className="version-diff-group" key={kind}>
-                  <div className={"version-diff-heading diff-"+kind}>{kind} · {rows.length}</div>
+                  <div className={"version-diff-heading diff-"+kind}>{kind} layers · {rows.length}</div>
                   {rows.map(item=><div className="version-diff-row" key={item.id}>
-                    <div><b>{item.name}</b><small>{item.id.slice(0,8)}</small></div>
+                    <div><b>{item.name}</b><small>{item.id.slice(0,8)}{item.fields?.length? " · "+item.fields.length+" changed fields":""}</small></div>
                     <button className="quiet-button version-diff-restore" onClick={()=>restoreComparedLayer(item.id,item.name)}>Restore layer</button>
                   </div>)}
                 </div>:null;
               })}
-              {countDocumentChanges(documentDiff)===0&&<p className="field-help">The layer stacks are identical by stable ID and layer content.</p>}
+              {(["added","removed","modified"] as const).map(kind=>{
+                const rows=documentDiff.groups[kind];
+                return rows.length?<div className="version-diff-group" key={"groups-"+kind}>
+                  <div className={"version-diff-heading diff-"+kind}>{kind} groups · {rows.length}</div>
+                  {rows.map(item=><div className="version-diff-row" key={item.id}>
+                    <div><b>{item.name}</b><small>{item.id.slice(0,8)}{item.fields?.length? " · "+item.fields.length+" changed fields":""}</small></div>
+                    <button className="quiet-button version-diff-restore" onClick={()=>restoreComparedGroup(item.id,item.name)}>Restore group</button>
+                  </div>)}
+                </div>:null;
+              })}
+              {(["added","removed","modified"] as const).map(kind=>{
+                const rows=documentDiff.artboards[kind];
+                return rows.length?<div className="version-diff-group" key={"artboards-"+kind}>
+                  <div className={"version-diff-heading diff-"+kind}>{kind} artboards · {rows.length}</div>
+                  {rows.map(item=><div className="version-diff-row" key={item.id}>
+                    <div><b>{item.name}</b><small>{item.id.slice(0,8)}{item.fields?.length? " · "+item.fields.length+" changed fields":""}</small></div>
+                    <button className="quiet-button version-diff-restore" onClick={()=>restoreComparedArtboard(item.id,item.name)}>Restore artboard</button>
+                  </div>)}
+                </div>:null;
+              })}
+              {documentDiff.documentFields.length>0&&<div className="version-diff-group">
+                <div className="version-diff-heading">Document fields · {documentDiff.documentFields.length}</div>
+                {documentDiff.documentFields.map(field=><div className="version-diff-row" key={field.path}>
+                  <div><b>{field.path}</b><small>{JSON.stringify(field.before)} → {JSON.stringify(field.after)}</small></div>
+                </div>)}
+                <button className="quiet-button" onClick={()=>restoreComparedFields(documentDiff.documentFields.map(field=>field.path))}>Restore changed document fields</button>
+              </div>}
+              {countDocumentChanges(documentDiff)===0&&<p className="field-help">Layers, groups, artboards and document fields are identical by stable ID and value.</p>}
+              <div className="studio-card merge-preview-card">
+                <div className="studio-section-heading"><b>Three-way revision merge</b><small>Keep independent edits from both revisions</small></div>
+                <p className="field-help">Choose a common base snapshot and merge the selected incoming revision into the current open document. Same-field edits and delete-versus-edit cases are shown as conflicts.</p>
+                <label className="field-label">Common base version
+                  <select value={mergeBaseVersion?.info.id??""} disabled={mergeBaseBusy||compareBusy}
+                    onChange={event=>{
+                      const id=event.target.value;
+                      if(!id){setMergeBaseVersion(null);setShowMergePreview(false);setMergeResolutions({});return;}
+                      void run(async()=>{
+                        const info=versions.find(version=>version.id===id);
+                        if(!info)return;
+                        setMergeBaseBusy(true);
+                        try{
+                          setMergeBaseVersion({info,document:await loadVersion(project,id)});
+                          setShowMergePreview(false);setMergeResolutions({});
+                        }finally{setMergeBaseBusy(false);}
+                      });
+                    }}>
+                    <option value="">Choose common base…</option>
+                    {versions.filter(version=>version.id!==compareVersion.info.id).map(version=><option key={version.id} value={version.id}>{version.name} · {new Date(version.created_at).toLocaleString()}</option>)}
+                  </select>
+                </label>
+                <div className="field-help">{mergeBaseVersion?"Base: "+mergeBaseVersion.info.name+" · Incoming: "+compareVersion.info.name+" · Local: current working document":"A common base revision is required before three-way merge."}</div>
+                <button className="quiet-button" disabled={!mergeBaseVersion||mergeBaseBusy||busy} onClick={()=>{setMergeResolutions({});setShowMergePreview(true);}}>Preview three-way merge</button>
+                {showMergePreview&&mergePreviewState&&<>
+                  {mergePreviewState.error?<div className="studio-message" role="alert">{mergePreviewState.error}</div>:mergePreviewState.result&&<>
+                    <div className="version-compare-count">{mergePreviewState.result.applied} changes · {mergePreviewState.result.conflicts.length} conflicts · {mergePreviewState.result.unresolved} unresolved</div>
+                    {mergePreviewState.result.conflicts.map(conflict=><div className="version-diff-row merge-conflict-row" key={conflict.id}>
+                      <div><b>{conflict.entity} · {conflict.entityId.slice(0,8)}</b><small>{conflict.field||"Entity-level change"}</small>
+                        <small>Base: {JSON.stringify(conflict.base)}</small><small>Local: {JSON.stringify(conflict.local)}</small><small>Incoming: {JSON.stringify(conflict.incoming)}</small>
+                      </div>
+                      <label className="field-label">Use
+                        <select value={mergeResolutions[conflict.id]??""} onChange={event=>{
+                          const value=event.target.value as MergeChoice|"";
+                          setMergeResolutions(current=>{
+                            const next={...current};
+                            if(value)next[conflict.id]=value;else delete next[conflict.id];
+                            return next;
+                          });
+                        }}>
+                          <option value="">Choose…</option><option value="local">Keep local</option><option value="incoming">Use incoming</option>
+                        </select>
+                      </label>
+                    </div>)}
+                    <div className="studio-action-grid">
+                      <button className="quiet-button" disabled={mergePreviewState.result.unresolved>0||busy}
+                        onClick={()=>void run(async()=>{
+                          if(!mergeBaseVersion||!compareVersion)throw new Error("Choose a common base and incoming version first.");
+                          const merged=mergeDocuments(mergeBaseVersion.document,doc,compareVersion.document,mergeResolutions);
+                          if(merged.unresolved>0)throw new Error("Resolve all merge conflicts before applying.");
+                          await saveVersion(project,"Safety snapshot before merge · "+new Date().toLocaleString(),doc);
+                          setVersions(await listVersions(project));
+                          props.update(merged.document,"Merged incoming revision");
+                          setShowMergePreview(false);setMergeBaseVersion(null);setMergeResolutions({});
+                          setMessage("Merged revisions with "+merged.applied+" changes. A pre-merge safety snapshot was saved.");
+                        })}>Apply merged project</button>
+                      <button className="quiet-button" onClick={()=>{setShowMergePreview(false);setMergeResolutions({});}}>Discard merge preview</button>
+                    </div>
+                  </>}
+                </>}
+                <p className="field-help">Merge preserves current project identity. The current document is snapshotted before applying. Unresolved conflicts default to local only in the preview; applying is disabled until each conflict has an explicit choice.</p>
+              </div>
               <button className="quiet-button" onClick={()=>void run(()=>{
                 if(!window.confirm("Restore this snapshot? This replaces the current document and can be undone."))return;
                 props.update(structuredClone(compareVersion.document),"Restored compared snapshot");props.close();
