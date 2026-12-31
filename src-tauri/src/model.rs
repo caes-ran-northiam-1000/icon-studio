@@ -57,6 +57,8 @@ pub struct IconDocument {
     #[serde(default)]
     pub guides: Vec<CanvasGuide>,
     #[serde(default)]
+    pub annotations: Vec<ReviewAnnotation>,
+    #[serde(default)]
     pub artboards: Vec<Artboard>,
     #[serde(default = "default_artboard_id")]
     pub active_artboard_id: String,
@@ -71,6 +73,21 @@ pub struct CanvasGuide {
     pub position:f32,
     #[serde(default)]
     pub locked:bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ReviewAnnotation {
+    pub id:String,
+    pub body:String,
+    pub target_artboard_id:String,
+    #[serde(default)]
+    pub target_layer_id:Option<String>,
+    pub x:f32,
+    pub y:f32,
+    pub created_at:String,
+    pub updated_at:String,
+    #[serde(default)]
+    pub resolved:bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -381,7 +398,7 @@ impl IconDocument {
         Self {
             format: default_format(), version: 2, family: None,
             document: DocumentMeta { name: "New Icon".into(), ..DocumentMeta::default() },
-            selected: Some(0), layers: vec![background], groups: Vec::new(), guides:Vec::new(),
+            selected: Some(0), layers: vec![background], groups: Vec::new(), guides:Vec::new(),annotations:Vec::new(),
             artboards: Vec::new(), active_artboard_id: default_artboard_id(),
             active_artboard_name: default_artboard_name(),
         }
@@ -452,6 +469,20 @@ impl IconDocument {
             }
             if let Some(bg) = &board.background { validate_fill(bg, &format!("{label}.background"))?; }
             validate_stack(&board.layers, board.selected, &board.groups, &label)?;
+        }
+        if self.annotations.len()>2000 {
+            return Err(ModelError::Invalid("A document can contain at most 2000 review annotations".into()));
+        }
+        let mut annotation_ids=HashSet::new();
+        for annotation in &self.annotations {
+            if annotation.id.trim().is_empty() || !annotation_ids.insert(annotation.id.as_str()) ||
+                annotation.body.trim().is_empty() || annotation.body.chars().count()>1000 ||
+                annotation.target_artboard_id.trim().is_empty() || annotation.target_artboard_id.chars().count()>80 ||
+                !annotation.x.is_finite() || !annotation.y.is_finite() ||
+                !(0.0..=1.0).contains(&annotation.x) || !(0.0..=1.0).contains(&annotation.y) ||
+                annotation.created_at.chars().count()>64 || annotation.updated_at.chars().count()>64 {
+                return Err(ModelError::Invalid("Each review annotation needs a unique ID, a 1–1000 character body, a valid artboard anchor and normalized coordinates".into()));
+            }
         }
         if let Some(family) = &self.family {
             if !board_ids.contains(family.master_id.as_str()) || family.variants.len() > 24 {
@@ -737,6 +768,47 @@ mod tests {
         doc.guides[0].position=0.5;
         doc.guides[0].axis="diagonal".into();
         assert!(doc.validate().is_err());
+    }
+
+    #[test]
+    fn legacy_projects_default_to_no_review_annotations() {
+        let raw=r##"{"format":"icon-studio","version":2,"document":{"name":"Legacy","canvas_size":512},"layers":[]}"##;
+        let doc:IconDocument=serde_json::from_str(raw).unwrap();
+        assert!(doc.annotations.is_empty());
+        assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn review_annotations_round_trip_and_allow_orphaned_layer_anchors() {
+        let mut doc=IconDocument::starter();
+        let board_id=doc.active_artboard_id.clone();
+        doc.annotations.push(ReviewAnnotation{
+            id:"note-1".into(),body:"Check the silhouette".into(),target_artboard_id:board_id,
+            target_layer_id:Some("deleted-layer-id".into()),x:0.5,y:0.5,
+            created_at:"2026-12-31T00:00:00Z".into(),updated_at:"2026-12-31T00:00:00Z".into(),resolved:false,
+        });
+        assert!(doc.validate().is_ok());
+        let encoded=serde_json::to_string(&doc).unwrap();
+        let restored:IconDocument=serde_json::from_str(&encoded).unwrap();
+        assert_eq!(restored.annotations,doc.annotations);
+        restored.validate().unwrap();
+    }
+
+    #[test]
+    fn review_annotations_reject_invalid_text_coordinates_and_artboards() {
+        let mut doc=IconDocument::starter();
+        let board_id=doc.active_artboard_id.clone();
+        doc.annotations.push(ReviewAnnotation{
+            id:"note-1".into(),body:" ".into(),target_artboard_id:board_id,
+            target_layer_id:None,x:0.5,y:0.5,created_at:String::new(),updated_at:String::new(),resolved:false,
+        });
+        assert!(doc.validate().is_err());
+        doc.annotations[0].body="Valid".into();
+        doc.annotations[0].x=1.5;
+        assert!(doc.validate().is_err());
+        doc.annotations[0].x=0.5;
+        doc.annotations[0].target_artboard_id="deleted-board".into();
+        assert!(doc.validate().is_ok());
     }
 
     #[test]

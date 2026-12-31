@@ -49,3 +49,8 @@ Open the **Quality** workspace to inspect off-canvas geometry, very small detail
 ## Browser recovery
 
 The browser workspace saves a versioned recovery snapshot at the configured autosave interval. IndexedDB is preferred; a localStorage fallback is used when IndexedDB is unavailable. On the next launch, a recovery candidate is shown with an artwork preview, document name, save time, layer count and artboard count. Choose **Restore snapshot** to continue or **Discard recovery** to start clean. Discarding is explicit and does not change the downloaded project files. Saving a project or creating a new project clears the recovery snapshot.
+
+
+## Review annotations
+
+Open **Review** from the title bar or Studio tools to add a comment to the selected layer or active artboard. Layer comments keep the stable layer ID and follow the layer's current canvas bounds. Numbered pins appear on the active artboard; select a pin or a comment to return to its target. Resolve/reopen and delete comments in the Review panel. If a referenced layer is deleted, the comment remains as an orphan and can be reattached to a selected replacement layer. If the anchor artboard is deleted, the comment can be moved to the active artboard. Review annotations are project metadata and are excluded from SVG/PNG artwork exports.

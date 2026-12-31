@@ -44,6 +44,7 @@ This branch now also includes:
 - Browser reusable-component deletion, bringing component management in line with the desktop storage path.
 - Asset-library category/type filtering, name/size/type sorting, multi-selection and bulk metadata edits across the existing SQLite/IndexedDB storage paths.
 - Browser recovery snapshots using IndexedDB with localStorage fallback, an explicit recovery-candidate preview, restore/discard choices and cleanup on save/new project.
+- Project-level review annotations anchored to layers or artboards, with canvas markers, resolve/reopen, orphan retention, reattachment and deletion.
 
 These are additive changes to the existing v2 model. Older v1 and v2 projects default to an empty guide list; guides remain editor-only and are ignored by artwork renderers.
 

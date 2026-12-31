@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, Circle, CircleHelp, CloudDownload, Command, Copy, ClipboardCopy, ClipboardPaste, Download, Eye, EyeOff, FileImage, History, Lock, PenTool, Unlock,
+  Activity, ArrowDown, ArrowUp, Circle, CircleHelp, CloudDownload, Command, Copy, ClipboardCopy, ClipboardPaste, Download, Eye, EyeOff, FileImage, History, Lock, MessageSquare, PenTool, Unlock,
   FolderOpen, Grid2X2, Layers2, Layers3, MousePointer2, PanelLeftClose, PanelLeftOpen, Plus, Redo2, Save, Search,
   Settings2, Shapes, Sparkles, Square, Trash2, Type, Undo2, Upload, WandSparkles, ChevronDown, SlidersHorizontal, BookOpen, LayoutGrid,
 } from "lucide-react";
@@ -139,7 +139,7 @@ function App() {
   const [inspectorTab, setInspectorTab] = useState<"layer" | "document" | "export">("layer");
   const [showPreferences, setShowPreferences] = useState(false);
   const [showStudio, setShowStudio] = useState(false);
-  const [studioSection,setStudioSection]=useState<"vector"|"export">("vector");
+  const [studioSection,setStudioSection]=useState<"vector"|"review"|"export">("vector");
   const [settingsTab, setSettingsTab] = useState<"appearance"|"shortcuts">("appearance");
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(true);
   const [isDirty, setIsDirty] = useState(true);
@@ -1681,6 +1681,23 @@ function App() {
   const browserRecoveryPreview=useMemo(()=>browserRecoveryCandidate?
     "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(localPreview(browserRecoveryCandidate.document)):"",[browserRecoveryCandidate]);
   const visibleQualityFindings=allQualityFindings.filter(item=>!dismissedQualityIds.includes(item.id));
+  const reviewPins=useMemo(()=> (document.annotations??[])
+    .filter(annotation=>annotation.target_artboard_id===document.active_artboard_id)
+    .map(annotation=>{
+      let x=annotation.x,y=annotation.y;
+      if(annotation.target_layer_id){
+        const layer=document.layers.find(item=>item.id===annotation.target_layer_id);
+        if(layer){
+          const bounds=layerBounds(layer,document.groups,document.document.canvas_size);
+          if(bounds){
+            x=Math.max(0,Math.min(1,(bounds.left+bounds.right)/(2*document.document.canvas_size)));
+            y=Math.max(0,Math.min(1,(bounds.top+bounds.bottom)/(2*document.document.canvas_size)));
+          }
+        }
+      }
+      return {...annotation,x,y};
+    }),[document]);
+
   const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
   const reversedLayers = filterLayers(document.layers, document.groups, search).reverse();
   const exportSizes = exportFormat === "ico"
@@ -1724,6 +1741,7 @@ function App() {
     {id:"grid",label:"Toggle canvas grid",category:"Canvas",shortcut:shortcutLabel("grid",activeShortcuts),run:()=>setShowGrid(value=>!value)},
     {id:"reset-view",label:"Reset canvas view",category:"Canvas",shortcut:shortcutLabel("resetView",activeShortcuts),run:()=>{setZoom(1);setCanvasOffset({x:0,y:0});}},
     {id:"quality",label:"Run quality checks",category:"Canvas",keywords:["contrast","bounds","stroke","tiny detail"],description:"Inspect the document for production issues",run:()=>setPanel("quality")},
+    {id:"review",label:"Review annotations",category:"Workspace",keywords:["comments","feedback","notes"],description:"Open layer and artboard review comments",run:()=>{setStudioSection("review");setShowStudio(true);}},
     {id:"studio-vector",label:"Open vector tools",category:"Tools",description:"Boolean operations and family workflows",run:()=>{setStudioSection("vector");setShowStudio(true);}},
     {id:"studio-export",label:"Open export studio",category:"Tools",description:"Batch export and portable delivery",run:()=>{setStudioSection("export");setShowStudio(true);}},
     {id:"artboard-add",label:"Add artboard",category:"Document",disabled:document.artboards.length>=24,disabledReason:"Artboard limit reached",run:addArtboard},
@@ -1774,6 +1792,7 @@ function App() {
             </div>}
           </div>
           <button className="quiet-button" title={"Command palette · "+shortcutLabel("commandPalette",activeShortcuts)} onClick={()=>setShowCommandPalette(true)}><Command size={15}/> Commands</button>
+          <button className="quiet-button" onClick={()=>{setStudioSection("review");setShowStudio(true);}} title="Review annotations"><MessageSquare size={15}/> Review{reviewPins.filter(note=>!note.resolved).length>0&&<small className="review-toolbar-count">{reviewPins.filter(note=>!note.resolved).length}</small>}</button>
           <button className="quiet-button studio-launch" onClick={()=>{setStudioSection("vector");setShowStudio(true);}}><Layers3 size={15}/> Studio tools</button>
           <IconButton icon={Settings2} label="Preferences" onClick={() => {setSettingsTab("appearance"); setShowPreferences(true);}}/>
           <IconButton icon={CircleHelp} label="Keyboard shortcuts" onClick={() => {setSettingsTab("shortcuts"); setShowPreferences(true);}}/>
@@ -1961,6 +1980,23 @@ function App() {
                   title={guide.locked?"Locked guide · double-click to unlock":"Drag to move · double-click to lock · use the guide bar to remove"}/>)}
                 {preview ? <div className="artboard-svg" dangerouslySetInnerHTML={{ __html: preview }}/> : <div className="loading-canvas"><Activity size={20}/> Rendering…</div>}
                 {showGrid && <div className="pixel-grid"/>}
+                {reviewPins.length>0&&<div className="review-pins" aria-label="Review annotation markers">
+                  {reviewPins.map((note,index)=><button type="button" key={note.id}
+                    className={"review-pin"+(note.resolved?" resolved":"")}
+                    style={{left:(note.x*100)+"%",top:(note.y*100)+"%"}}
+                    title={note.body}
+                    aria-label={"Review comment "+(index+1)+": "+note.body}
+                    onPointerDown={event=>event.stopPropagation()}
+                    onClick={event=>{
+                      event.stopPropagation();
+                      if(note.target_layer_id){
+                        const targetIndex=documentRef.current.layers.findIndex(layer=>layer.id===note.target_layer_id);
+                        if(targetIndex>=0)selectLayer(targetIndex);
+                      }
+                      setStudioSection("review");setShowStudio(true);
+                    }}>{index+1}</button>)}
+                </div>}
+
                 {snapGuides.x && <div className="snap-guide snap-guide-vertical"/>}
                 {snapGuides.y && <div className="snap-guide snap-guide-horizontal"/>}
                 {editingGradient && (radialGradientGeometry || linearGradientGeometry) && <svg

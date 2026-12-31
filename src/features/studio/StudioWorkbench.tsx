@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlignCenter, Archive, Box, Check, ChevronRight, Circle, Copy, Download, Eye, FileClock, FolderOpen,
+import { AlignCenter, Archive, Box, Check, ChevronRight, Circle, Copy, Download, Eye, FileClock, FolderOpen, MessageSquare,
   Layers3, Link2, Package, PenTool, RefreshCw, Save, Shapes, Sparkles, X } from "lucide-react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
-import type { AssetEntry, FamilyVariant, IconDocument, PresetEntry, SymbolEntry, UserComponent } from "../../contracts";
+import type { AssetEntry, FamilyVariant, IconDocument, PresetEntry, ReviewAnnotation, SymbolEntry, UserComponent } from "../../contracts";
 import { api, isDesktop } from "../../lib/bridge";
 import { downloadBlob } from "../../lib/browser-files";
 import { allBoards, createFamily, syncFamily } from "../../lib/icon-family";
@@ -12,6 +12,7 @@ import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../
 import { localPreview } from "../../lib/preview";
 import { OPTICAL_INSPECTION_SIZES, renderPreviewAtSize } from "../../lib/size-inspection";
 import { countDocumentChanges, diffDocumentLayers, restoreLayerFromSnapshot, type DocumentDiff } from "../../lib/document-diff";
+import { addReviewAnnotation, deleteReviewAnnotation, orphanedReviewAnnotations, reattachReviewAnnotation, setReviewAnnotationResolved } from "../../lib/review-annotations";
 import { starterDocument } from "../../contracts";
 import { browserAssetImage } from "../../lib/browser-assets";
 import { makeBrowserPackage } from "../../lib/browser-assets";
@@ -19,10 +20,10 @@ import type { ReactNode } from "react";
 import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
 import type { BooleanOperation } from "../../lib/vector-geometry";
 
-type Section = "vector"|"families"|"projects"|"library"|"inspection"|"export";
+type Section = "vector"|"families"|"projects"|"library"|"review"|"inspection"|"export";
 const sections = [
   ["vector",PenTool,"Vector tools"],["families",Layers3,"Icon families"],["projects",FileClock,"Projects"],
-  ["library",Box,"Library"],["export",Package,"Export studio"]
+  ["library",Box,"Library"],["review",MessageSquare,"Review"],["export",Package,"Export studio"]
 ] as const;
 const thumbnailCache=new Map<string,Promise<string|null>>();
 function AssetThumb({path}:{path:string}) {
@@ -118,6 +119,9 @@ export default function StudioWorkbench(props:Props) {
   const [inspectionBackground,setInspectionBackground]=useState<"light"|"dark"|"transparent"|"custom">("light");
   const [customInspectionBackground,setCustomInspectionBackground]=useState("#B8C8E8");
   const [pixelZoom,setPixelZoom]=useState(true);
+  const [reviewDraft,setReviewDraft]=useState("");
+  const [reviewAnchor,setReviewAnchor]=useState<"layer"|"artboard">("layer");
+  const [reviewFilter,setReviewFilter]=useState<"open"|"resolved"|"all">("open");
   const project=doc.document.id ?? doc.document.name;
   const boards=useMemo(()=>allBoards(doc),[doc]);
   const activeVariant=doc.family?.variants.find(v=>v.board_id===doc.active_artboard_id);
@@ -176,6 +180,51 @@ export default function StudioWorkbench(props:Props) {
   const match=(name:string)=>name.toLowerCase().includes(query.toLowerCase());
   const boardDocs=useMemo(()=>new Map(boards.map(b=>[b.id,boardDocument(doc,b.id)])),[doc,boards]);
   const documentDiff:DocumentDiff|null=compareVersion?diffDocumentLayers(doc,compareVersion.document):null;
+  const reviewAnnotations=doc.annotations??[];
+  const orphanedReviewIds=useMemo(()=>new Set(orphanedReviewAnnotations(doc).map(item=>item.id)),[doc]);
+  const visibleReviewAnnotations=reviewAnnotations
+    .filter(item=>reviewFilter==="all"||(reviewFilter==="resolved"?item.resolved:!item.resolved))
+    .sort((a,b)=>b.updated_at.localeCompare(a.updated_at));
+  const addReviewComment=()=>{
+    try{
+      if(reviewAnchor==="layer"&&!selected){setMessage("Select a layer before adding a layer comment.");return;}
+      const next=addReviewAnnotation(doc,reviewDraft,reviewAnchor==="layer"?selected!.id:null,doc.active_artboard_id);
+      props.update(next,"Added review comment");
+      setReviewDraft("");setMessage("Review comment added.");
+    }catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
+  const focusReviewAnnotation=(item:ReviewAnnotation)=>{
+    if(item.target_artboard_id!==doc.active_artboard_id){
+      props.switchBoard(item.target_artboard_id);props.close();return;
+    }
+    if(item.target_layer_id){
+      const index=doc.layers.findIndex(layer=>layer.id===item.target_layer_id);
+      if(index>=0){
+        const next=structuredClone(doc);next.selected=index;
+        props.update(next,"Selected review target");props.close();return;
+      }
+      setMessage("The original target layer was removed. Reattach this comment to a current layer.");
+    }else{
+      props.close();
+      props.report("Opened the artboard for this review comment.");
+    }
+  };
+  const resolveReviewComment=(item:ReviewAnnotation)=>{
+    props.update(setReviewAnnotationResolved(doc,item.id,!item.resolved),"Updated review comment");
+  };
+  const removeReviewComment=(item:ReviewAnnotation)=>{
+    if(!window.confirm("Delete this review comment?"))return;
+    props.update(deleteReviewAnnotation(doc,item.id),"Deleted review comment");
+  };
+  const reattachReviewComment=(item:ReviewAnnotation)=>{
+    if(!selected){setMessage("Select a replacement layer first.");return;}
+    try{props.update(reattachReviewAnnotation(doc,item.id,selected.id),"Reattached review comment");}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
+  const moveOrphanReviewToActiveArtboard=(item:ReviewAnnotation)=>{
+    try{props.update(reattachReviewAnnotation(doc,item.id,null,new Date(),doc.active_artboard_id),"Moved review comment to active artboard");}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
   const restoreComparedLayer=(layerId:string,name:string)=>{
     if(!compareVersion)return;
     try{
@@ -287,6 +336,49 @@ export default function StudioWorkbench(props:Props) {
             <div className="section-caption">ASSETS & SYMBOLS</div>
             {props.assets.filter(a=>match(a.name)).map(a=><div className="studio-list-row" key={a.path}><AssetThumb path={a.path}/><span><b>{a.name}</b><small>{a.kind}</small></span><button className="quiet-button" onClick={()=>{props.applyAsset(a);props.close();}}>Apply</button></div>)}
             {props.symbols.filter(a=>match(a.name)).slice(0,20).map(a=><div className="studio-list-row" key={a.path}><AssetThumb path={a.path}/><span><b>{a.name}</b><small>{a.category}</small></span><button className="quiet-button" onClick={()=>{props.applySymbol(a);props.close();}}>Apply</button></div>)}
+          </>}
+          {section==="review" && <>
+            <div className="studio-intro"><div className="eyebrow">DESIGN FEEDBACK</div><h3>Review annotations</h3>
+              <p>Keep comments attached to an artboard or a stable layer ID. Comments are saved in the project but excluded from artwork exports.</p></div>
+            <div className="studio-card review-compose">
+              <label className="field-label">Attach comment to<select value={reviewAnchor} onChange={event=>setReviewAnchor(event.target.value as typeof reviewAnchor)}>
+                <option value="layer">Selected layer{selected?" · "+selected.name:""}</option>
+                <option value="artboard">Active artboard · {doc.active_artboard_name}</option>
+              </select></label>
+              <label className="field-label">Comment<textarea rows={4} maxLength={1000} value={reviewDraft} onChange={event=>setReviewDraft(event.target.value)} placeholder="Describe the change or feedback to review…"/></label>
+              <div className="review-compose-footer"><small>{reviewDraft.trim().length}/1000 characters</small>
+                <button className="primary-button" disabled={!reviewDraft.trim()||(reviewAnchor==="layer"&&!selected)} onClick={addReviewComment}><MessageSquare size={14}/> Add comment</button>
+              </div>
+              {reviewAnchor==="layer"&&!selected&&<p className="field-help">Select a layer in the editor before adding a layer-anchored comment.</p>}
+            </div>
+            <div className="review-list-heading"><b>{reviewAnnotations.length} comments</b>
+              <select aria-label="Filter review comments" value={reviewFilter} onChange={event=>setReviewFilter(event.target.value as typeof reviewFilter)}>
+                <option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option>
+              </select>
+            </div>
+            {visibleReviewAnnotations.map(item=>{
+              const orphaned=orphanedReviewIds.has(item.id);
+              const layerName=doc.layers.find(layer=>layer.id===item.target_layer_id)?.name
+                ??doc.artboards.flatMap(board=>board.layers).find(layer=>layer.id===item.target_layer_id)?.name;
+              const boardName=item.target_artboard_id===doc.active_artboard_id?doc.active_artboard_name:
+                doc.artboards.find(board=>board.id===item.target_artboard_id)?.name??"Missing artboard";
+              return <article className={"review-note"+(item.resolved?" resolved":"")+(orphaned?" orphaned":"")} key={item.id}>
+                <div className="review-note-meta"><span>{item.resolved?"Resolved":"Open"}</span><small>{new Date(item.updated_at).toLocaleString()}</small></div>
+                <p>{item.body}</p>
+                <div className="review-note-anchor">
+                  <b>{orphaned?"Orphaned target":item.target_layer_id?(layerName??"Missing layer"):"Artboard comment"}</b>
+                  <small>{boardName}</small>
+                </div>
+                <div className="review-note-actions">
+                  <button className="quiet-button" disabled={orphaned||boardName==="Missing artboard"} onClick={()=>focusReviewAnnotation(item)}>Go to anchor</button>
+                  {orphaned&&item.target_artboard_id===doc.active_artboard_id&&<button className="quiet-button" disabled={!selected} onClick={()=>reattachReviewComment(item)}>Reattach to selected</button>}
+                  {orphaned&&item.target_artboard_id!==doc.active_artboard_id&&<button className="quiet-button" onClick={()=>moveOrphanReviewToActiveArtboard(item)}>Move to active artboard</button>}
+                  <button className="quiet-button" onClick={()=>resolveReviewComment(item)}>{item.resolved?"Reopen":"Resolve"}</button>
+                  <button className="quiet-button" onClick={()=>removeReviewComment(item)}>Delete</button>
+                </div>
+              </article>;
+            })}
+            {visibleReviewAnnotations.length===0&&<div className="empty-note">{reviewFilter==="open"?"No open comments.":"No comments in this view."}</div>}
           </>}
           {section==="inspection" && <>
             <div className="studio-intro"><div className="eyebrow">PRODUCTION REVIEW</div><h3>Size-specific inspection</h3>

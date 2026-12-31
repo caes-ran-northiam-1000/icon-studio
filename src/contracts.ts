@@ -53,9 +53,22 @@ export interface CanvasGuide {
   position:number;
   locked:boolean;
 }
+
+export interface ReviewAnnotation {
+  id:string;
+  body:string;
+  target_artboard_id:string;
+  target_layer_id:string|null;
+  x:number;
+  y:number;
+  created_at:string;
+  updated_at:string;
+  resolved:boolean;
+}
 export interface IconDocument {
   family?: IconFamily;
   guides?: CanvasGuide[];
+  annotations?: ReviewAnnotation[];
   format: "icon-studio"; version: number; document: DocumentMeta;
   selected: number | null; layers: Layer[]; groups: Group[];
   artboards: Artboard[]; active_artboard_id: string; active_artboard_name: string;
