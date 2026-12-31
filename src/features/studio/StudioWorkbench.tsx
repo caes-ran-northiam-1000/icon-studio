@@ -18,6 +18,7 @@ import { browserAssetImage } from "../../lib/browser-assets";
 import { makeBrowserPackage } from "../../lib/browser-assets";
 import type { ReactNode } from "react";
 import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
+import { deleteExportRecipe, listExportRecipes, saveExportRecipe, type ExportRecipe } from "../../lib/export-recipes";
 import type { BooleanOperation } from "../../lib/vector-geometry";
 
 type Section = "vector"|"families"|"projects"|"library"|"review"|"inspection"|"export";
@@ -109,6 +110,9 @@ export default function StudioWorkbench(props:Props) {
   const [versionName,setVersionName]=useState("");
   const [query,setQuery]=useState("");
   const [profile,setProfile]=useState("web");
+  const [exportBaseName,setExportBaseName]=useState(doc.document.name);
+  const [recipeName,setRecipeName]=useState("");
+  const [recipes,setRecipes]=useState<ExportRecipe[]>(()=>listExportRecipes());
   const [formats,setFormats]=useState<string[]>(["svg","png"]);
   const [exportSizes,setExportSizes]=useState("128, 192, 256, 512, 1024");
   const [all,setAll]=useState(false);
@@ -123,6 +127,7 @@ export default function StudioWorkbench(props:Props) {
   const [reviewAnchor,setReviewAnchor]=useState<"layer"|"artboard">("layer");
   const [reviewFilter,setReviewFilter]=useState<"open"|"resolved"|"all">("open");
   const project=doc.document.id ?? doc.document.name;
+  useEffect(()=>{setExportBaseName(current=>current===doc.document.name||!current?doc.document.name:current);},[doc.document.name]);
   const boards=useMemo(()=>allBoards(doc),[doc]);
   const activeVariant=doc.family?.variants.find(v=>v.board_id===doc.active_artboard_id);
   const selected=doc.selected===null?null:doc.layers[doc.selected];
@@ -156,10 +161,39 @@ export default function StudioWorkbench(props:Props) {
     if(typeof path!=="string") return;
     await api.savePackage(path,doc);setMessage("Portable project saved with linked images. Fonts are listed as dependencies.");
   };
+  const saveCurrentExportRecipe=()=>{
+    try{
+      const sizes=parseSizes(exportSizes);
+      if(!formats.length)throw new Error("Select at least one format before saving a recipe.");
+      const next=saveExportRecipe({
+        name:recipeName,profileId:profile,baseName:exportBaseName.trim()||doc.document.name,
+        formats:formats as Array<"svg"|"png"|"ico"|"icns">,sizes,allArtboards:all,
+        useArtboardSize:boardSize,conflict,
+      });
+      setRecipes(next);setRecipeName("");setMessage("Export recipe saved.");
+    }catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
+  const applyExportRecipe=(recipe:ExportRecipe)=>{
+    setProfile(recipe.profileId);
+    setExportBaseName(recipe.baseName);
+    setFormats(isDesktop()?recipe.formats:recipe.formats.filter(format=>format==="svg"||format==="png"));
+    setExportSizes(recipe.sizes.join(", "));
+    setAll(recipe.allArtboards);
+    setBoardSize(recipe.useArtboardSize);
+    setConflict(recipe.conflict);
+    setMessage("Applied recipe: "+recipe.name);
+  };
+  const removeExportRecipe=(recipe:ExportRecipe)=>{
+    if(!window.confirm("Delete the saved export recipe “"+recipe.name+"”?"))return;
+    try{setRecipes(deleteExportRecipe(recipe.id));setMessage("Deleted export recipe.");}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  };
   const exportBundle=async()=>{
     const sizes=parseSizes(exportSizes);
     if(!formats.length) throw new Error("Select at least one format.");
+    if(!exportBaseName.trim())throw new Error("Enter an output filename.");
     if(!isDesktop() && formats.some(f=>f==="ico"||f==="icns")) throw new Error("ICO and ICNS require the desktop app.");
+    const baseName=exportBaseName.trim().replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").slice(0,80);
     setBusy(true);setProgress({done:0,total:1,label:"Preparing"});
     let unlisten:(()=>void)|undefined;
     try {
@@ -168,12 +202,12 @@ export default function StudioWorkbench(props:Props) {
         if(typeof directory!=="string") return;
         unlisten=await listen<{completed:number;total:number;label:string}>("studio-export-progress",event=>
           setProgress({done:event.payload.completed,total:event.payload.total,label:event.payload.label}));
-        const result=await api.exportBatch(doc,directory,doc.document.name,formats,sizes,conflict,all,boardSize);
+        const result=await api.exportBatch(doc,directory,baseName,formats,sizes,conflict,all,boardSize);
         setMessage(`Created ${result.written.length} files · ${result.skipped.length} skipped · ${result.failed.length} failed.`+
           (result.failed.length?" "+result.failed.join("; "):""));
       }else{
-        const blob=await exportBrowserBundle(doc,formats,sizes,all,(done,total)=>setProgress({done,total,label:"Rendering"}),boardSize);
-        downloadBlob(blob,doc.document.name+"-icons.zip");setMessage("Export bundle downloaded.");
+        const blob=await exportBrowserBundle(doc,formats,sizes,all,(done,total)=>setProgress({done,total,label:"Rendering"}),boardSize,baseName);
+        downloadBlob(blob,baseName+"-icons.zip");setMessage("Export bundle downloaded.");
       }
     }finally{unlisten?.();setBusy(false);}
   };
@@ -407,18 +441,34 @@ export default function StudioWorkbench(props:Props) {
           {section==="export" && <>
             <div className="studio-intro"><div className="eyebrow">DELIVERY</div><h3>Export studio</h3><p>Build a size matrix and export a documented icon bundle.</p></div>
             <div className="studio-card">
-              <label className="field-label">Platform preset<select value={profile} onChange={e=>{const p=getExportProfile(e.target.value);setProfile(p.id);
-                setFormats(isDesktop()?p.formats:p.formats.filter(f=>f==="svg"||f==="png"));setExportSizes(p.sizes.join(", "));}}>
-                {EXPORT_PROFILES.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
-              {!boardSize && <label className="field-label">Export sizes (px)<input value={exportSizes} onChange={e=>setExportSizes(e.target.value)}/></label>}
+              <label className="field-label">Platform preset<select value={profile} onChange={e=>{
+                if(e.target.value==="custom"){setProfile("custom");return;}
+                const p=getExportProfile(e.target.value);setProfile(p.id);
+                setFormats(isDesktop()?p.formats:p.formats.filter(f=>f==="svg"||f==="png"));setExportSizes(p.sizes.join(", "));
+              }}>
+                {EXPORT_PROFILES.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}<option value="custom">Custom recipe</option>
+              </select></label>
+              <label className="field-label">Output filename<input maxLength={80} value={exportBaseName} onChange={event=>{setProfile("custom");setExportBaseName(event.target.value);}} placeholder="Icon-set"/></label>
+              {!boardSize && <label className="field-label">Export sizes (px)<input value={exportSizes} onChange={e=>{setProfile("custom");setExportSizes(e.target.value);}}/></label>}
               <div className="studio-checks">{["svg","png","ico","icns"].map(f=><label key={f}><input type="checkbox" disabled={!isDesktop()&&(f==="ico"||f==="icns")}
-                checked={formats.includes(f)} onChange={e=>setFormats(e.target.checked?[...formats,f]:formats.filter(x=>x!==f))}/>{f.toUpperCase()}</label>)}</div>
+                checked={formats.includes(f)} onChange={e=>{setProfile("custom");setFormats(e.target.checked?[...formats,f]:formats.filter(x=>x!==f));}}/>{f.toUpperCase()}</label>)}</div>
               <div className="studio-checks">
-                <label><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/> All artboards</label>
-                <label><input type="checkbox" checked={boardSize} onChange={e=>setBoardSize(e.target.checked)}/> Use artboard size</label>
+                <label><input type="checkbox" checked={all} onChange={e=>{setProfile("custom");setAll(e.target.checked);}}/> All artboards</label>
+                <label><input type="checkbox" checked={boardSize} onChange={e=>{setProfile("custom");setBoardSize(e.target.checked);}}/> Use artboard size</label>
               </div>
-              {isDesktop()&&<label className="field-label">Existing files<select value={conflict} onChange={e=>setConflict(e.target.value as typeof conflict)}>
+              {isDesktop()&&<label className="field-label">Existing files<select value={conflict} onChange={e=>{setProfile("custom");setConflict(e.target.value as typeof conflict);}}>
                 <option value="rename">Keep both</option><option value="skip">Skip</option><option value="overwrite">Overwrite</option></select></label>}
+            </div>
+            <div className="studio-card export-recipes">
+              <div className="studio-section-heading"><b>Saved export recipes</b><small>{recipes.length}/50</small></div>
+              <label className="field-label">Recipe name<input maxLength={60} value={recipeName} onChange={event=>setRecipeName(event.target.value)} placeholder="e.g. Product launch bundle"/></label>
+              <button className="quiet-button" disabled={!recipeName.trim()||recipes.length>=50&&!recipes.some(item=>item.name.toLocaleLowerCase()===recipeName.trim().toLocaleLowerCase())} onClick={saveCurrentExportRecipe}><Save size={14}/> Save current settings</button>
+              {recipes.length>0&&<div className="export-recipe-list">{recipes.map(recipe=><div className="export-recipe-row" key={recipe.id}>
+                <div><b>{recipe.name}</b><small>{recipe.formats.map(format=>format.toUpperCase()).join(" · ")} · {recipe.useArtboardSize?"Artboard size":recipe.sizes.join(", ")+" px"}</small></div>
+                <button className="quiet-button" onClick={()=>applyExportRecipe(recipe)}>Use</button>
+                <button className="quiet-button" onClick={()=>removeExportRecipe(recipe)}>Delete</button>
+              </div>)}</div>}
+              <p className="field-help">Recipes are versioned and saved locally in this workspace. They can be reused across projects on this installation.</p>
             </div>
             <div className="section-caption">PIXEL PREVIEW</div>
             <div className="studio-pixels">{[16,32,64,128].map(size=><div key={size}><SceneThumb width={size} height={size} document={boardDocs.get(doc.active_artboard_id)!}/><small>{size}px</small></div>)}</div>

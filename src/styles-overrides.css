@@ -280,3 +280,17 @@
 .review-note-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
 .review-note-actions .quiet-button{height:25px;padding:0 7px;font-size:9px}
 @media(max-width:520px){.review-compose-footer{align-items:flex-start;flex-direction:column}.review-note-actions{justify-content:flex-start}}
+
+
+/* Saved export recipes */
+.export-recipes{display:flex;flex-direction:column;gap:10px}
+.export-recipes .studio-section-heading{display:flex;align-items:center;justify-content:space-between}
+.export-recipes .studio-section-heading small{color:var(--muted);font-size:9px}
+.export-recipes>button{align-self:flex-end;display:inline-flex;align-items:center;gap:6px}
+.export-recipe-list{display:flex;flex-direction:column;gap:6px}
+.export-recipe-row{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.025)}
+.export-recipe-row>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.export-recipe-row b{overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.export-recipe-row small{color:var(--muted);font-size:9px}
+.export-recipe-row .quiet-button{height:25px;padding:0 7px;font-size:9px}
+@media(max-width:520px){.export-recipe-row{flex-wrap:wrap}.export-recipe-row>div{flex-basis:100%}.export-recipe-row .quiet-button{flex:1}}

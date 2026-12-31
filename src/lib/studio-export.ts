@@ -12,7 +12,7 @@ export function boardDocument(doc:IconDocument,id:string):IconDocument {
     groups:structuredClone(board.groups),selected:board.selected,artboards:[],family:undefined};
 }
 export async function exportBrowserBundle(doc:IconDocument,formats:string[],sizes:number[],all:boolean,
-  progress:(done:number,total:number)=>void,useArtboardSize=false):Promise<Blob> {
+  progress:(done:number,total:number)=>void,useArtboardSize=false,baseName?:string):Promise<Blob> {
   if(formats.some(f=>f!=="svg" && f!=="png")) throw new Error("ICO and ICNS require the desktop app.");
   const boards=all?allBoards(doc):[allBoards(doc)[0]], files:Record<string,Uint8Array>={};
   const total=boards.length*(Number(formats.includes("svg"))+Number(formats.includes("png"))*(useArtboardSize?1:sizes.length));
@@ -20,7 +20,7 @@ export async function exportBrowserBundle(doc:IconDocument,formats:string[],size
   const stem=(s:string)=>s.replace(/[^a-zA-Z0-9_-]+/g,"_") || "icon";
   for(const [index,board] of boards.entries()) {
     const svg=localPreview(boardDocument(doc,board.id));
-    const name=stem(doc.document.name)+(all?`_${index+1}_${stem(board.name)}`:"");
+    const name=stem(baseName||doc.document.name)+(all?`_${index+1}_${stem(board.name)}`:"");
     if(formats.includes("svg")) {files[`${name}.svg`]=strToU8(svg);progress(++done,total);}
     if(formats.includes("png")) for(const size of (useArtboardSize?[board.canvas_size]:sizes)){
       const blob=await svgToPng(svg,size);
@@ -29,7 +29,7 @@ export async function exportBrowserBundle(doc:IconDocument,formats:string[],size
     }
   }
   files["EXPORT_MANIFEST.json"]=strToU8(JSON.stringify({format:"icon-studio-export-manifest",version:1,
-    generated_at:new Date().toISOString(),document:doc.document.name,formats,sizes,use_artboard_size:useArtboardSize,all_artboards:all,files:Object.keys(files)},null,2));
+    generated_at:new Date().toISOString(),document:doc.document.name,base_name:baseName||doc.document.name,formats,sizes,use_artboard_size:useArtboardSize,all_artboards:all,files:Object.keys(files)},null,2));
   const bytes=zipSync(files,{level:0});
   return new Blob([new Uint8Array(bytes)],{type:"application/zip"});
 }

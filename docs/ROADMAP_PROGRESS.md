@@ -27,6 +27,7 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 | 16 — asset search/tagging/organization | Partial | Category and file-kind filters, name/size/type sorting, multi-selection and bulk category/tag edits reuse the current SQLite and IndexedDB metadata paths; paginated search and thumbnail/list modes remain open. |
 | 19 — quality checker | Partial | Advisory bounds, tiny-detail, contrast and stroke-outlier checks with per-project configurable thresholds; alignment checks and dedicated color-management calibration remain open. |
 | 20 — optical inspection | Partial | Common-size intrinsic SVG previews and light/dark/transparent/custom backgrounds; renderer comparison is visual, not automated pixel-diff output. |
+| 21 — export presets and platform packaging | Partial | Existing platform profiles extended with saved version-1 user recipes for base filename, formats, sizes, artboard scope and conflict policy; complete folder templates and recipe manifests remain open. |
 | 25 — project comparison | Partial | Stable-ID added/removed/modified layer diff, side-by-side previews, selective undoable per-layer restore with group-membership repair, and full-snapshot restore; field-level merge and comparison of group/style/asset metadata remain open. |
 | 26 — review annotations | Partial | Project-persisted layer/artboard comments, active-artboard markers, resolve/reopen/delete, orphan retention and reattachment/move-to-active-artboard actions; threaded replies, rich formatting and collaborative comments remain open. |
 
