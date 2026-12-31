@@ -45,3 +45,7 @@ For supported absolute SVG M, L, C and Z paths, choose a node type (Corner, Smoo
 ## Quality and optical review
 
 Open the **Quality** workspace to inspect off-canvas geometry, very small details, low-contrast solid fills and outlier stroke weights. Adjust the four project-specific thresholds for contrast, small-detail size, allowed canvas overflow and stroke variance. These checks are advisory; dismissals and thresholds are stored per project and no check changes artwork. The **Studio tools → Size inspection** section shows previews at common intrinsic SVG sizes on light, dark, transparent and custom backgrounds. The desktop view also includes a browser/native-renderer comparison surface and a difference-blend overlay. Visual comparison is for review and is not a numeric pixel-diff certification.
+
+## Browser recovery
+
+The browser workspace saves a versioned recovery snapshot at the configured autosave interval. IndexedDB is preferred; a localStorage fallback is used when IndexedDB is unavailable. On the next launch, a recovery candidate is shown with an artwork preview, document name, save time, layer count and artboard count. Choose **Restore snapshot** to continue or **Discard recovery** to start clean. Discarding is explicit and does not change the downloaded project files. Saving a project or creating a new project clears the recovery snapshot.

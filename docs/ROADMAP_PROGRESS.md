@@ -16,7 +16,7 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 |---|---|---|
 | 01 — editor command/state layer | Partial | Multi-layer clipboard and path operations extracted into pure helpers with focused tests; App.tsx still owns most editor state/history. |
 | 02 — visual regression fixtures | Partial | Deterministic browser-render fixtures and a desktop browser/native comparison viewer; no automated raster-difference threshold yet. |
-| 03 — migration/recovery | Partial | Existing v1/v2 loading remains intact; guide field uses defaults. Full recovery candidate UI and IndexedDB snapshots remain open. |
+| 03 — migration/recovery | Partial | Browser IndexedDB recovery with localStorage fallback, versioned snapshots, startup preview/restore/discard, and save/new-project cleanup are now implemented; versioned schema migrations, unsupported-version explanations and interrupted-write fixtures remain open. |
 | 04 — command palette | Implemented | Search, command IDs, categories, disabled reasons, recent commands, shortcut hints, focus trap and restoration. |
 | 05 — customizable shortcuts | Implemented | Record-key UI, collision rejection, reset, platform display, versioned settings and legacy settings reads. |
 | 06 — accessibility/localization | Partial | Palette focus management, guide keyboard movement, focus-visible styles and reduced-motion handling; message catalog and second locale remain open. |
@@ -43,6 +43,7 @@ Initiatives 10–13, 15, 17–18, 21–24, and 26–30 still need their own vert
 - Add guides as an optional TypeScript field and a serde-defaulted Rust field; old files load with no guides.
 - Keep guides outside SVG/PNG artwork rendering.
 - Store shortcut overrides as a version 1 envelope; continue reading the prior unversioned settings object.
+- Browser recovery uses a separate version-1 IndexedDB snapshot record with a localStorage fallback; it does not alter the project file format.
 - Do not change bundle identity, application data roots or existing user artwork.
 
 ## Files changed in this pass

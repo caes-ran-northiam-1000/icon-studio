@@ -43,6 +43,7 @@ This branch now also includes:
 - Size-specific optical preview samples and a browser/native comparison surface; the comparison blend is a review aid, not a pixel-diff certification.
 - Browser reusable-component deletion, bringing component management in line with the desktop storage path.
 - Asset-library category/type filtering, name/size/type sorting, multi-selection and bulk metadata edits across the existing SQLite/IndexedDB storage paths.
+- Browser recovery snapshots using IndexedDB with localStorage fallback, an explicit recovery-candidate preview, restore/discard choices and cleanup on save/new project.
 
 These are additive changes to the existing v2 model. Older v1 and v2 projects default to an empty guide list; guides remain editor-only and are ignored by artwork renderers.
 

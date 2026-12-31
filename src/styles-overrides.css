@@ -227,3 +227,20 @@
 .quality-controls input[type=range]{width:100%;accent-color:var(--accent)}
 .quality-reset{align-self:flex-end;padding:5px 8px;border:1px solid var(--line-strong);border-radius:6px;background:transparent;color:var(--muted);font-size:9px;cursor:pointer}
 .quality-reset:hover{background:var(--accent-wash);color:var(--text)}
+
+
+/* Browser recovery candidate decision */
+.browser-recovery-backdrop{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:20px;background:rgba(8,12,20,.68);backdrop-filter:blur(8px);animation:palette-fade .14s ease-out}
+.browser-recovery-dialog{width:min(470px,100%);padding:22px;border:1px solid var(--line-strong);border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 28px 90px rgba(0,0,0,.45)}
+.browser-recovery-dialog h2{margin:7px 0;font-size:19px;font-weight:650}
+.browser-recovery-dialog>p{margin:8px 0 16px;color:var(--muted);font-size:12px;line-height:1.55}
+.browser-recovery-preview{display:flex;align-items:center;gap:15px;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.035)}
+.browser-recovery-preview img{width:88px;height:88px;flex:0 0 88px;object-fit:contain;border-radius:7px;background-color:#f3f5f9;background-image:linear-gradient(45deg,#e7eaf1 25%,transparent 25%),linear-gradient(-45deg,#e7eaf1 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e7eaf1 75%),linear-gradient(-45deg,transparent 75%,#e7eaf1 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0}
+.browser-recovery-preview>div{display:flex;min-width:0;flex-direction:column;gap:5px}
+.browser-recovery-preview b{font-size:12px}
+.browser-recovery-preview small{color:var(--muted);font-size:10px}
+.browser-recovery-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.browser-recovery-actions button{min-height:34px;padding:0 12px}
+.browser-recovery-dialog :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:440px){.browser-recovery-dialog{padding:16px}.browser-recovery-actions{flex-direction:column-reverse}.browser-recovery-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.browser-recovery-backdrop{animation:none}}

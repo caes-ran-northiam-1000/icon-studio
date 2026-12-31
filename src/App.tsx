@@ -25,6 +25,7 @@ import { createLayer, starterDocument } from "./contracts";
 import { filterLayers } from "./lib/layer-filter";
 import { captureLayerClipboard, pasteLayerClipboard, removeClipboardLayers, type LayerClipboard } from "./lib/layer-clipboard";
 import { checkIconQuality, DEFAULT_QUALITY_OPTIONS, normalizeQualityOptions, type QualityOptions } from "./lib/quality-checker";
+import { clearBrowserRecovery, loadBrowserRecovery, saveBrowserRecovery, type BrowserRecoverySnapshot } from "./lib/browser-recovery";
 import { addCanvasGuide, moveCanvasGuide, removeCanvasGuide, setCanvasGuideLocked, snapBoundsToGuides } from "./lib/guides";
 import { filterAndSortAssets, type AssetSort } from "./lib/asset-library";
 import CommandPalette from "./features/commands/CommandPalette";
@@ -131,6 +132,7 @@ function App() {
   const [shortcutOverrides, setShortcutOverrides] = useState<ShortcutOverrides>({});
   const activeShortcuts = useMemo(() => resolveShortcuts(shortcutOverrides), [shortcutOverrides]);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [browserRecoveryCandidate,setBrowserRecoveryCandidate]=useState<BrowserRecoverySnapshot|null>(null);
   const [dismissedQualityIds, setDismissedQualityIds] = useState<string[]>([]);
   const [qualityOptions,setQualityOptions]=useState<Required<QualityOptions>>(DEFAULT_QUALITY_OPTIONS);
   const [editingGradient, setEditingGradient] = useState(false);
@@ -276,23 +278,48 @@ function App() {
     const native = isDesktop();
     setDesktop(native);
     if (!native) {
-      try {
-        const saved = JSON.parse(localStorage.getItem("northpole:settings") || "{}") as Record<string, unknown>;
-        if (typeof saved.showGrid === "boolean") setShowGrid(saved.showGrid);
-        if (typeof saved.snapToCenter === "boolean") setSnapToCenter(saved.snapToCenter);
-        if (typeof saved.snapToGuides === "boolean") setSnapToGuides(saved.snapToGuides);
-        if (typeof saved.daylightMode === "boolean") setDaylightMode(saved.daylightMode);
-        if (validUiFont(saved.uiFont)) setUiFont(saved.uiFont);
-        if (validUiWeight(saved.uiWeight)) setUiWeight(saved.uiWeight);
-        if (typeof saved.confirmBeforeNew === "boolean") setConfirmBeforeNew(saved.confirmBeforeNew);
-        if (typeof saved.askBeforeRecovery === "boolean") setAskBeforeRecovery(saved.askBeforeRecovery);
-        if (typeof saved.autosaveIntervalMinutes === "number" && [1,2,5,10,15,30].includes(saved.autosaveIntervalMinutes)) setAutosaveIntervalMinutes(saved.autosaveIntervalMinutes);
-        setShortcutOverrides(sanitizeShortcutOverrides(saved.shortcutOverrides));
-      } catch { /* Keep defaults if browser storage is unavailable. */ }
-      setSettingsReady(true);
-      setPreview(localPreview(document));
-      setStatus("Browser workspace ready");
-      return;
+      let alive=true;
+      void (async()=>{
+        let saved:Record<string,unknown>={};
+        try {
+          saved=JSON.parse(localStorage.getItem("northpole:settings")||"{}") as Record<string,unknown>;
+          if (typeof saved.showGrid === "boolean") setShowGrid(saved.showGrid);
+          if (typeof saved.snapToCenter === "boolean") setSnapToCenter(saved.snapToCenter);
+          if (typeof saved.snapToGuides === "boolean") setSnapToGuides(saved.snapToGuides);
+          if (typeof saved.daylightMode === "boolean") setDaylightMode(saved.daylightMode);
+          if (validUiFont(saved.uiFont)) setUiFont(saved.uiFont);
+          if (validUiWeight(saved.uiWeight)) setUiWeight(saved.uiWeight);
+          if (typeof saved.confirmBeforeNew === "boolean") setConfirmBeforeNew(saved.confirmBeforeNew);
+          if (typeof saved.askBeforeRecovery === "boolean") setAskBeforeRecovery(saved.askBeforeRecovery);
+          if (typeof saved.autosaveIntervalMinutes === "number" && [1,2,5,10,15,30].includes(saved.autosaveIntervalMinutes)) setAutosaveIntervalMinutes(saved.autosaveIntervalMinutes);
+          setShortcutOverrides(sanitizeShortcutOverrides(saved.shortcutOverrides));
+        } catch { /* Keep defaults if browser settings storage is unavailable. */ }
+        let doc=clone(documentRef.current);
+        let recovery:BrowserRecoverySnapshot|null=null;
+        try { recovery=await loadBrowserRecovery(); } catch(reason) {
+          setError(reason instanceof Error?reason.message:String(reason));
+        }
+        if(!alive)return;
+        if(recovery) {
+          if(saved.askBeforeRecovery===false) {
+            doc=clone(recovery.document);
+            documentRef.current=doc;
+            setDocument(doc);
+            setIsDirty(true);
+            editVersion.current+=1;
+            setStatus("Recovered browser work");
+          } else {
+            setIsDirty(false);
+            setBrowserRecoveryCandidate(recovery);
+            setStatus("Browser recovery is available");
+          }
+        } else {
+          setStatus("Browser workspace ready");
+        }
+        setSettingsReady(true);
+        setPreview(localPreview(doc));
+      })();
+      return ()=>{alive=false;};
     }
     let alive = true;
     (async () => {
@@ -339,21 +366,21 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!desktop || !settingsReady) return;
+    if (!settingsReady) return;
     const timer = window.setInterval(() => {
-      // Recovery snapshots are only useful while there are unsaved edits.
-      // Keep one write in flight so a slower disk operation cannot overwrite a newer snapshot.
-      if (!isDirty || autosaveInFlight.current) return;
+      // Do not overwrite an unresolved recovery candidate with the initial blank project.
+      if (!isDirty || autosaveInFlight.current || browserRecoveryCandidate) return;
       const snapshot = clone(documentRef.current);
       const version = editVersion.current;
-      const pending = api.autosave(snapshot)
-        .then(() => { if (editVersion.current === version && isDirty) setStatus("Recovery snapshot saved"); })
+      const write = desktop?api.autosave(snapshot):saveBrowserRecovery(snapshot);
+      const pending = write
+        .then(() => { if (editVersion.current === version && isDirty) setStatus(desktop?"Recovery snapshot saved":"Browser recovery snapshot saved"); })
         .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
         .finally(() => { if (autosaveInFlight.current === pending) autosaveInFlight.current = null; });
       autosaveInFlight.current = pending;
     }, autosaveIntervalMinutes * 60_000);
     return () => window.clearInterval(timer);
-  }, [desktop, settingsReady, autosaveIntervalMinutes, isDirty]);
+  }, [desktop, settingsReady, autosaveIntervalMinutes, isDirty, browserRecoveryCandidate]);
   useEffect(() => {
     if (!settingsReady) return;
     const settings = { showGrid, snapToCenter, snapToGuides, autosaveIntervalMinutes, confirmBeforeNew, askBeforeRecovery, daylightMode, uiFont, uiWeight, shortcutOverrides:encodeShortcutOverrides(shortcutOverrides) };
@@ -509,13 +536,40 @@ function App() {
     };
   }, [desktop, flushPendingSync]);
 
+  const restoreBrowserRecovery = () => {
+    if(!browserRecoveryCandidate)return;
+    const recovered=clone(browserRecoveryCandidate.document);
+    documentRef.current=recovered;
+    setDocument(recovered);
+    setIsDirty(true);
+    editVersion.current+=1;
+    setPreview(localPreview(recovered));
+    setBrowserRecoveryCandidate(null);
+    setStatus("Restored browser recovery");
+    setError(null);
+  };
+  const discardBrowserRecovery = async () => {
+    try {
+      await clearBrowserRecovery();
+      setBrowserRecoveryCandidate(null);
+      setIsDirty(false);
+      setStatus("Discarded browser recovery");
+      setError(null);
+    } catch(reason) {
+      setError(reason instanceof Error?reason.message:String(reason));
+    }
+  };
+
   const newProject = async () => {
     if (confirmBeforeNew && isDirty && !window.confirm("Start a new icon? Unsaved changes in this document may be lost.")) return;
     if (desktop) {
       await autosaveInFlight.current?.catch(() => undefined);
       await cancelPendingSync();
       await api.clearAutosave();
+    } else {
+      await clearBrowserRecovery();
     }
+    setBrowserRecoveryCandidate(null);
     setFilePath(null); setPanel("layers"); setInspectorTab("layer"); setCanvasOffset({x:0,y:0}); setZoom(1); undoStack.current = []; redoStack.current = [];
     commit(starterDocument(), "New document");
   };
@@ -554,6 +608,8 @@ function App() {
     if (!isDesktop()) {
       const snapshot = clone(documentRef.current);
       downloadBlob(new Blob([JSON.stringify(snapshot, null, 2)], {type:"application/json"}), `${snapshot.document.name || "Untitled"}.icstudio`);
+      await clearBrowserRecovery();
+      setBrowserRecoveryCandidate(null);
       setFilePath(`${snapshot.document.name || "Untitled"}.icstudio`); setIsDirty(false); setStatus("Project downloaded"); return;
     }
     try {
@@ -1557,7 +1613,7 @@ function App() {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (showStudio || showPreferences || showCommandPalette || event.defaultPrevented || event.isComposing) return;
+      if (showStudio || showPreferences || showCommandPalette || browserRecoveryCandidate || event.defaultPrevented || event.isComposing) return;
       const target = event.target as HTMLElement | null;
       const editing = Boolean(target && (["INPUT","TEXTAREA","SELECT"].includes(target.tagName) || target.isContentEditable));
       const action = matchShortcut(event,activeShortcuts);
@@ -1622,6 +1678,8 @@ function App() {
   const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
   const allQualityFindings=useMemo(()=>checkIconQuality(document,qualityOptions),[document,qualityOptions]);
+  const browserRecoveryPreview=useMemo(()=>browserRecoveryCandidate?
+    "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(localPreview(browserRecoveryCandidate.document)):"",[browserRecoveryCandidate]);
   const visibleQualityFindings=allQualityFindings.filter(item=>!dismissedQualityIds.includes(item.id));
   const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
   const reversedLayers = filterLayers(document.layers, document.groups, search).reverse();
@@ -2112,6 +2170,24 @@ function App() {
           <div className="right-panel-footer"><span className="status-dot"/>{status}</div>
         </aside>
       </div>
+      {browserRecoveryCandidate && <div className="browser-recovery-backdrop">
+        <section className="browser-recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="browser-recovery-title">
+          <div className="eyebrow">RECOVERY AVAILABLE</div>
+          <h2 id="browser-recovery-title">Recover unsaved work?</h2>
+          <p>Icon Studio found a browser recovery snapshot from a previous editing session. Review it before restoring.</p>
+          <div className="browser-recovery-preview">
+            {browserRecoveryPreview&&<img src={browserRecoveryPreview} alt="Preview of recovered icon artwork"/>}
+            <div><b>{browserRecoveryCandidate.document.document.name||"Untitled icon"}</b>
+              <small>Saved {new Date(browserRecoveryCandidate.savedAt).toLocaleString()}</small>
+              <small>{browserRecoveryCandidate.document.layers.length} layers · {browserRecoveryCandidate.document.artboards.length+1} artboards</small>
+            </div>
+          </div>
+          <div className="browser-recovery-actions">
+            <button className="quiet-button" onClick={()=>void discardBrowserRecovery()}>Discard recovery</button>
+            <button className="primary-button" onClick={restoreBrowserRecovery}>Restore snapshot</button>
+          </div>
+        </section>
+      </div>}
       {showCommandPalette && <CommandPalette commands={paletteCommands} close={()=>setShowCommandPalette(false)}/>}
       {showPreferences && <SettingsPage initialTab={settingsTab} info={appInfo} desktop={desktop}
         shortcutOverrides={shortcutOverrides} setShortcutOverrides={setShortcutOverrides}
