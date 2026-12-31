@@ -28,6 +28,7 @@ import { checkIconQuality, DEFAULT_QUALITY_OPTIONS, normalizeQualityOptions, typ
 import { clearBrowserRecovery, loadBrowserRecovery, saveBrowserRecovery, type BrowserRecoverySnapshot } from "./lib/browser-recovery";
 import { addCanvasGuide, moveCanvasGuide, removeCanvasGuide, setCanvasGuideLocked, snapBoundsToGuides } from "./lib/guides";
 import { filterAndSortAssets, type AssetSort } from "./lib/asset-library";
+import { paginateItems } from "./lib/pagination";
 import { importSvgDocument } from "./lib/svg-import";
 import { detachChangedColorStyleLinks } from "./lib/shared-color-styles";
 import CommandPalette from "./features/commands/CommandPalette";
@@ -94,6 +95,8 @@ function App() {
   const [assetCategoryFilter,setAssetCategoryFilter]=useState("all");
   const [assetKindFilter,setAssetKindFilter]=useState("all");
   const [assetSort,setAssetSort]=useState<AssetSort>("name-asc");
+  const [assetPage,setAssetPage]=useState(0);
+  const [assetPageSize,setAssetPageSize]=useState(50);
   const [glyphs, setGlyphs] = useState<GlyphEntry[]>([]);
   const [fontFamilies, setFontFamilies] = useState<string[]>([]);
   const [symbols, setSymbols] = useState<SymbolEntry[]>(()=>isDesktop()?[]:bundledSymbols);
@@ -1691,9 +1694,12 @@ function App() {
 
   const filteredPresets = useMemo(() => presets.filter(p => `${p.name} ${p.category} ${p.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [presets, search]);
   const filteredAssets = useMemo(() => filterAndSortAssets(assets,{query:search,category:assetCategoryFilter,kind:assetKindFilter,sort:assetSort}),[assets,search,assetCategoryFilter,assetKindFilter,assetSort]);
+  const assetPageResult=useMemo(()=>paginateItems(filteredAssets,assetPage,assetPageSize),[filteredAssets,assetPage,assetPageSize]);
+  const visibleAssets=assetPageResult.items;
+  useEffect(()=>{setAssetPage(0);},[search,assetCategoryFilter,assetKindFilter,assetSort,assetPageSize]);
   const assetCategories=useMemo(()=>[...new Set(assets.map(asset=>asset.category||"Imported"))].sort((a,b)=>a.localeCompare(b)),[assets]);
-  const assetKinds=useMemo(()=>[...new Set(assets.map(asset=>asset.kind.toLowerCase()))].sort((a,b)=>a.localeCompare(b)),[assets]);
-  const selectedVisibleAssetCount=filteredAssets.filter(asset=>selectedAssetPaths.includes(asset.path)).length;
+  const assetKinds=useMemo(()=>[...new Set(assets.map(asset=>asset.kind.toLowerCase()))].sort((a,b)=>a.localeCompare(b));
+  const selectedVisibleAssetCount=visibleAssets.filter(asset=>selectedAssetPaths.includes(asset.path)).length;
   const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
   const allQualityFindings=useMemo(()=>checkIconQuality(document,qualityOptions),[document,qualityOptions]);
@@ -1835,7 +1841,7 @@ function App() {
               panel === "quality" ? <IconButton icon={Activity} label="Restore dismissed findings" onClick={()=>setDismissedQualityIds([])}/> :
               <IconButton icon={CloudDownload} label="Search Iconify" onClick={searchIconify} disabled={iconifyBusy}/>}
           </div>
-          <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => setSearch(e.target.value)} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : panel==="quality" ? "Find a quality issue…" : "Find a layer…"}/><kbd>{shortcutLabel("search",activeShortcuts)}</kbd></div>
+          <div className="search-box"><Search size={15}/><input ref={searchInputRef} value={search} onChange={e => {setSearch(e.target.value);setAssetPage(0);}} placeholder={panel === "presets" ? "Search presets…" : panel === "assets" ? "Search assets…" : panel === "iconify" ? "Search Iconify collections…" : panel==="quality" ? "Find a quality issue…" : "Find a layer…"}/><kbd>{shortcutLabel("search",activeShortcuts)}</kbd></div>
           {panel === "layers" && <div className="panel-content layer-list">
             <div className="insert-tools">
               <div className="section-caption">ADD TO CANVAS</div>
@@ -1886,28 +1892,37 @@ function App() {
             <div className="section-caption">YOUR LIBRARY <span>{filteredAssets.length} / {assets.length}</span></div>
             <button className="import-card" onClick={importAsset}><Upload size={17}/><span><b>Import asset</b><small>SVG, PNG, JPEG, BMP or ICO</small></span><Plus size={15}/></button>
             <div className="asset-library-filters">
-              <label>Category<select value={assetCategoryFilter} onChange={event=>setAssetCategoryFilter(event.target.value)}>
+              <label>Category<select value={assetCategoryFilter} onChange={event=>{setAssetCategoryFilter(event.target.value);setAssetPage(0);}}>
                 <option value="all">All categories</option>{assetCategories.map(category=><option value={category} key={category}>{category}</option>)}
               </select></label>
-              <label>Type<select value={assetKindFilter} onChange={event=>setAssetKindFilter(event.target.value)}>
+              <label>Type<select value={assetKindFilter} onChange={event=>{setAssetKindFilter(event.target.value);setAssetPage(0);}}>
                 <option value="all">All types</option>{assetKinds.map(kind=><option value={kind} key={kind}>{kind.toUpperCase()}</option>)}
               </select></label>
-              <label>Sort<select value={assetSort} onChange={event=>setAssetSort(event.target.value as AssetSort)}>
+              <label>Sort<select value={assetSort} onChange={event=>{setAssetSort(event.target.value as AssetSort);setAssetPage(0);}}>
                 <option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="size-asc">Smallest</option><option value="size-desc">Largest</option><option value="kind">File type</option>
               </select></label>
             </div>
             <div className="asset-bulk-toolbar">
-              <label><input type="checkbox" checked={filteredAssets.length>0&&selectedVisibleAssetCount===filteredAssets.length} onChange={event=>selectVisibleAssets(event.target.checked)}/> Select visible</label>
+              <label><input type="checkbox" checked={visibleAssets.length>0&&selectedVisibleAssetCount===visibleAssets.length} onChange={event=>selectVisibleAssets(event.target.checked)}/> Select this page</label>
               <span>{selectedAssetPaths.length} selected</span>
               <button className="quiet-button" disabled={!selectedAssetPaths.length} onClick={()=>void editSelectedAssetMetadata()}>Bulk edit metadata</button>
               <button className="quiet-button" disabled={!selectedAssetPaths.length} onClick={()=>setSelectedAssetPaths([])}>Clear</button>
             </div>
-            {filteredAssets.map(asset => <div className="asset-row asset-row-managed" key={asset.path}>
+            {visibleAssets.map(asset => <div className="asset-row asset-row-managed" key={asset.path}>
               <input className="asset-select-checkbox" type="checkbox" aria-label={"Select "+asset.name} checked={selectedAssetPaths.includes(asset.path)} onChange={event=>toggleAssetSelection(asset.path,event.target.checked)}/>
               <button className="asset-row-button" onClick={() => applyAsset(asset)}><FileImage size={17}/><span><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · {Math.ceil(asset.size_bytes/1024)} KB · {asset.category||"Imported"}</small></span></button>
               <button className="quiet-button" onClick={()=>void editAssetMetadata(asset)} aria-label={`Edit details for ${asset.name}`}>Edit</button>
               <IconButton icon={Trash2} label={`Delete ${asset.name}`} onClick={()=>void deleteAsset(asset)}/>
             </div>)}
+            <div className="asset-pagination" role="navigation" aria-label="Asset library pages">
+              <span>Showing {assetPageResult.total===0?0:assetPageResult.start+1}–{assetPageResult.end} of {assetPageResult.total}</span>
+              <button className="quiet-button" disabled={assetPageResult.page===0} onClick={()=>setAssetPage(Math.max(0,assetPageResult.page-1))}>Previous</button>
+              <span>Page {assetPageResult.pageCount===0?0:assetPageResult.page+1} of {assetPageResult.pageCount}</span>
+              <button className="quiet-button" disabled={assetPageResult.page+1>=assetPageResult.pageCount} onClick={()=>setAssetPage(assetPageResult.page+1)}>Next</button>
+              <label>Rows<select value={assetPageSize} onChange={event=>{setAssetPageSize(Number(event.target.value));setAssetPage(0);}}>
+                <option value={25}>25</option><option value={50}>50</option><option value={100}>100</option>
+              </select></label>
+            </div>
             <div className="section-caption asset-section-caption">BUNDLED SYMBOLS <span>{filteredSymbols.length}</span></div>
             {filteredSymbols.map(symbol => <button className="asset-row asset-row-button" key={symbol.path} onClick={() => applySymbol(symbol)}><Shapes size={17}/><span><b>{symbol.name}</b><small>SVG · {symbol.category}</small></span></button>)}
             <div className="section-caption asset-section-caption">GLYPH CATALOG <span>{filteredGlyphs.length}</span></div>

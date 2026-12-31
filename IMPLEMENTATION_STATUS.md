@@ -42,7 +42,7 @@ This branch now also includes:
 - Advisory quality checks for off-canvas geometry, tiny details, low contrast and outlier stroke widths, with per-project dismissals and configurable per-project thresholds.
 - Size-specific optical preview samples and a browser/native comparison surface; the comparison blend is a review aid, not a pixel-diff certification.
 - Browser reusable-component deletion, bringing component management in line with the desktop storage path.
-- Asset-library category/type filtering, name/size/type sorting, multi-selection and bulk metadata edits across the existing SQLite/IndexedDB storage paths.
+- Asset-library category/type filtering, name/size/type sorting, multi-selection, page-scoped selection, persistent cross-page selection and bounded 25/50/100-row pagination across the existing SQLite/IndexedDB storage paths.
 - Browser recovery snapshots using IndexedDB with localStorage fallback, an explicit recovery-candidate preview, restore/discard choices and cleanup on save/new project.
 - Project-level review annotations anchored to layers or artboards, with canvas markers, resolve/reopen, orphan retention, reattachment and deletion.
 - Stable-ID project comparison across layer/group/artboard/document-field changes, with targeted snapshot restores for each supported entity type.
@@ -58,7 +58,7 @@ These are additive changes to the existing v2 model. Older v1 and v2 projects de
 
 ## Remaining roadmap work
 
-This is a substantial foundation/precision/production pass, not a claim that all 30 future initiatives are finished. The remaining major initiatives are non-destructive Boolean groups; ordered effect stacks and masks; richer component overrides and family matrices; asset pagination; complete SVG conversion for text, filters, masks and advanced paths; dependency-aware portable kit merges; a persistent export scheduler with per-item retries and immutable archived snapshots; ICC-aware color proof; threaded annotations; cloud collaboration; large-document virtualization/measurement; and a local feedback/extension registry. Also open are a full localization catalog, broader command-provider/history extraction, object/grid snapping and automated cross-renderer pixel-diff thresholds.
+This is a substantial foundation/precision/production pass, not a claim that all 30 future initiatives are finished. The remaining major initiatives are non-destructive Boolean groups; ordered effect stacks and masks; richer component overrides and family matrices; complete SVG conversion for text, filters, masks and advanced paths; dependency-aware portable kit merges; a persistent export scheduler with per-item retries and immutable archived snapshots; ICC-aware color proof; threaded annotations; cloud collaboration; large-document virtualization/measurement; and a local feedback/extension registry. Also open are a full localization catalog, broader command-provider/history extraction, object/grid snapping and automated cross-renderer pixel-diff thresholds.
 ## Release verification
 
 A fresh CI run on the current branch is the release gate. Release candidates must pass the complete macOS, Windows and Linux matrix; v1 fixture compatibility and v2 round-trip tests; renderer/export visual regression checks; SVG/raster import validation; recovery and project-save race tests; and native installer smoke tests on each supported platform. Signing, notarisation and distribution credentials are environment-specific and are not committed to this repository.

@@ -494,3 +494,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+
+.asset-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:12px 0; margin:4px 0 10px; border-bottom:1px solid var(--stroke); color:var(--secondary); font-size:12px; }
+.asset-pagination label { display:flex; align-items:center; gap:6px; }
+.asset-pagination select { min-width:64px; padding:4px 6px; border:1px solid var(--stroke); border-radius:6px; background:var(--surface); color:var(--ink); }
+.asset-pagination .quiet-button { padding:5px 8px; min-height:26px; font-size:11px; }
