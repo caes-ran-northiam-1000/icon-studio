@@ -204,3 +204,17 @@
 .renderer-difference img{grid-area:1/1;max-width:100%;max-height:240px}
 .renderer-difference .difference-layer{mix-blend-mode:difference}
 @media(max-width:600px){.renderer-comparison-grid{grid-template-columns:1fr}}
+
+
+/* Asset-library filters and multi-select organization */
+.asset-library-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.asset-library-filters label{display:flex;min-width:0;flex-direction:column;gap:4px;color:var(--muted);font-size:9px}
+.asset-library-filters select{width:100%;min-width:0;height:27px;padding:0 6px;border:1px solid var(--line-strong);border-radius:6px;background:var(--panel);color:var(--text);font-size:9px}
+.asset-bulk-toolbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:7px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.asset-bulk-toolbar label{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:9px}
+.asset-bulk-toolbar>span{margin-right:auto;color:var(--muted);font-size:9px}
+.asset-bulk-toolbar .quiet-button{height:24px;padding:0 7px;font-size:9px}
+.asset-row-managed{gap:7px}
+.asset-select-checkbox{width:14px;height:14px;flex:0 0 14px;margin:0;accent-color:var(--accent);cursor:pointer}
+.asset-row-managed .asset-row-button{flex:1;min-width:0}
+@media(max-width:460px){.asset-library-filters{grid-template-columns:1fr 1fr}.asset-library-filters label:last-child{grid-column:1/-1}.asset-bulk-toolbar{gap:5px}}

@@ -18,7 +18,7 @@ Save portable project produces an .icstudio file containing the document, linked
 
 ## Library
 
-Save a selection as a reusable component, insert linked instances, and use Update linked instances after editing a component. Browse starters and local assets or import an image. The desktop app maintains a local SQLite asset index with content hashes and metadata. Browser imports and versions use local browser storage.
+Save a selection as a reusable component, insert linked instances, and use Update linked instances after editing a component. Browse starters and local assets or import an image. The asset library supports category/type filtering, name/size/type sorting, multi-selection and bulk category/tag updates. Bulk edits report how many items were updated if an individual metadata write fails. The desktop app maintains a local SQLite asset index with content hashes and metadata. Browser imports and versions use local browser storage.
 
 ## Export studio
 

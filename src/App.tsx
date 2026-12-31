@@ -626,6 +626,7 @@ function App() {
     try {
       if(isDesktop()){await api.deleteAsset(asset.path);setAssets(await api.listAssets());}
       else {await deleteBrowserAsset(asset.path);setAssets(await hydrateBrowserAssets());}
+      setSelectedAssetPaths(paths=>paths.filter(path=>path!==asset.path));
       setStatus(`Deleted asset: ${asset.name}`);
     } catch(reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
@@ -1733,7 +1734,8 @@ function App() {
             {filteredSymbols.map(symbol => <button className="asset-row asset-row-button" key={symbol.path} onClick={() => applySymbol(symbol)}><Shapes size={17}/><span><b>{symbol.name}</b><small>SVG · {symbol.category}</small></span></button>)}
             <div className="section-caption asset-section-caption">GLYPH CATALOG <span>{filteredGlyphs.length}</span></div>
             <div className="glyph-grid">{filteredGlyphs.slice(0,120).map(glyph=><button key={glyph.character} title={glyph.name} onClick={()=>applyGlyph(glyph)}>{glyph.character}</button>)}</div>
-            {!filteredAssets.length && !filteredSymbols.length && !filteredGlyphs.length && <div className="empty-note">Imported assets and bundled catalogs will appear here.</div>}
+            {assets.length>0&&filteredAssets.length===0&&<div className="empty-note">No imported assets match the current search and filters.</div>}
+            {!assets.length && !filteredSymbols.length && !filteredGlyphs.length && <div className="empty-note">Imported assets and bundled catalogs will appear here.</div>}
             <div className="section-caption asset-section-caption">ICONIFY ATTRIBUTION RECORDS <span>{iconifyAttributions.length}</span></div>
             {iconifyAttributions.slice(-8).reverse().map(record=><div className="attribution-row" key={record.icon_id}><b>{record.icon_id}</b><small>{record.author_name} · {record.license_spdx}</small></div>)}
           </div>}

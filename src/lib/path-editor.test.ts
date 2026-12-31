@@ -97,7 +97,7 @@ describe("advanced node operations",()=>{
   it("splits a selected middle segment instead of always splitting the last segment",()=>{
     const parsed=parseBezierPath("M 0 0 L 30 0 L 60 0 L 90 0")!;
     const split=insertBezierNodeAt(parsed.nodes,false,0);
-    expect(split).toHaveLength(4);
+    expect(split).toHaveLength(5);
     expect(split[1].x).toBeCloseTo(15);
     expect(split[1].y).toBeCloseTo(0);
     expect(split[2].x).toBe(30);

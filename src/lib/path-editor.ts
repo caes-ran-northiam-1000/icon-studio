@@ -268,7 +268,9 @@ export function bezierNodeMode(node: BezierNode, tolerance = 0.02): BezierNodeMo
   const il = Math.hypot(ix, iy), ol = Math.hypot(ox, oy);
   if (il < 1e-8 || ol < 1e-8) return "corner";
   const cross = Math.abs(ix * oy - iy * ox) / (il * ol);
-  if (cross > tolerance || ix * ox + iy * oy > 0) return "corner";
+  // Incoming and outgoing forward tangents point in the same direction
+  // at a smooth join (the handle vectors themselves lie on opposite sides).
+  if (cross > tolerance || ix * ox + iy * oy < 0) return "corner";
   return Math.abs(il - ol) <= tolerance * Math.max(1, il, ol) ? "symmetric" : "smooth";
 }
 
