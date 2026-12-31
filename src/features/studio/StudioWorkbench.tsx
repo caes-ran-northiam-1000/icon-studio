@@ -19,6 +19,7 @@ import { makeBrowserPackage } from "../../lib/browser-assets";
 import type { ReactNode } from "react";
 import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
 import { deleteExportRecipe, listExportRecipes, saveExportRecipe, type ExportRecipe } from "../../lib/export-recipes";
+import { deleteExportHistory, fingerprintDocument, listExportHistory, recordExportHistory, type ExportHistoryEntry } from "../../lib/export-history";
 import type { BooleanOperation } from "../../lib/vector-geometry";
 
 type Section = "vector"|"families"|"projects"|"library"|"review"|"inspection"|"export";
@@ -113,6 +114,7 @@ export default function StudioWorkbench(props:Props) {
   const [exportBaseName,setExportBaseName]=useState(doc.document.name);
   const [recipeName,setRecipeName]=useState("");
   const [recipes,setRecipes]=useState<ExportRecipe[]>(()=>listExportRecipes());
+  const [exportHistory,setExportHistory]=useState<ExportHistoryEntry[]>(()=>listExportHistory(doc.document.id??doc.document.name));
   const [formats,setFormats]=useState<string[]>(["svg","png"]);
   const [exportSizes,setExportSizes]=useState("128, 192, 256, 512, 1024");
   const [all,setAll]=useState(false);
@@ -131,6 +133,7 @@ export default function StudioWorkbench(props:Props) {
   const [reviewFilter,setReviewFilter]=useState<"open"|"resolved"|"all">("open");
   const project=doc.document.id ?? doc.document.name;
   useEffect(()=>{setExportBaseName(current=>current===doc.document.name||!current?doc.document.name:current);},[doc.document.name]);
+  useEffect(()=>{setExportHistory(listExportHistory(project));},[project]);
   const boards=useMemo(()=>allBoards(doc),[doc]);
   const activeVariant=doc.family?.variants.find(v=>v.board_id===doc.active_artboard_id);
   const selected=doc.selected===null?null:doc.layers[doc.selected];
@@ -205,43 +208,90 @@ export default function StudioWorkbench(props:Props) {
       setMessage(error instanceof Error?error.message:String(error));
     }
   };
-  const exportBundle=async()=>{
-    const sizes=parseSizes(exportSizes);
-    if(!formats.length) throw new Error("Select at least one format.");
-    if(!exportBaseName.trim())throw new Error("Enter an output filename.");
-    if(!isDesktop() && formats.some(f=>f==="ico"||f==="icns")) throw new Error("ICO and ICNS require the desktop app.");
-    const baseName=exportBaseName.trim().replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").slice(0,80);
+  type ExportRunSettings={profileId:string;baseName:string;formats:string[];sizes:number[];all:boolean;boardSize:boolean;conflict:"rename"|"skip"|"overwrite"};
+  const exportBundle=async(override?:ExportRunSettings)=>{
+    const selectedSizes=override?.sizes??parseSizes(exportSizes);
+    const selectedFormats=override?.formats??formats;
+    const profileId=override?.profileId??profile;
+    const rawBaseName=override?.baseName??exportBaseName.trim();
+    const selectedAll=override?.all??all;
+    const selectedBoardSize=override?.boardSize??boardSize;
+    const selectedConflict=override?.conflict??conflict;
+    if(!selectedFormats.length) throw new Error("Select at least one format.");
+    if(!rawBaseName.trim())throw new Error("Enter an output filename.");
+    if(!isDesktop() && selectedFormats.some(f=>f==="ico"||f==="icns")) throw new Error("ICO and ICNS require the desktop app.");
+    const baseName=rawBaseName.trim().replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").slice(0,80);
+    const documentFingerprint=await fingerprintDocument(doc);
+    const matchingRecipe=recipes.find(recipe=>recipe.baseName===baseName&&recipe.profileId===profileId
+      &&recipe.formats.join(",")===selectedFormats.join(",")&&recipe.sizes.join(",")===selectedSizes.join(",")
+      &&recipe.allArtboards===selectedAll&&recipe.useArtboardSize===selectedBoardSize&&recipe.conflict===selectedConflict);
+    const recipeLabel=matchingRecipe?.name??(profileId==="custom"?"Custom settings":profileId+" profile");
+    let outputLocation="Browser downloads",outputs:string[]=[],skipped:string[]=[],failures:string[]=[],historyWarning:string|null=null;
     setBusy(true);setCancelRequested(false);setProgress({done:0,total:1,label:"Preparing"});
     let unlisten:(()=>void)|undefined;
     let controller:AbortController|null=null;
     let jobId:string|null=null;
+    const remember=(status:"completed"|"partial"|"cancelled"|"failed")=>{
+      try{
+        recordExportHistory({
+          projectId:project,documentName:doc.document.name,documentFingerprint,status,
+          recipeName:recipeLabel,profileId,baseName,formats:selectedFormats as Array<"svg"|"png"|"ico"|"icns">,
+          sizes:selectedSizes,allArtboards:selectedAll,useArtboardSize:selectedBoardSize,conflict:selectedConflict,
+          outputLocation,outputs,skipped,failures,
+        });
+        setExportHistory(listExportHistory(project));
+      }catch(error){
+        historyWarning=error instanceof Error?error.message:String(error);
+      }
+    };
     try {
       if(isDesktop()){
         const directory=await open({directory:true,multiple:false,title:"Choose export folder"});
         if(typeof directory!=="string") return;
+        outputLocation=directory;
         jobId=crypto.randomUUID();
         unlisten=await listen<{jobId:string;completed:number;total:number;label:string}>("studio-export-progress",event=>{
           if(event.payload.jobId===jobId)setProgress({done:event.payload.completed,total:event.payload.total,label:event.payload.label});
         });
-        // Publish the cancel control immediately before invoking the command; there is no
-        // user-interleavable await between publishing the ID and starting native work.
         activeExportRef.current={jobId,controller:null};setActiveExportJob(jobId);
-        const result=await api.exportBatch(doc,directory,baseName,formats,sizes,conflict,jobId,all,boardSize);
-        setMessage((result.cancelled?"Export cancelled · ":"Created ")+result.written.length+" files · "+result.skipped.length+" skipped · "+result.failed.length+" failed."+
-          (result.failed.length?" "+result.failed.join("; "):"")+(result.cancelled?" Completed files were kept.":""));
+        const result=await api.exportBatch(doc,directory,baseName,selectedFormats,selectedSizes,selectedConflict,jobId,selectedAll,selectedBoardSize);
+        outputs=result.written;skipped=result.skipped;failures=result.failed;
+        const status=result.cancelled?"cancelled":result.failed.length?"partial":"completed";
+        remember(status);
+        const summary=(result.cancelled?"Export cancelled · ":"Created ")+result.written.length+" files · "+result.skipped.length+" skipped · "+result.failed.length+" failed."+
+          (result.failed.length?" "+result.failed.join("; "):"")+(result.cancelled?" Completed files were kept.":"");
+        setMessage(historyWarning?summary+" · History not saved: "+historyWarning:summary);
       }else{
-        jobId=crypto.randomUUID();controller=new AbortController();
+        jobId=crypto.randomUUID();controller=new AbortController();outputLocation="Browser downloads";
         activeExportRef.current={jobId,controller};setActiveExportJob(jobId);
-        const blob=await exportBrowserBundle(doc,formats,sizes,all,(done,total)=>setProgress({done,total,label:"Rendering"}),boardSize,baseName,controller.signal);
-        downloadBlob(blob,baseName+"-icons.zip");setMessage("Export bundle downloaded.");
+        const blob=await exportBrowserBundle(doc,selectedFormats,selectedSizes,selectedAll,(done,total)=>setProgress({done,total,label:"Rendering"}),selectedBoardSize,baseName,controller.signal);
+        downloadBlob(blob,baseName+"-icons.zip");outputs=[baseName+"-icons.zip"];
+        remember("completed");setMessage(historyWarning?"Export bundle downloaded · History not saved: "+historyWarning:"Export bundle downloaded.");
       }
     }catch(error){
-      if(error instanceof ExportCancelledError || controller?.signal.aborted){
-        setMessage("Export cancelled. No incomplete ZIP was downloaded.");
-      }else throw error;
+      const cancelled=error instanceof ExportCancelledError||Boolean(controller?.signal.aborted);
+      if(cancelled){
+        remember("cancelled");setMessage("Export cancelled. No incomplete ZIP was downloaded.");
+      }else{
+        failures=[error instanceof Error?error.message:String(error)];
+        remember("failed");
+        throw error;
+      }
     }finally{
       unlisten?.();activeExportRef.current=null;setActiveExportJob(null);setCancelRequested(false);setBusy(false);
     }
+  };
+  const rerunExportHistory=(entry:ExportHistoryEntry)=>{
+    const confirmed=window.confirm("The archived document snapshot is not stored. Rerun this export using the CURRENT open document and the recorded settings?");
+    if(!confirmed)return;
+    void run(()=>exportBundle({
+      profileId:entry.profileId,baseName:entry.baseName,formats:entry.formats,sizes:entry.sizes,
+      all:entry.allArtboards,boardSize:entry.useArtboardSize,conflict:entry.conflict,
+    }));
+  };
+  const removeExportHistoryEntry=(entry:ExportHistoryEntry)=>{
+    try{deleteExportHistory(entry.id);setExportHistory(listExportHistory(project));}
+    catch(error){setMessage(error instanceof Error?error.message:String(error));}
   };
   const match=(name:string)=>name.toLowerCase().includes(query.toLowerCase());
   const boardDocs=useMemo(()=>new Map(boards.map(b=>[b.id,boardDocument(doc,b.id)])),[doc,boards]);
@@ -501,6 +551,21 @@ export default function StudioWorkbench(props:Props) {
                 <button className="quiet-button" onClick={()=>removeExportRecipe(recipe)}>Delete</button>
               </div>)}</div>}
               <p className="field-help">Recipes are versioned and saved locally in this workspace. They can be reused across projects on this installation.</p>
+            </div>
+            <div className="studio-card export-history">
+              <div className="studio-section-heading"><b>Recent export history</b><small>{exportHistory.length}/100</small></div>
+              {exportHistory.slice(0,12).map(entry=><div className="export-recipe-row" key={entry.id}>
+                <div className="export-history-entry">
+                  <b>{entry.baseName} · {entry.status}</b>
+                  <small>{new Date(entry.createdAt).toLocaleString()} · {entry.recipeName} · {entry.outputs.length} output(s)</small>
+                  <small>{entry.formats.map(format=>format.toUpperCase()).join(" · ")} · {entry.useArtboardSize?"Artboard size":entry.sizes.join(", ")+" px"} · {entry.outputLocation||"Location not recorded"}</small>
+                  <small>Document fingerprint: {entry.documentFingerprint.slice(0,24)} · Archived snapshot: not stored</small>
+                </div>
+                <button className="quiet-button" disabled={busy} onClick={()=>rerunExportHistory(entry)}>Rerun current document</button>
+                <button className="quiet-button" disabled={busy} onClick={()=>removeExportHistoryEntry(entry)}>Delete</button>
+              </div>)}
+              {exportHistory.length===0&&<div className="empty-note">Completed and cancelled exports will appear here with their settings and document fingerprints.</div>}
+              <p className="field-help">History is stored locally for this project. A rerun always names the current document explicitly; this history does not retain a copy of the archived artwork.</p>
             </div>
             <div className="section-caption">PIXEL PREVIEW</div>
             <div className="studio-pixels">{[16,32,64,128].map(size=><div key={size}><SceneThumb width={size} height={size} document={boardDocs.get(doc.active_artboard_id)!}/><small>{size}px</small></div>)}</div>

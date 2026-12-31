@@ -8,7 +8,7 @@ class MemoryStorage {
   clear(){this.values.clear();}
 }
 const recipe=(name="Web bundle")=>({
-  name,profileId:"web",baseName:"Brand-icon",formats:["svg","png"] as const,
+  name,profileId:"web",baseName:"Brand-icon",formats:["svg","png"] as Array<"svg"|"png">,
   sizes:[128,192,512],allArtboards:true,useArtboardSize:false,conflict:"rename" as const,
 });
 describe("saved export recipes",()=>{
