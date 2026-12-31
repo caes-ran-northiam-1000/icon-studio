@@ -24,8 +24,9 @@ import type { PathNode } from "./lib/path-editor";
 import { createLayer, starterDocument } from "./contracts";
 import { filterLayers } from "./lib/layer-filter";
 import { captureLayerClipboard, pasteLayerClipboard, removeClipboardLayers, type LayerClipboard } from "./lib/layer-clipboard";
-import { checkIconQuality } from "./lib/quality-checker";
+import { checkIconQuality, DEFAULT_QUALITY_OPTIONS, normalizeQualityOptions, type QualityOptions } from "./lib/quality-checker";
 import { addCanvasGuide, moveCanvasGuide, removeCanvasGuide, setCanvasGuideLocked, snapBoundsToGuides } from "./lib/guides";
+import { filterAndSortAssets, type AssetSort } from "./lib/asset-library";
 import CommandPalette from "./features/commands/CommandPalette";
 import type { PaletteCommand } from "./features/commands/CommandPalette";
 import type { AppInfo, Artboard, AssetEntry, CanvasGuide, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
@@ -86,6 +87,10 @@ function App() {
   const projectInputRef = useRef<HTMLInputElement>(null);
   const assetInputRef = useRef<HTMLInputElement>(null);
   const [assets, setAssets] = useState<AssetEntry[]>([]);
+  const [selectedAssetPaths,setSelectedAssetPaths]=useState<string[]>([]);
+  const [assetCategoryFilter,setAssetCategoryFilter]=useState("all");
+  const [assetKindFilter,setAssetKindFilter]=useState("all");
+  const [assetSort,setAssetSort]=useState<AssetSort>("name-asc");
   const [glyphs, setGlyphs] = useState<GlyphEntry[]>([]);
   const [fontFamilies, setFontFamilies] = useState<string[]>([]);
   const [symbols, setSymbols] = useState<SymbolEntry[]>(()=>isDesktop()?[]:bundledSymbols);
@@ -127,6 +132,7 @@ function App() {
   const activeShortcuts = useMemo(() => resolveShortcuts(shortcutOverrides), [shortcutOverrides]);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [dismissedQualityIds, setDismissedQualityIds] = useState<string[]>([]);
+  const [qualityOptions,setQualityOptions]=useState<Required<QualityOptions>>(DEFAULT_QUALITY_OPTIONS);
   const [editingGradient, setEditingGradient] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<"layer" | "document" | "export">("layer");
   const [showPreferences, setShowPreferences] = useState(false);
@@ -151,7 +157,9 @@ function App() {
   const marqueeRef = useRef<{pointerId:number;x:number;y:number;add:boolean}|null>(null);
   const [marquee,setMarquee] = useState<{left:number;top:number;width:number;height:number}|null>(null);
   const qualityProjectKey = "icon-studio:dismissed-quality:" + (document.document.id ?? document.document.name);
+  const qualityOptionsKey = "icon-studio:quality-options:" + (document.document.id ?? document.document.name);
   const qualityDismissalKeyRef=useRef<string|null>(null);
+  const qualityOptionsKeyRef=useRef<string|null>(null);
   useEffect(()=>{
     let restored:string[]=[];
     try {
@@ -165,6 +173,17 @@ function App() {
     if(qualityDismissalKeyRef.current!==qualityProjectKey)return;
     try { localStorage.setItem(qualityProjectKey,JSON.stringify(dismissedQualityIds)); } catch { /* Storage may be disabled. */ }
   },[qualityProjectKey,dismissedQualityIds]);
+  useEffect(()=>{
+    let restored:Required<QualityOptions>=DEFAULT_QUALITY_OPTIONS;
+    try { restored=normalizeQualityOptions(JSON.parse(localStorage.getItem(qualityOptionsKey)??"null")); }
+    catch { restored=DEFAULT_QUALITY_OPTIONS; }
+    qualityOptionsKeyRef.current=qualityOptionsKey;
+    setQualityOptions(restored);
+  },[qualityOptionsKey]);
+  useEffect(()=>{
+    if(qualityOptionsKeyRef.current!==qualityOptionsKey)return;
+    try { localStorage.setItem(qualityOptionsKey,JSON.stringify(qualityOptions)); } catch { /* Storage may be disabled. */ }
+  },[qualityOptionsKey,qualityOptions]);
   const pathDragRef = useRef<PathDragState | null>(null);
   const gradientDragRef = useRef<GradientDragState | null>(null);
   const guideDragRef = useRef<{pointerId:number;guideId:string;before:IconDocument}|null>(null);
@@ -597,6 +616,42 @@ function App() {
       await api.importAsset(path); setAssets(await api.listAssets()); setStatus("Asset imported");
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   };
+  const editSelectedAssetMetadata = async () => {
+    const selected=assets.filter(asset=>selectedAssetPaths.includes(asset.path));
+    if(!selected.length)return;
+    const defaultCategory=selected[0]?.category||"Imported";
+    const defaultTags=[...new Set(selected.flatMap(asset=>asset.tags??[]))].join(", ");
+    const category=window.prompt("Apply category to "+selected.length+" selected assets",defaultCategory);
+    if(category===null)return;
+    const tags=window.prompt("Apply tags to selected assets, separated by commas",defaultTags);
+    if(tags===null)return;
+    const list=[...new Set(tags.split(",").map(tag=>tag.trim()).filter(Boolean))];
+    if(!category.trim()||category.length>80||list.length>20||list.some(tag=>tag.length>40)){
+      setError("Use a category up to 80 characters and up to 20 tags of 40 characters.");return;
+    }
+    let updated=0;
+    try{
+      for(const asset of selected){
+        if(isDesktop())await api.setAssetMetadata(asset.path,category.trim(),list);
+        else await setBrowserAssetMetadata(asset.path,category.trim(),list);
+        updated++;
+      }
+      setAssets(isDesktop()?await api.listAssets():await hydrateBrowserAssets());
+      setStatus("Updated metadata for "+updated+" assets");
+      setSelectedAssetPaths([]);
+      setError(null);
+    }catch(reason){
+      setAssets(isDesktop()?await api.listAssets():await hydrateBrowserAssets());
+      setError("Updated "+updated+" of "+selected.length+" assets before the operation stopped: "+(reason instanceof Error?reason.message:String(reason)));
+    }
+  };
+  const toggleAssetSelection = (path:string,selected:boolean) => {
+    setSelectedAssetPaths(current=>selected?[...new Set([...current,path])]:current.filter(item=>item!==path));
+  };
+  const selectVisibleAssets = (selected:boolean) => {
+    setSelectedAssetPaths(current=>selected?[...new Set([...current,...filteredAssets.map(asset=>asset.path)])]:current.filter(path=>!filteredAssets.some(asset=>asset.path===path)));
+  };
+
   const editAssetMetadata = async (asset: AssetEntry) => {
     const category=window.prompt("Asset category",asset.category || "Imported");
     if(category===null) return;
@@ -1560,10 +1615,13 @@ function App() {
   });
 
   const filteredPresets = useMemo(() => presets.filter(p => `${p.name} ${p.category} ${p.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [presets, search]);
-  const filteredAssets = useMemo(() => assets.filter(a => `${a.name} ${a.kind} ${a.category || ""} ${(a.tags || []).join(" ")}`.toLowerCase().includes(search.toLowerCase())), [assets, search]);
+  const filteredAssets = useMemo(() => filterAndSortAssets(assets,{query:search,category:assetCategoryFilter,kind:assetKindFilter,sort:assetSort}),[assets,search,assetCategoryFilter,assetKindFilter,assetSort]);
+  const assetCategories=useMemo(()=>[...new Set(assets.map(asset=>asset.category||"Imported"))].sort((a,b)=>a.localeCompare(b)),[assets]);
+  const assetKinds=useMemo(()=>[...new Set(assets.map(asset=>asset.kind.toLowerCase()))].sort((a,b)=>a.localeCompare(b)),[assets]);
+  const selectedVisibleAssetCount=filteredAssets.filter(asset=>selectedAssetPaths.includes(asset.path)).length;
   const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);
-  const allQualityFindings=useMemo(()=>checkIconQuality(document),[document]);
+  const allQualityFindings=useMemo(()=>checkIconQuality(document,qualityOptions),[document,qualityOptions]);
   const visibleQualityFindings=allQualityFindings.filter(item=>!dismissedQualityIds.includes(item.id));
   const selectedGroup = selectedLayer?.group_id ? document.groups.find(group => group.id === selectedLayer.group_id) ?? null : null;
   const reversedLayers = filterLayers(document.layers, document.groups, search).reverse();
@@ -1727,9 +1785,31 @@ function App() {
             {!components.length && <div className="empty-note">Save a layer or group from the inspector to reuse it here.</div>}
           </div>}
           {panel === "assets" && <div className="panel-content asset-list">
-            <div className="section-caption">YOUR LIBRARY <span>{filteredAssets.length}</span></div>
+            <div className="section-caption">YOUR LIBRARY <span>{filteredAssets.length} / {assets.length}</span></div>
             <button className="import-card" onClick={importAsset}><Upload size={17}/><span><b>Import asset</b><small>SVG, PNG, JPEG, BMP or ICO</small></span><Plus size={15}/></button>
-            {filteredAssets.map(asset => <div className="asset-row asset-row-managed" key={asset.path}><button className="asset-row-button" onClick={() => applyAsset(asset)}><FileImage size={17}/><span><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · {Math.ceil(asset.size_bytes/1024)} KB</small></span></button><button className="quiet-button" onClick={()=>void editAssetMetadata(asset)} aria-label={`Edit details for ${asset.name}`}>Edit</button><IconButton icon={Trash2} label={`Delete ${asset.name}`} onClick={()=>void deleteAsset(asset)}/></div>)}
+            <div className="asset-library-filters">
+              <label>Category<select value={assetCategoryFilter} onChange={event=>setAssetCategoryFilter(event.target.value)}>
+                <option value="all">All categories</option>{assetCategories.map(category=><option value={category} key={category}>{category}</option>)}
+              </select></label>
+              <label>Type<select value={assetKindFilter} onChange={event=>setAssetKindFilter(event.target.value)}>
+                <option value="all">All types</option>{assetKinds.map(kind=><option value={kind} key={kind}>{kind.toUpperCase()}</option>)}
+              </select></label>
+              <label>Sort<select value={assetSort} onChange={event=>setAssetSort(event.target.value as AssetSort)}>
+                <option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="size-asc">Smallest</option><option value="size-desc">Largest</option><option value="kind">File type</option>
+              </select></label>
+            </div>
+            <div className="asset-bulk-toolbar">
+              <label><input type="checkbox" checked={filteredAssets.length>0&&selectedVisibleAssetCount===filteredAssets.length} onChange={event=>selectVisibleAssets(event.target.checked)}/> Select visible</label>
+              <span>{selectedAssetPaths.length} selected</span>
+              <button className="quiet-button" disabled={!selectedAssetPaths.length} onClick={()=>void editSelectedAssetMetadata()}>Bulk edit metadata</button>
+              <button className="quiet-button" disabled={!selectedAssetPaths.length} onClick={()=>setSelectedAssetPaths([])}>Clear</button>
+            </div>
+            {filteredAssets.map(asset => <div className="asset-row asset-row-managed" key={asset.path}>
+              <input className="asset-select-checkbox" type="checkbox" aria-label={"Select "+asset.name} checked={selectedAssetPaths.includes(asset.path)} onChange={event=>toggleAssetSelection(asset.path,event.target.checked)}/>
+              <button className="asset-row-button" onClick={() => applyAsset(asset)}><FileImage size={17}/><span><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · {Math.ceil(asset.size_bytes/1024)} KB · {asset.category||"Imported"}</small></span></button>
+              <button className="quiet-button" onClick={()=>void editAssetMetadata(asset)} aria-label={`Edit details for ${asset.name}`}>Edit</button>
+              <IconButton icon={Trash2} label={`Delete ${asset.name}`} onClick={()=>void deleteAsset(asset)}/>
+            </div>)}
             <div className="section-caption asset-section-caption">BUNDLED SYMBOLS <span>{filteredSymbols.length}</span></div>
             {filteredSymbols.map(symbol => <button className="asset-row asset-row-button" key={symbol.path} onClick={() => applySymbol(symbol)}><Shapes size={17}/><span><b>{symbol.name}</b><small>SVG · {symbol.category}</small></span></button>)}
             <div className="section-caption asset-section-caption">GLYPH CATALOG <span>{filteredGlyphs.length}</span></div>
@@ -1747,7 +1827,23 @@ function App() {
             {!iconifyResults.length && <div className="empty-note">Search across the Iconify collection catalog.</div>}
           </div>}
           {panel === "quality" && <div className="panel-content quality-list">
-            <div className="quality-summary"><b>{visibleQualityFindings.length} active findings</b><small>Advisory checks only. Artwork is never changed automatically.</small></div>
+            <div className="quality-summary"><b>{visibleQualityFindings.length} active findings</b><small>Advisory checks only. Artwork is never changed automatically. Thresholds are stored per project.</small></div>
+            <section className="quality-controls">
+              <div className="section-caption">CHECK THRESHOLDS</div>
+              <label>Contrast warning <b>{qualityOptions.contrastThreshold.toFixed(1)}:1</b>
+                <input type="range" min="1" max="7" step=".5" value={qualityOptions.contrastThreshold} onChange={event=>setQualityOptions(current=>({...current,contrastThreshold:Number(event.target.value)}))}/>
+              </label>
+              <label>Small-detail cutoff <b>{(qualityOptions.minimumFeatureRatio*100).toFixed(1)}%</b>
+                <input type="range" min=".5" max="20" step=".5" value={qualityOptions.minimumFeatureRatio*100} onChange={event=>setQualityOptions(current=>({...current,minimumFeatureRatio:Number(event.target.value)/100}))}/>
+              </label>
+              <label>Canvas tolerance <b>{qualityOptions.boundsTolerance.toFixed(1)} px</b>
+                <input type="range" min="0" max="5" step=".25" value={qualityOptions.boundsTolerance} onChange={event=>setQualityOptions(current=>({...current,boundsTolerance:Number(event.target.value)}))}/>
+              </label>
+              <label>Stroke variance warning <b>{qualityOptions.strokeOutlierRatio.toFixed(1)}×</b>
+                <input type="range" min="1.1" max="5" step=".1" value={qualityOptions.strokeOutlierRatio} onChange={event=>setQualityOptions(current=>({...current,strokeOutlierRatio:Number(event.target.value)}))}/>
+              </label>
+              <button className="quality-reset" onClick={()=>setQualityOptions(DEFAULT_QUALITY_OPTIONS)}>Reset thresholds</button>
+            </section>
             {visibleQualityFindings.filter(item=>(item.title+" "+item.description+" "+(item.layerName??"")).toLowerCase().includes(search.toLowerCase())).map(item=><article className={"quality-finding severity-"+item.severity} key={item.id}>
               <button className="quality-finding-main" onClick={()=>{
                 const index=item.layerId?documentRef.current.layers.findIndex(layer=>layer.id===item.layerId):-1;

@@ -12,7 +12,7 @@ A native desktop icon-design studio built on **Tauri 2, Rust, React, TypeScript 
 - Searchable command palette, recorded custom shortcuts and session recent actions.
 - Built-in and user presets, glyphs, bundled symbols, a searchable/filterable local asset library with bulk metadata organization, and Iconify search/import with attribution records.
 - Undo/redo, named project versions, stable-ID version comparison, recent projects, autosave/recovery and unsaved-work protection.
-- Advisory icon quality checks and common-size optical previews, including desktop browser/native-renderer comparison.
+- Advisory icon quality checks with per-project thresholds and common-size optical previews, including desktop browser/native-renderer comparison.
 - Shared Rust SVG scene generation for preview and export, with PNG, SVG, ICO and ICNS output.
 - Multi-format, multi-size export profiles for desktop, web and mobile targets.
 - Tauri-mediated native dialogs and filesystem operations; no unrestricted filesystem access in the webview.

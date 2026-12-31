@@ -17,6 +17,23 @@ export interface QualityOptions {
   boundsTolerance?: number;
   strokeOutlierRatio?: number;
 }
+export const DEFAULT_QUALITY_OPTIONS:Required<QualityOptions>={
+  minimumFeatureRatio:.035,contrastThreshold:3,boundsTolerance:.5,strokeOutlierRatio:1.8,
+};
+const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
+export function normalizeQualityOptions(value:unknown):Required<QualityOptions> {
+  const raw=value&&typeof value==="object"?value as Record<string,unknown>:{};
+  const numeric=(key:keyof QualityOptions,fallback:number,min:number,max:number)=>{
+    const candidate=raw[key];
+    return typeof candidate==="number"&&Number.isFinite(candidate)?clamp(candidate,min,max):fallback;
+  };
+  return {
+    minimumFeatureRatio:numeric("minimumFeatureRatio",DEFAULT_QUALITY_OPTIONS.minimumFeatureRatio,.005,.2),
+    contrastThreshold:numeric("contrastThreshold",DEFAULT_QUALITY_OPTIONS.contrastThreshold,1,21),
+    boundsTolerance:numeric("boundsTolerance",DEFAULT_QUALITY_OPTIONS.boundsTolerance,0,10),
+    strokeOutlierRatio:numeric("strokeOutlierRatio",DEFAULT_QUALITY_OPTIONS.strokeOutlierRatio,1.1,5),
+  };
+}
 type RGB = { r:number; g:number; b:number; a:number };
 function parseColor(value:string):RGB|null {
   const raw=value.trim().replace(/^#/,"");

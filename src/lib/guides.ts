@@ -9,7 +9,7 @@ export interface GuideSnapResult {
   guideX?:string;
   guideY?:string;
 }
-export function addCanvasGuide(document:IconDocument,axis:CanvasGuide["axis"],position=.5,makeId=()=>crypto.randomUUID()):IconDocument {
+export function addCanvasGuide(document:IconDocument,axis:CanvasGuide["axis"],position=.5,makeId:()=>string=()=>crypto.randomUUID()):IconDocument {
   const next=structuredClone(document);
   const guides=next.guides??(next.guides=[]);
   if(guides.length>=100)throw new Error("A document can contain at most 100 guides.");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLayer, starterDocument } from "../contracts";
-import { checkIconQuality, contrastRatio } from "./quality-checker";
+import { checkIconQuality, contrastRatio, normalizeQualityOptions, DEFAULT_QUALITY_OPTIONS } from "./quality-checker";
 
 describe("quality checker",()=>{
   it("calculates contrast ratios from hex colors",()=>{
@@ -40,5 +40,16 @@ describe("quality checker",()=>{
     doc.groups=[{id:"g",name:"Hidden group",visible:false,locked:false,opacity:1,
       transform:{rotation:0,scale:1,offset_x:0,offset_y:0},layer_ids:[layer.id]}];
     expect(checkIconQuality(doc)).toEqual([{id:"empty-layer",code:"empty-layer",severity:"info",title:"No visible artwork",description:"Add or reveal a layer to inspect this icon."}]);
+  });
+});
+
+describe("quality-check options",()=>{
+  it("fills defaults and clamps persisted values to safe supported ranges",()=>{
+    expect(normalizeQualityOptions(null)).toEqual(DEFAULT_QUALITY_OPTIONS);
+    expect(normalizeQualityOptions({minimumFeatureRatio:99,contrastThreshold:0,boundsTolerance:-3,strokeOutlierRatio:99}))
+      .toEqual({minimumFeatureRatio:.2,contrastThreshold:1,boundsTolerance:0,strokeOutlierRatio:5});
+  });
+  it("ignores non-finite persisted values",()=>{
+    expect(normalizeQualityOptions({contrastThreshold:Number.NaN}).contrastThreshold).toBe(DEFAULT_QUALITY_OPTIONS.contrastThreshold);
   });
 });

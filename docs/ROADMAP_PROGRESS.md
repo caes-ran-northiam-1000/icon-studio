@@ -25,7 +25,7 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 | 09 — advanced path editing | Implemented for supported path subset | Corner/smooth/symmetric nodes, handle semantics, arbitrary cubic segment split, reverse/open/close, 512-node editing and regression tests. Supported commands remain absolute M/L/C/Z. |
 | 14 — reusable component library | Partial | Browser deletion is now wired through the shared storage abstraction; version previews, usage search and instance overrides remain open. |
 | 16 — asset search/tagging/organization | Partial | Category and file-kind filters, name/size/type sorting, multi-selection and bulk category/tag edits reuse the current SQLite and IndexedDB metadata paths; paginated search and thumbnail/list modes remain open. |
-| 19 — quality checker | Partial | Advisory bounds, tiny-detail, contrast and stroke-outlier checks; alignment checks and user-configurable thresholds remain open. |
+| 19 — quality checker | Partial | Advisory bounds, tiny-detail, contrast and stroke-outlier checks with per-project configurable thresholds; alignment checks and dedicated color-management calibration remain open. |
 | 20 — optical inspection | Partial | Common-size intrinsic SVG previews and light/dark/transparent/custom backgrounds; renderer comparison is visual, not automated pixel-diff output. |
 | 25 — project comparison | Partial | Stable-ID added/removed/modified layer diff, side-by-side previews and undoable full-snapshot restore; selective layer restore and field-level merge remain open. |
 

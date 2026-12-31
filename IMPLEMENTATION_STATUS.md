@@ -39,9 +39,10 @@ This branch now also includes:
 - Multi-selection copy/cut/paste that preserves grouped layers and group transforms, plus group-aware picking, marquee selection, alignment and distribution.
 - Bézier corner/smooth/symmetric node modes, mode-aware handle movement, arbitrary segment splitting, reverse direction and a 512-node editing cap.
 - Document guides with lock/move/remove controls, keyboard movement, normalized v2 persistence, native validation and zoom-aware guide snapping.
-- Advisory quality checks for off-canvas geometry, tiny details, low contrast and outlier stroke widths, with per-project dismissals.
+- Advisory quality checks for off-canvas geometry, tiny details, low contrast and outlier stroke widths, with per-project dismissals and configurable per-project thresholds.
 - Size-specific optical preview samples and a browser/native comparison surface; the comparison blend is a review aid, not a pixel-diff certification.
 - Browser reusable-component deletion, bringing component management in line with the desktop storage path.
+- Asset-library category/type filtering, name/size/type sorting, multi-selection and bulk metadata edits across the existing SQLite/IndexedDB storage paths.
 
 These are additive changes to the existing v2 model. Older v1 and v2 projects default to an empty guide list; guides remain editor-only and are ignored by artwork renderers.
 
