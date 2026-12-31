@@ -1698,7 +1698,7 @@ function App() {
   const visibleAssets=assetPageResult.items;
   useEffect(()=>{setAssetPage(0);},[search,assetCategoryFilter,assetKindFilter,assetSort,assetPageSize]);
   const assetCategories=useMemo(()=>[...new Set(assets.map(asset=>asset.category||"Imported"))].sort((a,b)=>a.localeCompare(b)),[assets]);
-  const assetKinds=useMemo(()=>[...new Set(assets.map(asset=>asset.kind.toLowerCase()))].sort((a,b)=>a.localeCompare(b));
+  const assetKinds=useMemo(()=>[...new Set(assets.map(asset=>asset.kind.toLowerCase()))].sort((a,b)=>a.localeCompare(b)),[assets]);
   const selectedVisibleAssetCount=visibleAssets.filter(asset=>selectedAssetPaths.includes(asset.path)).length;
   const filteredSymbols = useMemo(() => symbols.filter(s => `${s.name} ${s.category}`.toLowerCase().includes(search.toLowerCase())), [symbols, search]);
   const filteredGlyphs = useMemo(() => glyphs.filter(g => `${g.name} ${g.category} ${g.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())), [glyphs, search]);

@@ -24,11 +24,12 @@ function validateColor(color:string):string{
   return value;
 }
 export function createSharedColorStyle(document:IconDocument,layerId:string,kind:SharedColorKind,name:string):IconDocument{
+  const nameValue=validateName(name);
   const layer=findLayer(document,layerId);
   if(!layer)throw new Error("Select a layer that exists in this project.");
   if(kind==="fill"&&layer.base.fill.gradient)throw new Error("Create a shared fill style from a solid fill, not a gradient.");
   const next=clone(document),target=findLayer(next,layerId)!;
-  const style:SharedColorStyle={id:crypto.randomUUID(),name:validateName(name),kind,
+  const style:SharedColorStyle={id:crypto.randomUUID(),name:nameValue,kind,
     color:validateColor(kind==="fill"?target.base.fill.color:target.base.border.color)};
   const styles=next.color_styles??[];
   if(styles.some(item=>item.name.toLocaleLowerCase()===style.name.toLocaleLowerCase()))

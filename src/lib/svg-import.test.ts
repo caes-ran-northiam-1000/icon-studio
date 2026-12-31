@@ -28,7 +28,7 @@ describe("editable SVG import",()=>{
   });
   it("reports unsupported filters and clips rather than silently converting them",()=>{
     const result=importSvgDocument('<svg viewBox="0 0 24 24"><defs><clipPath id="clip"><circle cx="12" cy="12" r="8"/></clipPath><filter id="blur"/></defs><path d="M 1 2 L 3 4 Z" clip-path="url(#clip)" filter="url(#blur)"/></svg>',"shape.svg","user/shape.svg");
-    expect(result.unsupported.some(item=>item.includes("clipPath"))).toBe(true);
+    expect(result.unsupported.some(item=>item.toLowerCase().includes("clippath"))).toBe(true);
     expect(result.unsupported.some(item=>item.includes("filter"))).toBe(true);
   });
 });

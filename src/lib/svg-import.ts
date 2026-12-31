@@ -200,8 +200,10 @@ export function importSvgDocument(source:string,fileName="Imported SVG",assetPat
   const gradients=parseGradients(root),layers:Layer[]=[],unsupported:string[]=[];
   const unsupportedTags=new Set(["filter","mask","clippath","pattern","style","textpath","use","marker"]);
   for(const element of Array.from(root.querySelectorAll("*"))){
-    if(unsupportedTags.has(element.localName.toLowerCase()))
-      unsupported.push((element.getAttribute("id")||element.localName)+": feature is retained only in the original SVG fallback");
+    if(unsupportedTags.has(element.localName.toLowerCase())){
+      const id=element.getAttribute("id");
+      unsupported.push((id?element.localName+" #"+id:element.localName)+": feature is retained only in the original SVG fallback");
+    }
   }
   for(const gradient of Array.from(root.querySelectorAll("linearGradient[gradientTransform],radialGradient[gradientTransform],linearGradient[gradientUnits],radialGradient[gradientUnits]"))){
     unsupported.push((gradient.getAttribute("id")||gradient.localName)+": gradient transforms/units are not preserved");

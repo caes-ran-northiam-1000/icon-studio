@@ -4,7 +4,7 @@ import {applySharedColorStyle,createSharedColorStyle,deleteSharedColorStyle,deta
 describe("project shared color styles",()=>{
   it("creates a style from the selected solid color and links its source layer",()=>{
     const document=starterDocument(),layer=document.layers[0]!;
-    layer.base.fill.color="#123456";
+    layer.base.fill.gradient=null;layer.base.fill.color="#123456";
     const result=createSharedColorStyle(document,layer.id,"fill","Brand primary");
     expect(result.color_styles?.[0]?.color).toBe("#123456");
     expect(result.layers[0]?.fill_style_id).toBe(result.color_styles?.[0]?.id);
@@ -12,6 +12,7 @@ describe("project shared color styles",()=>{
   });
   it("rejects invalid names, colors, duplicate names and gradient fill styles",()=>{
     const document=starterDocument(),layer=document.layers[0]!;
+    layer.base.fill.gradient=null;
     expect(()=>createSharedColorStyle(document,layer.id,"fill"," ")).toThrow(/1–60/);
     expect(()=>createSharedColorStyle(document,layer.id,"fill","A")).not.toThrow();
     const existing=createSharedColorStyle(document,layer.id,"fill","Primary");
@@ -22,7 +23,7 @@ describe("project shared color styles",()=>{
   });
   it("propagates style updates to linked layers on every artboard",()=>{
     const document=starterDocument(),source=document.layers[0]!,other=createLayer("Other");
-    document.layers.push(other);
+    source.base.fill.gradient=null;document.layers.push(other);
     const boardLayer=createLayer("Variant");document.artboards.push({id:"board-a",name:"Variant",canvas_size:128,background:null,selected:0,layers:[boardLayer],groups:[]});
     const styled=createSharedColorStyle(document,source.id,"fill","Primary"),styleId=styled.color_styles![0]!.id;
     const linked=applySharedColorStyle(styled,styleId,[other.id,boardLayer.id]);
