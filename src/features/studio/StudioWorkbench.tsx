@@ -11,7 +11,7 @@ import { exportBrowserBundle, boardDocument } from "../../lib/studio-export";
 import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../lib/studio-storage";
 import { localPreview } from "../../lib/preview";
 import { OPTICAL_INSPECTION_SIZES, renderPreviewAtSize } from "../../lib/size-inspection";
-import { countDocumentChanges, diffDocumentLayers, type DocumentDiff } from "../../lib/document-diff";
+import { countDocumentChanges, diffDocumentLayers, restoreLayerFromSnapshot, type DocumentDiff } from "../../lib/document-diff";
 import { starterDocument } from "../../contracts";
 import { browserAssetImage } from "../../lib/browser-assets";
 import { makeBrowserPackage } from "../../lib/browser-assets";
@@ -176,6 +176,16 @@ export default function StudioWorkbench(props:Props) {
   const match=(name:string)=>name.toLowerCase().includes(query.toLowerCase());
   const boardDocs=useMemo(()=>new Map(boards.map(b=>[b.id,boardDocument(doc,b.id)])),[doc,boards]);
   const documentDiff:DocumentDiff|null=compareVersion?diffDocumentLayers(doc,compareVersion.document):null;
+  const restoreComparedLayer=(layerId:string,name:string)=>{
+    if(!compareVersion)return;
+    try{
+      const next=restoreLayerFromSnapshot(doc,compareVersion.document,layerId);
+      props.update(next,"Restored layer: "+name);
+      setMessage("Restored "+name+" from "+compareVersion.info.name);
+    }catch(error){
+      setMessage(error instanceof Error?error.message:String(error));
+    }
+  };
   const opticalRenders=useMemo(()=>OPTICAL_INSPECTION_SIZES.map(size=>({
     size,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(renderPreviewAtSize(doc,size))
   })),[doc]);
@@ -249,7 +259,10 @@ export default function StudioWorkbench(props:Props) {
                 const rows=documentDiff[kind];
                 return rows.length?<div className="version-diff-group" key={kind}>
                   <div className={"version-diff-heading diff-"+kind}>{kind} · {rows.length}</div>
-                  {rows.map(item=><div className="version-diff-row" key={item.id}><b>{item.name}</b><small>{item.id.slice(0,8)}</small></div>)}
+                  {rows.map(item=><div className="version-diff-row" key={item.id}>
+                    <div><b>{item.name}</b><small>{item.id.slice(0,8)}</small></div>
+                    <button className="quiet-button version-diff-restore" onClick={()=>restoreComparedLayer(item.id,item.name)}>Restore layer</button>
+                  </div>)}
                 </div>:null;
               })}
               {countDocumentChanges(documentDiff)===0&&<p className="field-help">The layer stacks are identical by stable ID and layer content.</p>}

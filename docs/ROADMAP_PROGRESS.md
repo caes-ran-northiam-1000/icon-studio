@@ -27,7 +27,7 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 | 16 — asset search/tagging/organization | Partial | Category and file-kind filters, name/size/type sorting, multi-selection and bulk category/tag edits reuse the current SQLite and IndexedDB metadata paths; paginated search and thumbnail/list modes remain open. |
 | 19 — quality checker | Partial | Advisory bounds, tiny-detail, contrast and stroke-outlier checks with per-project configurable thresholds; alignment checks and dedicated color-management calibration remain open. |
 | 20 — optical inspection | Partial | Common-size intrinsic SVG previews and light/dark/transparent/custom backgrounds; renderer comparison is visual, not automated pixel-diff output. |
-| 25 — project comparison | Partial | Stable-ID added/removed/modified layer diff, side-by-side previews and undoable full-snapshot restore; selective layer restore and field-level merge remain open. |
+| 25 — project comparison | Partial | Stable-ID added/removed/modified layer diff, side-by-side previews, selective undoable per-layer restore with group-membership repair, and full-snapshot restore; field-level merge and comparison of group/style/asset metadata remain open. |
 
 ## Existing roadmap foundations retained
 

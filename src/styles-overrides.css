@@ -244,3 +244,8 @@
 .browser-recovery-dialog :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:440px){.browser-recovery-dialog{padding:16px}.browser-recovery-actions{flex-direction:column-reverse}.browser-recovery-actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.browser-recovery-backdrop{animation:none}}
+
+.version-diff-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.version-diff-row>div{display:flex;min-width:0;flex-direction:column;gap:3px}
+.version-diff-row .version-diff-restore{flex:0 0 auto;padding:4px 7px;font-size:9px}
+@media(max-width:520px){.version-diff-row{align-items:flex-start;flex-direction:column}.version-diff-row .version-diff-restore{align-self:flex-end}}
