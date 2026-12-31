@@ -179,9 +179,9 @@ export function validateSvgSource(source:string):Document{
   }
   for(const style of Array.from(root.querySelectorAll("style"))){
     const css=style.textContent??"";
-    if(/@import\\b|expression\\s*\\(|javascript:/i.test(css))
+    if(/@import\b|expression\s*\(|javascript:/i.test(css))
       throw new Error("External or active CSS in SVG is not allowed.");
-    for(const match of css.matchAll(/url\\(\\s*['"]?([^)'" ]+)['"]?\\s*\\)/gi)){
+    for(const match of css.matchAll(/url\(\s*['"]?([^)'" ]+)['"]?\s*\)/gi)){
       if(!String(match[1]).trim().startsWith("#"))
         throw new Error("External SVG resource references are not allowed.");
     }

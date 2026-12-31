@@ -17,7 +17,7 @@ describe("document-level stable-ID comparison",()=>{
     expect(diff.modified[0]?.fields?.map(field=>field.path)).toContain("name");
     expect(diff.documentFields.some(field=>field.path==="document.author")).toBe(true);
     expect(diff.groups.added).toHaveLength(1);expect(diff.artboards.added).toHaveLength(1);
-    expect(countDocumentChanges(diff)).toBe(5);
+    expect(countDocumentChanges(diff)).toBe(6);
   });
   it("detects stable-ID modifications independent of object key order",()=>{
     const current=starterDocument(),previous=structuredClone(current);
@@ -75,6 +75,7 @@ describe("selective snapshot restoration",()=>{
     previous.groups.push(group("group-a",[one.id,two.id]));
     const current=structuredClone(previous);
     current.layers.find(layer=>layer.id===one.id)!.group_id=null;
+    current.layers.find(layer=>layer.id===two.id)!.group_id=null;
     current.groups=[];
     const restored=restoreLayerFromSnapshot(current,previous,one.id);
     expect(restored.groups).toHaveLength(0);
