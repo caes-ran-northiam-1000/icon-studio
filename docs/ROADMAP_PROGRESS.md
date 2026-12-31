@@ -25,6 +25,8 @@ The GitHub-connected workflow does not expose this session as a local checkout, 
 | 09 — advanced path editing | Implemented for supported path subset | Corner/smooth/symmetric nodes, handle semantics, arbitrary cubic segment split, reverse/open/close, 512-node editing and regression tests. Supported commands remain absolute M/L/C/Z. |
 | 11 — advanced stroke controls | Partial | Browser and native SVG renderers now preserve a validated miter limit (1–20) with a legacy-safe default of 4; convert-to-outline and stroke alignment remain open. |
 | 24 — color management/accessibility previews | Partial | Size inspection now offers approximate protanopia, deuteranopia, tritanopia and monochromacy simulations with no source/export mutation; color-space conversion and ICC-aware export remain open. |
+| 13 — shared color styles | Partial | Project-persisted fill/stroke styles link to layers across artboards, propagate updates, support rename/apply/unlink/delete, detach on direct color edits, and participate in project diff/three-way merge. ICC/color-space management remains open. |
+| 13 — shared color styles | Partial | Project-persisted fill/stroke styles link to layers across artboards, propagate updates, support rename/apply/unlink/delete, detach on direct color edits, and participate in project diff/three-way merge. ICC/color-space management remains open. |
 | 14 — reusable component library | Partial | Browser deletion is now wired through the shared storage abstraction; version previews, usage search and instance overrides remain open. |
 | 17 — SVG import and editable conversion | Partial | Added import conversion for path commands M/L/C/Z, rect, circle, ellipse, line, polygon and polyline, basic transforms, inherited styles and simple linear/radial gradients. The sanitized original is retained as a hidden fallback layer; unsupported text, filters, masks, non-uniform/skew transforms and unsupported path commands are reported. |
 | 16 — asset search/tagging/organization | Partial | Category and file-kind filters, name/size/type sorting, multi-selection and bulk category/tag edits reuse the current SQLite and IndexedDB metadata paths; paginated search and thumbnail/list modes remain open. |
@@ -44,7 +46,7 @@ The base branch already contained icon-family generation, a SQLite desktop asset
 
 ## Remaining initiatives
 
-Initiatives 10–13, 15, 17–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence; initiatives 25 and 27 now have expanded partial implementations documented above. In particular, this pass does not claim live Boolean groups, ordered effect stacks, project-wide shared styles, dependency-aware kit merges, full SVG conversion for text, filters, masks and extended path commands, persistent export queue/retry, immutable archived-document replay, ICC-aware color proof, annotation threads, cloud collaboration, large-document benchmarks or an extension registry.
+Initiatives 10–12, 15, 17–18, 21–24, and 26–30 still need their own vertical slices and acceptance evidence; initiatives 13, 25 and 27 now have partial implementations documented above. In particular, this pass does not claim live Boolean groups, ordered effect stacks, dependency-aware kit merges, full SVG conversion for text, filters, masks and extended path commands, persistent export queue/retry, immutable archived-document replay, ICC-aware color proof, annotation threads, cloud collaboration, large-document benchmarks or an extension registry.
 
 ## Compatibility decisions
 

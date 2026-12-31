@@ -11,7 +11,7 @@ import { ExportCancelledError, exportBrowserBundle, boardDocument } from "../../
 import { listVersions, loadVersion, saveVersion, type VersionInfo } from "../../lib/studio-storage";
 import { localPreview } from "../../lib/preview";
 import { OPTICAL_INSPECTION_SIZES, renderPreviewAtSize } from "../../lib/size-inspection";
-import { countDocumentChanges, diffDocumentLayers, restoreArtboardFromSnapshot, restoreDocumentFields, restoreGroupFromSnapshot, restoreLayerFromSnapshot, type DocumentDiff } from "../../lib/document-diff";
+import { countDocumentChanges, diffDocumentLayers, restoreArtboardFromSnapshot, restoreDocumentFields, restoreGroupFromSnapshot, restoreLayerFromSnapshot, restoreSharedColorStylesFromSnapshot, type DocumentDiff } from "../../lib/document-diff";
 import { mergeDocuments, type MergeChoice } from "../../lib/document-merge";
 import { addReviewAnnotation, deleteReviewAnnotation, orphanedReviewAnnotations, reattachReviewAnnotation, setReviewAnnotationResolved } from "../../lib/review-annotations";
 import { starterDocument } from "../../contracts";
@@ -22,6 +22,7 @@ import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
 import { deleteExportRecipe, listExportRecipes, saveExportRecipe, type ExportRecipe } from "../../lib/export-recipes";
 import { deleteExportHistory, fingerprintDocument, listExportHistory, recordExportHistory, type ExportHistoryEntry } from "../../lib/export-history";
 import type { BooleanOperation } from "../../lib/vector-geometry";
+import { applySharedColorStyle,createSharedColorStyle,deleteSharedColorStyle,unlinkSharedColorStyle,updateSharedColorStyle,type SharedColorKind } from "../../lib/shared-color-styles";
 import { simulateSvgColorVision, type ColorVisionMode } from "../../lib/color-accessibility";
 
 type Section = "vector"|"families"|"projects"|"library"|"review"|"inspection"|"export";
@@ -29,6 +30,14 @@ const sections = [
   ["vector",PenTool,"Vector tools"],["families",Layers3,"Icon families"],["projects",FileClock,"Projects"],
   ["library",Box,"Library"],["review",MessageSquare,"Review"],["export",Package,"Export studio"]
 ] as const;
+function sharedStylePickerValue(color:string):string {
+  const value=color.trim().toUpperCase();
+  if(/^#[0-9A-F]{6}$/.test(value))return value;
+  if(/^#[0-9A-F]{8}$/.test(value))return value.slice(0,7);
+  if(/^#[0-9A-F]{3}$/.test(value))return "#"+[...value.slice(1)].map(ch=>ch+ch).join("");
+  if(/^#[0-9A-F]{4}$/.test(value))return "#"+[...value.slice(1,4)].map(ch=>ch+ch).join("");
+  return "#000000";
+}
 const thumbnailCache=new Map<string,Promise<string|null>>();
 function AssetThumb({path}:{path:string}) {
   const [src,setSrc]=useState<string|undefined>(()=>browserAssetImage(path));
@@ -135,6 +144,8 @@ export default function StudioWorkbench(props:Props) {
   const [customInspectionBackground,setCustomInspectionBackground]=useState("#B8C8E8");
   const [pixelZoom,setPixelZoom]=useState(true);
   const [colorVision,setColorVision]=useState<ColorVisionMode>("normal");
+  const [sharedStyleName,setSharedStyleName]=useState("");
+  const [sharedStyleKind,setSharedStyleKind]=useState<SharedColorKind>("fill");
   const [reviewDraft,setReviewDraft]=useState("");
   const [reviewAnchor,setReviewAnchor]=useState<"layer"|"artboard">("layer");
   const [reviewFilter,setReviewFilter]=useState<"open"|"resolved"|"all">("open");
@@ -378,6 +389,11 @@ export default function StudioWorkbench(props:Props) {
     try{props.update(restoreDocumentFields(doc,compareVersion.document,paths),"Restored document fields");setMessage("Restored "+paths.length+" document field(s).");}
     catch(error){setMessage(error instanceof Error?error.message:String(error));}
   };
+  const restoreComparedColorStyles=()=>{
+    if(!compareVersion)return;
+    props.update(restoreSharedColorStylesFromSnapshot(doc,compareVersion.document),"Restored shared color styles");
+    setMessage("Restored shared color style definitions from the snapshot.");
+  };
   const opticalRenders=useMemo(()=>OPTICAL_INSPECTION_SIZES.map(size=>{
     const svg=renderPreviewAtSize(doc,size);
     return {size,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(simulateSvgColorVision(svg,colorVision))};
@@ -485,7 +501,14 @@ export default function StudioWorkbench(props:Props) {
                 </div>)}
                 <button className="quiet-button" onClick={()=>restoreComparedFields(documentDiff.documentFields.map(field=>field.path))}>Restore changed document fields</button>
               </div>}
-              {countDocumentChanges(documentDiff)===0&&<p className="field-help">Layers, groups, artboards and document fields are identical by stable ID and value.</p>}
+              {(["added","removed","modified"] as const).some(kind=>documentDiff.colorStyles[kind].length>0)&&<div className="version-diff-group">
+                <div className="version-diff-heading">Shared color styles · {documentDiff.colorStyles.added.length+documentDiff.colorStyles.removed.length+documentDiff.colorStyles.modified.length}</div>
+                {(["added","removed","modified"] as const).flatMap(kind=>documentDiff.colorStyles[kind]).map(item=><div className="version-diff-row" key={item.id}>
+                  <div><b>{item.name}</b><small>{item.kind} · {item.fields?.map(field=>field.path).join(", ")||item.kind}</small></div>
+                </div>)}
+                <button className="quiet-button" onClick={restoreComparedColorStyles}>Restore shared color styles</button>
+              </div>}
+              {countDocumentChanges(documentDiff)===0&&<p className="field-help">Layers, groups, artboards, shared color styles and document fields are identical by stable ID and value.</p>}
               <div className="studio-card merge-preview-card">
                 <div className="studio-section-heading"><b>Three-way revision merge</b><small>Keep independent edits from both revisions</small></div>
                 <p className="field-help">Choose a common base snapshot and merge the selected incoming revision into the current open document. Same-field edits and delete-versus-edit cases are shown as conflicts.</p>
@@ -559,6 +582,28 @@ export default function StudioWorkbench(props:Props) {
             <div className="studio-action-grid"><button disabled={!selected} onClick={props.saveComponent}><Save size={15}/> Save selection</button>
               <button onClick={props.refreshComponents}><RefreshCw size={15}/> Update linked instances</button>
               <button onClick={props.importAsset}><FolderOpen size={15}/> Import asset</button></div>
+                        <div className="studio-card shared-color-styles">
+              <div className="studio-section-heading"><b>Shared color styles</b><small>{(doc.color_styles??[]).length}/128</small></div>
+              <p className="field-help">Create project-level fill and stroke styles from a selected layer. Apply them to multiple layers and keep linked colors in sync across artboards.</p>
+              <label className="field-label">Style name<input value={sharedStyleName} maxLength={60} placeholder="e.g. Brand primary" onChange={event=>setSharedStyleName(event.target.value)}/></label>
+              <label className="field-label">Style type<select value={sharedStyleKind} onChange={event=>setSharedStyleKind(event.target.value as SharedColorKind)}>
+                <option value="fill">Solid fill</option><option value="stroke">Stroke</option>
+              </select></label>
+              <button className="quiet-button" disabled={!selected||!sharedStyleName.trim()||(doc.color_styles??[]).length>=128}
+                onClick={()=>void run(()=>{
+                  props.update(createSharedColorStyle(doc,selected!.id,sharedStyleKind,sharedStyleName),"Created shared "+sharedStyleKind+" style");
+                  setSharedStyleName("");
+                })}>Create from selected layer</button>
+              <div className="section-caption">PROJECT STYLES</div>
+              {(doc.color_styles??[]).map(style=><div className="shared-style-row" key={style.id}>
+                <input aria-label={style.name+" color"} type="color" value={sharedStylePickerValue(style.color)} onChange={event=>void run(()=>props.update(updateSharedColorStyle(doc,style.id,{color:event.target.value}),"Updated "+style.name))}/>
+                <div className="shared-style-details"><input aria-label={style.name+" style name"} defaultValue={style.name} maxLength={60} onBlur={event=>{if(event.target.value.trim()&&event.target.value!==style.name)void run(()=>props.update(updateSharedColorStyle(doc,style.id,{name:event.target.value}),"Renamed "+style.name));}}/><small>{style.kind} · {style.color}</small></div>
+                <button className="quiet-button" disabled={!props.selectedIds.length&&!selected} onClick={()=>void run(()=>props.update(applySharedColorStyle(doc,style.id,props.selectedIds.length?props.selectedIds:[selected!.id]),"Applied "+style.name))}>Apply to selection</button>
+                <button className="quiet-button" disabled={!selected} onClick={()=>void run(()=>props.update(unlinkSharedColorStyle(doc,[selected!.id],style.kind),"Unlinked "+style.name))}>Unlink</button>
+                <button className="quiet-button" onClick={()=>void run(()=>props.update(deleteSharedColorStyle(doc,style.id),"Deleted "+style.name))}>Delete</button>
+              </div>)}
+              {(doc.color_styles??[]).length===0&&<div className="empty-note">No shared color styles yet.</div>}
+            </div>
             <label className="field-label">Search library<input value={query} placeholder="Name or category" onChange={e=>setQuery(e.target.value)}/></label>
             <div className="section-caption">COMPONENTS</div>
             {props.components.filter(c=>match(c.name)).map(c=><div className="studio-list-row" key={c.id}><ComponentThumb component={c}/><span><b>{c.name}</b><small>{c.layers.length} layers</small></span>

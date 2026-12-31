@@ -68,4 +68,21 @@ describe("stable-ID three-way document merge",()=>{
     expect(result.unresolved).toBe(0);expect(result.document.artboards).toHaveLength(0);
   });
 
+  it("merges independent shared style edits and detaches links to deleted styles",()=>{
+    const base=starterDocument(),layer=base.layers[0]!;
+    base.color_styles=[{id:"style-a",name:"Primary",kind:"fill",color:"#123456"}];
+    layer.fill_style_id="style-a";
+    const local=structuredClone(base),incoming=structuredClone(base);
+    local.color_styles![0]!.name="Brand primary";
+    incoming.color_styles![0]!.color="#ABCDEF";
+    const merged=mergeDocuments(base,local,incoming);
+    expect(merged.unresolved).toBe(0);
+    expect(merged.document.color_styles![0]!.name).toBe("Brand primary");
+    expect(merged.document.color_styles![0]!.color).toBe("#ABCDEF");
+    const deletion=structuredClone(base);deletion.color_styles=[];
+    const deleted=mergeDocuments(base,deletion,base);
+    expect(deleted.document.color_styles).toEqual([]);
+    expect(deleted.document.layers[0]!.fill_style_id).toBeNull();
+  });
+
 });

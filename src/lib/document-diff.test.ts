@@ -92,4 +92,13 @@ describe("selective snapshot restoration",()=>{
     expect(restored.family).toBeUndefined();
   });
 
+  it("compares shared color styles by stable ID and fields",()=>{
+    const previous=starterDocument(),current=structuredClone(previous);
+    previous.color_styles=[{id:"style-primary",name:"Primary",kind:"fill",color:"#112233"}];
+    current.color_styles=[{id:"style-primary",name:"Brand primary",kind:"fill",color:"#112233"}];
+    const diff=diffDocumentLayers(current,previous);
+    expect(diff.colorStyles.modified).toHaveLength(1);
+    expect(diff.colorStyles.modified[0]?.fields?.map(field=>field.path)).toContain("name");
+  });
+
 });

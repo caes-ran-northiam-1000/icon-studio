@@ -29,6 +29,7 @@ import { clearBrowserRecovery, loadBrowserRecovery, saveBrowserRecovery, type Br
 import { addCanvasGuide, moveCanvasGuide, removeCanvasGuide, setCanvasGuideLocked, snapBoundsToGuides } from "./lib/guides";
 import { filterAndSortAssets, type AssetSort } from "./lib/asset-library";
 import { importSvgDocument } from "./lib/svg-import";
+import { detachChangedColorStyleLinks } from "./lib/shared-color-styles";
 import CommandPalette from "./features/commands/CommandPalette";
 import type { PaletteCommand } from "./features/commands/CommandPalette";
 import type { AppInfo, Artboard, AssetEntry, CanvasGuide, GlyphEntry, Gradient, Group, IconDocument, IconifyAttribution, IconifySearchResult, Layer, PresetEntry, Shape, SymbolEntry, UserComponent } from "./contracts";
@@ -416,7 +417,10 @@ function App() {
     if (!layer || layer.locked) return;
     const group = layer.group_id ? next.groups.find(item => item.id === layer.group_id) : null;
     if (group?.locked) return;
-    mutate(layer); commit(next, label);
+    const previousLayer=clone(layer);
+    mutate(layer);
+    detachChangedColorStyleLinks(previousLayer,layer);
+    commit(next, label);
   }, [commit]);
 
   const updatePathNode = (index: number, axis: "x" | "y", value: number) => {

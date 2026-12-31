@@ -198,8 +198,10 @@ export function importSvgDocument(source:string,fileName="Imported SVG",assetPat
   const fit=canvasSize/Math.max(box.width,box.height),offsetX=(canvasSize-box.width*fit)/2-box.x*fit,offsetY=(canvasSize-box.height*fit)/2-box.y*fit;
   const rootMatrix:Matrix={a:fit,b:0,c:0,d:fit,e:offsetX,f:offsetY};
   const gradients=parseGradients(root),layers:Layer[]=[],unsupported:string[]=[];
-  for(const element of Array.from(root.querySelectorAll("filter,mask,clipPath,pattern,style,textPath,use,marker"))){
-    unsupported.push((element.getAttribute("id")||element.localName)+": feature is retained only in the original SVG fallback");
+  const unsupportedTags=new Set(["filter","mask","clippath","pattern","style","textpath","use","marker"]);
+  for(const element of Array.from(root.querySelectorAll("*"))){
+    if(unsupportedTags.has(element.localName.toLowerCase()))
+      unsupported.push((element.getAttribute("id")||element.localName)+": feature is retained only in the original SVG fallback");
   }
   for(const gradient of Array.from(root.querySelectorAll("linearGradient[gradientTransform],radialGradient[gradientTransform],linearGradient[gradientUnits],radialGradient[gradientUnits]"))){
     unsupported.push((gradient.getAttribute("id")||gradient.localName)+": gradient transforms/units are not preserved");

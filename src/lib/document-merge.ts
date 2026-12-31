@@ -1,6 +1,6 @@
-import type {Artboard,CanvasGuide,Group,IconDocument,Layer,ReviewAnnotation} from "../contracts";
+import type {Artboard,CanvasGuide,Group,IconDocument,Layer,ReviewAnnotation,SharedColorStyle} from "../contracts";
 export type MergeChoice="local"|"incoming";
-export type MergeEntity="document"|"layer"|"group"|"artboard"|"guide"|"annotation"|"family";
+export type MergeEntity="document"|"layer"|"group"|"artboard"|"guide"|"annotation"|"family"|"color-style";
 export interface MergeConflict{
   id:string;entity:MergeEntity;entityId:string;field:string;
   base:unknown;local:unknown;incoming:unknown;
@@ -168,6 +168,15 @@ export function mergeDocuments(base:IconDocument,local:IconDocument,incoming:Ico
   }
   const guides=mergeById(base.guides??[],local.guides??[],incoming.guides??[],"guide",conflicts,resolutions) as CanvasGuide[];
   const annotations=mergeById(base.annotations??[],local.annotations??[],incoming.annotations??[],"annotation",conflicts,resolutions) as ReviewAnnotation[];
+  const colorStyles=mergeById(base.color_styles??[],local.color_styles??[],incoming.color_styles??[],"color-style",conflicts,resolutions) as SharedColorStyle[];
+  const styleKinds=new Map(colorStyles.map(style=>[style.id,style.kind]));
+  const detachMissingStyles=(layers:Layer[])=>layers.map(layer=>{
+    if(layer.fill_style_id&&styleKinds.get(layer.fill_style_id)!=="fill")layer.fill_style_id=null;
+    if(layer.stroke_style_id&&styleKinds.get(layer.stroke_style_id)!=="stroke")layer.stroke_style_id=null;
+    return layer;
+  });
+  const mergedRootLayers=detachMissingStyles(stack.layers);
+  const normalizedArtboards=artboards.map(board=>({...board,layers:detachMissingStyles(board.layers)}));
   const activeIdValue=mergeValue(base.active_artboard_id,local.active_artboard_id,incoming.active_artboard_id,
     "document",localId||"document","active_artboard_id",conflicts,resolutions);
   const activeId=String(activeIdValue??local.active_artboard_id);
@@ -175,8 +184,8 @@ export function mergeDocuments(base:IconDocument,local:IconDocument,incoming:Ico
   const selectedId=local.layers[local.selected??-1]?.id;
   const selected=selectedId?stack.layers.findIndex(layer=>layer.id===selectedId):local.selected;
   const document:IconDocument={
-    ...clone(local),family:family??undefined,document:documentMeta,layers:stack.layers,groups:stack.groups,
-    artboards,guides,annotations,active_artboard_id:activeBoard?activeId:"main",
+    ...clone(local),family:family??undefined,document:documentMeta,layers:mergedRootLayers,groups:stack.groups,
+    artboards:normalizedArtboards,guides,annotations,color_styles:colorStyles,active_artboard_id:activeBoard?activeId:"main",
     active_artboard_name:activeBoard?.name??"Artboard 1",
     selected:selected!==undefined&&selected!==null&&selected>=0?selected:(stack.layers.length?0:null),
   };
@@ -192,7 +201,7 @@ function countMergeChanges(base:IconDocument,merged:IconDocument):number{
   return Number(!equal(base.document,merged.document))+
     countEntityChanges(base.layers,merged.layers)+countEntityChanges(base.groups,merged.groups)+
     countEntityChanges(base.artboards,merged.artboards)+countEntityChanges(base.guides??[],merged.guides??[])+
-    countEntityChanges(base.annotations??[],merged.annotations??[])+
+    countEntityChanges(base.annotations??[],merged.annotations??[])+countEntityChanges(base.color_styles??[],merged.color_styles??[])+
     Number(!equal(base.family,merged.family))+
     Number(base.active_artboard_id!==merged.active_artboard_id);
 }

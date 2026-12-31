@@ -30,6 +30,7 @@ export interface Group {
 }
 export interface Layer {
   component_id?: string; component_layer_id?: string;
+  fill_style_id?:string|null;stroke_style_id?:string|null;
   id: string; name: string; visible: boolean; locked: boolean; opacity: number;
   group_id: string | null;
   base: { shape: Shape; custom_path: string; clip_path?: string; fill: Fill; border: Border; padding: Padding };
@@ -65,7 +66,9 @@ export interface ReviewAnnotation {
   updated_at:string;
   resolved:boolean;
 }
+export interface SharedColorStyle { id:string; name:string; kind:"fill"|"stroke"; color:string }
 export interface IconDocument {
+  color_styles?:SharedColorStyle[];
   family?: IconFamily;
   guides?: CanvasGuide[];
   annotations?: ReviewAnnotation[];

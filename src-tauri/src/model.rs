@@ -60,11 +60,21 @@ pub struct IconDocument {
     #[serde(default)]
     pub annotations: Vec<ReviewAnnotation>,
     #[serde(default)]
+    pub color_styles: Vec<SharedColorStyle>,
+    #[serde(default)]
     pub artboards: Vec<Artboard>,
     #[serde(default = "default_artboard_id")]
     pub active_artboard_id: String,
     #[serde(default = "default_artboard_name")]
     pub active_artboard_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SharedColorStyle {
+    pub id:String,
+    pub name:String,
+    pub kind:String,
+    pub color:String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -172,6 +182,10 @@ pub struct Layer {
     pub component_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component_layer_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_style_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke_style_id: Option<String>,
     #[serde(default = "new_id")]
     pub id: String,
     #[serde(default = "default_layer_name")]
@@ -193,7 +207,7 @@ pub struct Layer {
 }
 impl Default for Layer {
     fn default() -> Self {
-        Self { component_id: None, component_layer_id: None, id: new_id(), name: default_layer_name(), visible: true, locked: false,
+        Self { component_id: None, component_layer_id: None, fill_style_id:None, stroke_style_id:None, id: new_id(), name: default_layer_name(), visible: true, locked: false,
             opacity: 1.0, group_id: None, base: BaseShape::default(), overlay: Overlay::default(),
             effects: Effects::default() }
     }
@@ -401,7 +415,7 @@ impl IconDocument {
         Self {
             format: default_format(), version: 2, family: None,
             document: DocumentMeta { name: "New Icon".into(), ..DocumentMeta::default() },
-            selected: Some(0), layers: vec![background], groups: Vec::new(), guides:Vec::new(),annotations:Vec::new(),
+            selected: Some(0), layers: vec![background], groups: Vec::new(), guides:Vec::new(),annotations:Vec::new(),color_styles:Vec::new(),
             artboards: Vec::new(), active_artboard_id: default_artboard_id(),
             active_artboard_name: default_artboard_name(),
         }
@@ -443,6 +457,30 @@ impl IconDocument {
             return Err(ModelError::Invalid("Artboard name cannot exceed 80 characters".into()));
         }
         validate_stack(&self.layers, self.selected, &self.groups, "layers")?;
+        if self.color_styles.len()>128 {
+            return Err(ModelError::Invalid("A project can contain at most 128 shared color styles".into()));
+        }
+        let mut color_style_ids=HashMap::new();
+        let mut color_style_names=HashSet::new();
+        for style in &self.color_styles {
+            let name=style.name.trim().to_lowercase();
+            if style.id.trim().is_empty() || color_style_ids.insert(style.id.as_str(),style.kind.as_str()).is_some()
+                || name.is_empty() || name.chars().count()>60 || !color_style_names.insert(name)
+                || !["fill","stroke"].contains(&style.kind.as_str()) {
+                return Err(ModelError::Invalid("Each shared color style needs a unique ID/name and fill or stroke kind".into()));
+            }
+            check_color(&style.color)?;
+        }
+        for layers in std::iter::once(&self.layers).chain(self.artboards.iter().map(|board|&board.layers)) {
+            for layer in layers {
+                if layer.fill_style_id.as_ref().is_some_and(|id|color_style_ids.get(id.as_str())!=Some(&"fill")) {
+                    return Err(ModelError::Invalid(format!("Layer {} references a missing or non-fill color style",layer.id)));
+                }
+                if layer.stroke_style_id.as_ref().is_some_and(|id|color_style_ids.get(id.as_str())!=Some(&"stroke")) {
+                    return Err(ModelError::Invalid(format!("Layer {} references a missing or non-stroke color style",layer.id)));
+                }
+            }
+        }
         if self.guides.len()>100 {
             return Err(ModelError::Invalid("A document can contain at most 100 guides".into()));
         }
@@ -869,6 +907,23 @@ mod tests {
         doc.repair_duplicate_ids();
         assert_ne!(doc.active_artboard_id,doc.artboards[0].id);
         assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn shared_color_styles_validate_and_round_trip_with_layer_links() {
+        let mut doc=IconDocument::starter();
+        let style=SharedColorStyle{id:"style-primary".into(),name:"Primary".into(),kind:"fill".into(),color:"#123456".into()};
+        doc.color_styles.push(style);
+        doc.layers[0].fill_style_id=Some("style-primary".into());
+        assert!(doc.validate().is_ok());
+        let restored:IconDocument=serde_json::from_str(&serde_json::to_string(&doc).unwrap()).unwrap();
+        assert_eq!(restored.color_styles[0].name,"Primary");
+        assert_eq!(restored.layers[0].fill_style_id.as_deref(),Some("style-primary"));
+        doc.layers[0].stroke_style_id=Some("style-primary".into());
+        assert!(doc.validate().is_err());
+        doc.layers[0].stroke_style_id=None;
+        doc.color_styles[0].color="not-a-color".into();
+        assert!(doc.validate().is_err());
     }
 
     #[test]

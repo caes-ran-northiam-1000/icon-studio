@@ -1,4 +1,4 @@
-import type { Artboard,Group,IconDocument,Layer } from "../contracts";
+import type { Artboard,Group,IconDocument,Layer,SharedColorStyle } from "../contracts";
 
 export type LayerChangeKind="added"|"removed"|"modified";
 export interface FieldChange { path:string; before:unknown; after:unknown }
@@ -13,6 +13,7 @@ export interface DocumentDiff {
   added:LayerChange[];removed:LayerChange[];modified:LayerChange[];
   groups:EntityDiff<Group>;
   artboards:EntityDiff<Artboard>;
+  colorStyles:EntityDiff<SharedColorStyle>;
   documentFields:FieldChange[];
 }
 const clone=<T,>(value:T):T=>structuredClone(value);
@@ -53,6 +54,7 @@ export function diffDocumentLayers(current:IconDocument,previous:IconDocument):D
     ...layers,
     groups:diffEntities(current.groups,previous.groups),
     artboards:diffEntities(current.artboards,previous.artboards),
+    colorStyles:diffEntities(current.color_styles??[],previous.color_styles??[]),
     documentFields:diffFields(current.document,previous.document,"document"),
   };
 }
@@ -60,6 +62,7 @@ export function countDocumentChanges(diff:DocumentDiff):number {
   return diff.added.length+diff.removed.length+diff.modified.length+
     diff.groups.added.length+diff.groups.removed.length+diff.groups.modified.length+
     diff.artboards.added.length+diff.artboards.removed.length+diff.artboards.modified.length+
+    diff.colorStyles.added.length+diff.colorStyles.removed.length+diff.colorStyles.modified.length+
     diff.documentFields.length;
 }
 
@@ -130,6 +133,19 @@ export function restoreGroupFromSnapshot(current:IconDocument,previous:IconDocum
   }
   const reconciled=reconcileGroupStack(next.layers,next.groups);
   next.layers=reconciled.layers;next.groups=reconciled.groups;
+  return next;
+}
+export function restoreSharedColorStylesFromSnapshot(current:IconDocument,previous:IconDocument):IconDocument {
+  const next=clone(current);
+  const styles=clone(previous.color_styles??[]),kinds=new Map(styles.map(style=>[style.id,style.kind]));
+  const reconcile=(layers:Layer[])=>layers.map(layer=>{
+    if(layer.fill_style_id&&kinds.get(layer.fill_style_id)!=="fill")layer.fill_style_id=null;
+    if(layer.stroke_style_id&&kinds.get(layer.stroke_style_id)!=="stroke")layer.stroke_style_id=null;
+    return layer;
+  });
+  next.color_styles=styles;
+  next.layers=reconcile(next.layers);
+  for(const board of next.artboards)board.layers=reconcile(board.layers);
   return next;
 }
 export function restoreArtboardFromSnapshot(current:IconDocument,previous:IconDocument,artboardId:string):IconDocument{
