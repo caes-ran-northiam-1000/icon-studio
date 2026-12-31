@@ -107,3 +107,13 @@ describe("localPreview", () => {
     expect(svg).toContain("scale(1.2)");
   });
 });
+
+describe("stroke miter limit rendering",()=>{
+  it("emits a bounded miter limit in browser SVG output",()=>{
+    const document=starterDocument();
+    document.layers[0]!.base.border.width=.02;
+    document.layers[0]!.base.border.line_join="miter";
+    document.layers[0]!.base.border.miter_limit=8.5;
+    expect(localPreview(document)).toContain('stroke-miterlimit="8.5"');
+  });
+});

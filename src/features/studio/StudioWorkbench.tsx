@@ -21,6 +21,7 @@ import { EXPORT_PROFILES, getExportProfile } from "../export/profiles";
 import { deleteExportRecipe, listExportRecipes, saveExportRecipe, type ExportRecipe } from "../../lib/export-recipes";
 import { deleteExportHistory, fingerprintDocument, listExportHistory, recordExportHistory, type ExportHistoryEntry } from "../../lib/export-history";
 import type { BooleanOperation } from "../../lib/vector-geometry";
+import { simulateSvgColorVision, type ColorVisionMode } from "../../lib/color-accessibility";
 
 type Section = "vector"|"families"|"projects"|"library"|"review"|"inspection"|"export";
 const sections = [
@@ -128,6 +129,7 @@ export default function StudioWorkbench(props:Props) {
   const [inspectionBackground,setInspectionBackground]=useState<"light"|"dark"|"transparent"|"custom">("light");
   const [customInspectionBackground,setCustomInspectionBackground]=useState("#B8C8E8");
   const [pixelZoom,setPixelZoom]=useState(true);
+  const [colorVision,setColorVision]=useState<ColorVisionMode>("normal");
   const [reviewDraft,setReviewDraft]=useState("");
   const [reviewAnchor,setReviewAnchor]=useState<"layer"|"artboard">("layer");
   const [reviewFilter,setReviewFilter]=useState<"open"|"resolved"|"all">("open");
@@ -351,9 +353,10 @@ export default function StudioWorkbench(props:Props) {
       setMessage(error instanceof Error?error.message:String(error));
     }
   };
-  const opticalRenders=useMemo(()=>OPTICAL_INSPECTION_SIZES.map(size=>({
-    size,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(renderPreviewAtSize(doc,size))
-  })),[doc]);
+  const opticalRenders=useMemo(()=>OPTICAL_INSPECTION_SIZES.map(size=>{
+    const svg=renderPreviewAtSize(doc,size);
+    return {size,src:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(simulateSvgColorVision(svg,colorVision))};
+  }),[doc,colorVision]);
   return <div className="studio-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)props.close();}}>
     <section className="studio-dialog" role="dialog" aria-modal="true" aria-label="Studio workspace">
       <header className="studio-dialog-header"><div><div className="eyebrow">ICON STUDIO</div><h2>Studio workspace</h2></div>
@@ -500,6 +503,7 @@ export default function StudioWorkbench(props:Props) {
             <div className="studio-intro"><div className="eyebrow">PRODUCTION REVIEW</div><h3>Size-specific inspection</h3>
               <p>Review the same icon at actual target dimensions. Switch the surrounding surface to check light, dark and transparent contexts.</p></div>
             <div className="studio-card inspection-controls">
+              <label className="field-label">Color vision simulation<select value={colorVision} onChange={event=>setColorVision(event.target.value as ColorVisionMode)}><option value="normal">Normal vision</option><option value="protanopia">Protanopia (red-weak / absent)</option><option value="deuteranopia">Deuteranopia (green-weak / absent)</option><option value="tritanopia">Tritanopia (blue-weak / absent)</option><option value="achromatopsia">Monochromacy</option></select></label>
               <label className="field-label">Preview background<select value={inspectionBackground} onChange={event=>setInspectionBackground(event.target.value as typeof inspectionBackground)}>
                 <option value="light">Light</option><option value="dark">Dark</option><option value="transparent">Transparent checker</option><option value="custom">Custom color</option>
               </select></label>
@@ -517,7 +521,7 @@ export default function StudioWorkbench(props:Props) {
                 <figcaption><b>{sample.size}px</b><small>{sample.size<=32?"Small UI":"Standard"}</small></figcaption>
               </figure>)}
             </div>
-            <p className="field-help">Each SVG preview retains the document viewBox and uses the requested intrinsic pixel dimensions. The card enlarges samples for inspection; exports remain at their selected sizes.</p>
+            <p className="field-help">Color-vision simulations are approximate review aids applied to preview colors only. They never change saved artwork or exported files. The SVG samples retain their viewBox and requested intrinsic pixel dimensions.</p>
             <RendererComparison document={doc}/>
           </>}
           {section==="export" && <>

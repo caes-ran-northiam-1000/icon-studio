@@ -172,8 +172,8 @@ fn layer_svg(layer: &Layer, size: f32, index: usize, asset_root: Option<&Path>, 
             let dash = if layer.base.border.dash_array.trim().is_empty() { String::new() }
                 else { format!(" stroke-dasharray=\"{}\"", layer.base.border.dash_array) };
             format!(
-                " stroke=\"{color}\" stroke-opacity=\"{alpha:.4}\" stroke-width=\"{}\" stroke-linecap=\"{}\" stroke-linejoin=\"{}\"{dash}",
-                layer.base.border.width*size, layer.base.border.line_cap, layer.base.border.line_join
+                " stroke=\"{color}\" stroke-opacity=\"{alpha:.4}\" stroke-width=\"{}\" stroke-linecap=\"{}\" stroke-linejoin=\"{}\" stroke-miterlimit=\"{}\"{dash}",
+                layer.base.border.width*size, layer.base.border.line_cap, layer.base.border.line_join, layer.base.border.miter_limit.clamp(1.0,20.0)
             )
         } else { String::new() };
         let filter = if layer.effects.shadow.enabled { format!(" filter=\"url(#shadow-{index})\"") } else { String::new() };

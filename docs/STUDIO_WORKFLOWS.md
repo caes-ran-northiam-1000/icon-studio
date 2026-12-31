@@ -54,3 +54,12 @@ The browser workspace saves a versioned recovery snapshot at the configured auto
 ## Review annotations
 
 Open **Review** from the title bar or Studio tools to add a comment to the selected layer or active artboard. Layer comments keep the stable layer ID and follow the layer's current canvas bounds. Numbered pins appear on the active artboard; select a pin or a comment to return to its target. Resolve/reopen and delete comments in the Review panel. If a referenced layer is deleted, the comment remains as an orphan and can be reattached to a selected replacement layer. If the anchor artboard is deleted, the comment can be moved to the active artboard. Review annotations are project metadata and are excluded from SVG/PNG artwork exports.
+
+
+## Stroke miter control
+
+The stroke inspector exposes a miter limit from 1 to 20. Both browser SVG preview and native Rust rendering use the same saved value. Existing v1/v2 projects that do not contain this field continue to use 4; invalid values are rejected during native document validation.
+
+## Color-vision inspection
+
+In Studio tools → Size inspection, choose a protanopia, deuteranopia, tritanopia or monochromacy simulation. The transformation is an approximate visual review aid applied to the preview SVG colors; it does not write to the document or modify any exported artwork. It currently recolors explicit hexadecimal SVG colors and is not an ICC or color-managed proof.

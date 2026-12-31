@@ -69,7 +69,7 @@ function layerMarkup(layer: Layer,index: number,size: number) {
   const dash=layer.base.border.dash_array.trim()? `stroke-dasharray="${esc(layer.base.border.dash_array)}"`:"";
   const shadowFilter=layer.effects.shadow.enabled?`filter="url(#shadow-${index})"`:"";
   const stroke=layer.base.border.width>0
-    ? `stroke="${strokeColor.color}" stroke-opacity="${strokeColor.opacity}" stroke-width="${layer.base.border.width*size}" stroke-linecap="${layer.base.border.line_cap}" stroke-linejoin="${layer.base.border.line_join}" ${dash}`
+    ? `stroke="${strokeColor.color}" stroke-opacity="${strokeColor.opacity}" stroke-width="${layer.base.border.width*size}" stroke-linecap="${layer.base.border.line_cap}" stroke-linejoin="${layer.base.border.line_join}" stroke-miterlimit="${Math.max(1,Math.min(20,layer.base.border.miter_limit??4))}" ${dash}`
     : "";
   const overlay=layer.overlay,box=Math.min(w,h)*overlay.scale,cx=size/2+overlay.offset_x*size,cy=size/2+overlay.offset_y*size;
   const overlayColor=colorWithAlpha(overlay.color),opacity=overlay.opacity*overlayColor.opacity;

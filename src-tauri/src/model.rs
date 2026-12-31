@@ -32,6 +32,7 @@ fn default_center() -> f32 { 0.5 }
 fn default_radius() -> f32 { 0.5 }
 fn default_line_cap() -> String { "round".to_owned() }
 fn default_line_join() -> String { "round".to_owned() }
+fn default_miter_limit() -> f32 { 4.0 }
 fn default_alignment() -> String { "center".to_owned() }
 fn default_font_size() -> f32 { 180.0 }
 fn default_font_weight() -> u16 { 700 }
@@ -260,11 +261,13 @@ pub struct Border {
     pub line_join: String,
     #[serde(default)]
     pub dash_array: String,
+    #[serde(default = "default_miter_limit")]
+    pub miter_limit: f32,
 }
 impl Default for Border {
     fn default() -> Self {
         Self { width: 0.0, color: default_white(), line_cap: default_line_cap(),
-            line_join: default_line_join(), dash_array: String::new() }
+            line_join: default_line_join(), dash_array: String::new(), miter_limit:default_miter_limit() }
     }
 }
 
@@ -565,6 +568,7 @@ fn validate_stack(layers: &[Layer], selected: Option<usize>, groups: &[Group], l
             return Err(ModelError::Invalid(format!("{field}.base.border.line_join is invalid")));
         }
         validate_dash_array(&layer.base.border.dash_array,&field)?;
+        check_range(layer.base.border.miter_limit,1.0,20.0,&format!("{field}.base.border.miter_limit"))?;
         check_color(&layer.overlay.color)?;
         check_range(layer.overlay.scale,0.05,1.0,&format!("{field}.overlay.scale"))?;
         check_range(layer.overlay.opacity,0.0,1.0,&format!("{field}.overlay.opacity"))?;
@@ -743,6 +747,7 @@ mod tests {
         assert_eq!(doc.document.name, "Legacy");
         assert_eq!(doc.layers[0].base.shape, "circle");
         assert_eq!(doc.layers[0].base.padding.amount, 0.08);
+        assert_eq!(doc.layers[0].base.border.miter_limit,4.0);
         assert_eq!(doc.active_artboard_name, "Artboard 1");
         assert!(doc.validate().is_ok());
     }
@@ -864,6 +869,17 @@ mod tests {
         doc.repair_duplicate_ids();
         assert_ne!(doc.active_artboard_id,doc.artboards[0].id);
         assert!(doc.validate().is_ok());
+    }
+
+    #[test]
+    fn miter_limit_is_bounded_and_round_trips() {
+        let mut doc=IconDocument::starter();
+        doc.layers[0].base.border.miter_limit=12.5;
+        assert!(doc.validate().is_ok());
+        let restored:IconDocument=serde_json::from_str(&serde_json::to_string(&doc).unwrap()).unwrap();
+        assert_eq!(restored.layers[0].base.border.miter_limit,12.5);
+        doc.layers[0].base.border.miter_limit=0.5;assert!(doc.validate().is_err());
+        doc.layers[0].base.border.miter_limit=24.0;assert!(doc.validate().is_err());
     }
 
     #[test]

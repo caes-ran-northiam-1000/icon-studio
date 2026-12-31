@@ -9,7 +9,7 @@ export interface Gradient {
 }
 export interface Fill { color: string; gradient: Gradient | null }
 export interface Border {
-  width: number; color: string; line_cap: "butt" | "round" | "square";
+  width: number; color: string; miter_limit:number; line_cap: "butt" | "round" | "square";
   line_join: "miter" | "round" | "bevel"; dash_array: string;
 }
 export interface Padding { amount: number }
@@ -88,7 +88,7 @@ export const createLayer = (name: string, shape: Shape = "rounded"): Layer => ({
   base: {
     shape, custom_path: "",
     fill: { color: "#6D8DFF", gradient: null },
-    border: { width: 0, color: "#FFFFFF", line_cap: "round", line_join: "round", dash_array: "" },
+    border: { width: 0, color: "#FFFFFF", miter_limit:4, line_cap: "round", line_join: "round", dash_array: "" },
     padding: { amount: 0.08 },
   },
   overlay: {
