@@ -25,7 +25,7 @@ describe("saved export recipes",()=>{
   });
   it("normalizes unsupported values and rejects invalid recipes",()=>{
     expect(normalizeExportRecipe({...recipe(),version:7})).toBeNull();
-    const value=normalizeExportRecipe({...recipe(),profileId:"unknown",formats:["svg","exe"],sizes:[16,17,4096]});
+    const value=normalizeExportRecipe({...recipe(),version:1,profileId:"unknown",formats:["svg","exe"],sizes:[16,17,4096]});
     expect(value?.profileId).toBe("custom");
     expect(value?.formats).toEqual(["svg"]);
     expect(value?.sizes).toEqual([16]);
